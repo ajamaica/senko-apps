@@ -113,6 +113,8 @@ class BrowserUseManager(
     val canGoForward: StateFlow<Boolean> = forward.asStateFlow()
     /** Whether Senko is using this tab. Until the tab's owner says, links are treated as the agent's. */
     var isAgentDriving: () -> Boolean = { true }
+    /** Whether the person is paying on a page of this tab's pool ([CheckoutHold]). */
+    var isHeld: () -> Boolean = { false }
     var onNewWindow: ((Message) -> Unit)? = null
     var onCloseWindow: (() -> Unit)? = null
     var onDownloadStart: ((url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) -> Unit)? = null
@@ -193,17 +195,17 @@ class BrowserUseManager(
             }
             override fun onCloseWindow(window: WebView) { onCloseWindow?.invoke() }
             override fun onJsAlert(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
-                dialogs.record("alert", message.orEmpty(), null, url, "(dismissed)")
+                recordDialog("alert", message.orEmpty(), null, url, "(dismissed)")
                 result.confirm()
                 return true
             }
             override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
-                dialogs.record("confirm", message.orEmpty(), null, url, "false")
+                recordDialog("confirm", message.orEmpty(), null, url, "false")
                 result.cancel()
                 return true
             }
             override fun onJsPrompt(view: WebView, url: String?, message: String?, defaultValue: String?, result: JsPromptResult): Boolean {
-                dialogs.record("prompt", message.orEmpty(), defaultValue, url, "null")
+                recordDialog("prompt", message.orEmpty(), defaultValue, url, "null")
                 result.cancel()
                 return true
             }
@@ -287,6 +289,13 @@ class BrowserUseManager(
             } catch (_: IllegalArgumentException) { }
         }
     }
+
+    /** Keeps a dialog for Senko's next result, unless the page is in the person's hands: then it is theirs alone. */
+    internal fun recordDialog(kind: String, message: String, defaultText: String?, pageURL: String?, defaultResponse: String) {
+        if (isAgentDriving() && !isHeld()) dialogs.record(kind, message, defaultText, pageURL, defaultResponse)
+    }
+
+    fun dropInterceptedDialogs() = dialogs.clear()
 
     fun drainInterceptedDialogReport(): String? = dialogs.drainReport()
 

@@ -1,19 +1,42 @@
 package com.usesenko.app.browser
 
+import android.content.Context
+import android.webkit.ValueCallback
 import android.webkit.WebView
 import com.usesenko.app.ui.chat.ChatVmHarness
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.yield
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /** Between "Pay in browser" and the person's next message Senko doesn't act on, or see, the pool's pages. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class CheckoutHoldTest {
+    @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    /** A page whose scripts [onScript] answers (null: no answer). Allocated without a constructor, so set it first. */
+    private class ScriptedPage(context: Context) : WebView(context) {
+        lateinit var onScript: (String) -> String?
+        override fun evaluateJavascript(script: String, resultCallback: ValueCallback<String>?) {
+            onScript(script)?.let { resultCallback?.onReceiveValue(it) }
+        }
+    }
+
+    private val BrowserTabPool.tab get() = tabs.value.single()
+    private val BrowserTabPool.page get() = tab.manager.webView as ScriptedPage
+
     private val held = BrowserActionResult(
         "Not run: the person is paying on the shop's page. Ask whether they paid; you can use the browser again after they answer.",
         success = false,
@@ -22,15 +45,23 @@ class CheckoutHoldTest {
     /** A pool whose one tab, in use by Senko, is on the shop. */
     private fun shopPool(): BrowserTabPool {
         val manager = ChatVmHarness.allocate(BrowserUseManager::class.java)
-        ChatVmHarness.set(manager, "webView", ChatVmHarness.allocate(WebView::class.java))
+        ChatVmHarness.set(manager, "webView", ChatVmHarness.allocate(ScriptedPage::class.java).apply { onScript = { "\"page text\"" } })
         ChatVmHarness.set(manager, "currentURL", MutableStateFlow("https://shop.example.com/cart"))
         ChatVmHarness.set(manager, "pageTitle", MutableStateFlow("Cart"))
-        val state = MutableStateFlow(listOf(BrowserTabPool.Tab(0, manager, inUse = true)))
+        ChatVmHarness.set(manager, "title", MutableStateFlow("Cart"))
+        ChatVmHarness.set(manager, "dialogs", InterceptedDialogQueue())
+        val tab = BrowserTabPool.Tab(0, manager, inUse = true)
+        val state = MutableStateFlow(listOf(tab))
         val pool = ChatVmHarness.allocate(BrowserTabPool::class.java)
         ChatVmHarness.set(pool, "tabState", state)
         ChatVmHarness.set(pool, "tabs", state)
         ChatVmHarness.set(pool, "selection", MutableStateFlow(0))
         ChatVmHarness.set(pool, "checkoutHold", CheckoutHold())
+        ChatVmHarness.set(pool, "lanes", BrowserTabLanes(60_000))
+        ChatVmHarness.set(pool, "confirmer", FakeBrowserConfirmer())
+        // As createTab wires them.
+        manager.isAgentDriving = { isAgentDriven(tab.activity) }
+        manager.isHeld = { pool.checkoutHold.isSet }
         return pool
     }
 
@@ -48,6 +79,29 @@ class CheckoutHoldTest {
 
         pool.checkoutHold.tap?.end()
         assertEquals(before, pool.run(BrowserAction.LIST_TABS))
+    }
+
+    /** What a shop asks while the person pays, and the page's address, never reach Senko; nor does what it asked just before. */
+    @Test fun dialogsOfTheTimeThePersonPaysAreNotReported() {
+        val pool = shopPool()
+        fun ask(text: String) = pool.tab.manager.recordDialog("confirm", text, null, "https://shop.example.com/pay?token=abc", "false")
+        pool.tab.activity.acted()
+        ask("Before the tap")
+        pool.showCheckout("https://shop.example.com/pay")
+        ask("Pay 51.50 with card ending 4242?")
+        pool.tab.activity.personTouched()
+        pool.checkoutHold.tap?.end()
+        ask("After the answer, still in the person's hands")
+        assertEquals("page text\n  tab_id: 0", pool.run(BrowserAction.GET_TEXT).text)
+    }
+
+    @Test fun aDialogSenkosActionRaisedIsReported() {
+        val pool = shopPool()
+        pool.page.onScript = {
+            pool.tab.manager.recordDialog("confirm", "Empty the cart?", null, "https://shop.example.com/cart", "false")
+            "\"page text\""
+        }
+        assertTrue(pool.run(BrowserAction.GET_TEXT).text.contains("Empty the cart?"))
     }
 
     /** Refused or still waiting for the tab at the tap, an action leaves no mark: the page's links stay the person's. */

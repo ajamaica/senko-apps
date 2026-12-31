@@ -186,6 +186,7 @@ class BrowserTabPool(private val context: Context) {
         manager.applyViewport(size.first, size.second)
         val tab = Tab(nextId++, manager)
         manager.isAgentDriving = { isAgentDriven(tabState.value.find { it.id == tab.id }?.activity) }
+        manager.isHeld = { checkoutHold.isSet }
         manager.onNewWindow = { message -> openPopup(message) }
         manager.onCloseWindow = { scope.launch { closeTabFromUI(tab.id) } }
         manager.onDownloadStart = { url, agent, disposition, mime, length -> startUrlDownload(url, agent, disposition, mime, length) }
@@ -268,6 +269,7 @@ class BrowserTabPool(private val context: Context) {
         checkoutHold.set()
         releaseAllTabs()
         val open = tabState.value
+        open.forEach { it.manager.dropInterceptedDialogs() }
         val choice = checkoutTab(
             BrowserInputResolver.host(url).orEmpty(), selection.value.takeIf { id -> open.any { it.id == id } },
             open.map { it.id to it.manager.run { tabAddress(webView.url, lastRequestedURL, currentURL.value) } }, canOpenTab = open.size < MAX_TABS,

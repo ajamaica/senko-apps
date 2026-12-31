@@ -16,6 +16,12 @@ class InterceptedDialogQueue(private val maxEvents: Int = DEFAULT_MAX_EVENTS) {
         events.add(Event(kind, message, defaultText, pageURL, defaultResponse))
     }
 
+    @Synchronized
+    fun clear() {
+        events.clear()
+        dropped = 0
+    }
+
     val size: Int get() = synchronized(this) { events.size }
 
     @Synchronized
@@ -36,8 +42,7 @@ class InterceptedDialogQueue(private val maxEvents: Int = DEFAULT_MAX_EVENTS) {
             }
             append("If you need a different outcome, use execute_js to drive the page's DOM/JS state directly instead of relying on native dialogs (for example override window.confirm before triggering the action).\n\n[Original tool result below]\n\n")
         }
-        events.clear()
-        dropped = 0
+        clear()
         return report
     }
 }
