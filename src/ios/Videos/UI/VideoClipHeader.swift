@@ -145,6 +145,14 @@ extension VideosModel {
         guard item["link"] != .null else { return [] }
         return audio.filter { $0["link"] == item["link"] }.map { $0["clip"] }
     }
+    /// The effects Add effect offers for `clip`: the command's `allowed` ones (all when empty) of the kind its track takes,
+    /// picture effects for a clip on a video track and sound effects for one on an audio track. The engine adds an effect
+    /// only to tracks of its kind, so the other kind would change nothing and say nothing. No clip: every allowed effect.
+    static func addableEffects(_ effects: [VideoJSON], allowed: [String], clip: VideoJSON, sequence: VideoJSON) -> [VideoJSON] {
+        let holds = { (lanes: VideoJSON) in clip != .null && lanes.array.contains { $0["items"].array.contains { $0["clip"] == clip["clip"] } } }
+        let kind: String? = holds(sequence["audio"]) ? "Audio" : holds(sequence["video"]) ? "Video" : nil // l10n-ok: engine effect kinds
+        return effects.filter { (allowed.isEmpty || allowed.contains($0["id"].text)) && (kind == nil || $0["kind"].text == kind) }
+    }
     /// The Audio gain form's `clips` with exactly one clip selected: that clip's sound (`soundClips`), the clips the
     /// Volume slider writes, so the form changes the sound with Linked Selection off too. Nil (the form keeps its usual
     /// selected clip) with no clip or several selected, or a clip with no sound.

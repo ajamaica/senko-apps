@@ -347,4 +347,21 @@ class VideoInspectorRulesTest {
             .put("video", JSONArray().put(JSONObject().put("id", 5).put("name", "Video 1").put("transitions", JSONArray()).put("items", JSONArray(clips))))
             .put("audio", JSONArray().put(JSONObject().put("id", 6).put("name", "Audio 1").put("transitions", JSONArray()).put("items", JSONArray(audio))))
     }
+
+    /** Add effect offers a clip the effects its track takes: sound effects for a sound clip, picture effects for a picture
+     *  clip. The engine adds the other kind to nothing. */
+    @Test fun addEffectOffersTheClipsKind() {
+        fun effect(id: String, kind: String) = JSONObject().put("id", id).put("kind", kind)
+        val effects = listOf(effect("brightness", "Video"), effect("blur", "Video"), effect("reverb", "Audio"), effect("wipe", "VideoTransition"))
+        val picture = JSONObject().put("clip", 1); val sound = JSONObject().put("clip", 2)
+        val sequence = JSONObject().put("video", JSONArray().put(JSONObject().put("items", JSONArray().put(picture))))
+            .put("audio", JSONArray().put(JSONObject().put("items", JSONArray().put(sound))))
+        val allowed = setOf("brightness", "blur", "reverb")
+        fun ids(clip: JSONObject?, choices: Set<String> = allowed) = VideoClipQuick.addableEffects(effects, choices, clip, sequence).map { it.optString("id") }
+        assertEquals(listOf("brightness", "blur"), ids(picture))
+        assertEquals(listOf("reverb"), ids(sound))
+        assertEquals("no clip: every allowed effect", allowed.toList(), ids(null))
+        assertEquals("a clip on no track is not narrowed", allowed.toList(), ids(JSONObject().put("clip", 9)))
+        assertEquals("no list of choices: every effect of the kind", listOf("brightness", "blur"), ids(picture, emptySet()))
+    }
 }

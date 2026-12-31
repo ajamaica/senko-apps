@@ -16,8 +16,8 @@ final class VideosShellTests: VideosHostedTestCase {
         let menu = model.shellMenu(actions)
         XCTAssertEqual(menu.tiles, [.share, .export, .copy])
         XCTAssertEqual(menu.sections, [.name, .actions, .app, .document])
-        XCTAssertEqual(menu.export.map(\.id), ["prores", "mjpeg", "dnxhr", "gif", "wav", "project"].map { "videos.share.\($0)" },
-                       "Share is H.264, Export the others")
+        XCTAssertEqual(menu.export.map(\.id), ["h264", "prores", "mjpeg", "dnxhr", "gif", "wav", "project"].map { "videos.share.\($0)" },
+                       "Share is H.264; Export lists every format, H.264 first")
         XCTAssertTrue(menu.export.allSatisfy(\.enabled))
         XCTAssertNil(menu.exportNote)
         XCTAssertEqual(menu.tilesOff, [])
@@ -221,7 +221,7 @@ final class VideosShellTests: VideosHostedTestCase {
         let menu = model.shellMenu(actions(choose: { _ in ran += 1 }, delete: { ran += 1 }))
         let library = try await libraryIDs()
         let rows = [menu.share, menu.copy, menu.delete] + menu.export.map(\.action) + (menu.appSection?.rows.map(\.action) ?? [])
-        XCTAssertEqual(rows.count, 11)
+        XCTAssertEqual(rows.count, 12)
         model.busy = true
         for (index, row) in rows.enumerated() {
             model.error = nil

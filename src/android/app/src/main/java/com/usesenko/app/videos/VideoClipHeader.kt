@@ -121,6 +121,18 @@ object VideoClipQuick {
         return audio.filter { it.has("link") && !it.isNull("link") && it.optString("link") == link }.map { it.optLong("clip") }
     }
 
+    /**
+     * The effects Add effect offers for [clip]: the command's [allowed] ones (all when empty) of the kind its track takes,
+     * picture effects for a clip on a video track and sound effects for one on an audio track. The engine adds an effect
+     * only to tracks of its kind, so the other kind would change nothing and say nothing. No clip: every allowed effect.
+     * iOS twin: `VideosModel.addableEffects`.
+     */
+    fun addableEffects(effects: List<JSONObject>, allowed: Set<String>, clip: JSONObject?, sequence: JSONObject): List<JSONObject> {
+        fun holds(lanes: String) = clip != null && sequence.optJSONArray(lanes).objects().any { lane -> lane.optJSONArray("items").objects().any { it.optLong("clip") == clip.optLong("clip") } }
+        val kind = if (holds("audio")) "Audio" else if (holds("video")) "Video" else null // l10n-ok: engine effect kinds
+        return effects.filter { (allowed.isEmpty() || it.optString("id") in allowed) && (kind == null || it.optString("kind") == kind) }
+    }
+
     /** The Audio gain form's `clips` with exactly one clip selected: that clip's sound ([soundClips]), the clips the
      *  Volume slider writes, so the form changes the sound with Linked Selection off too. Null (the form keeps its usual
      *  selected clip) with no clip or several selected, or a clip with no sound. iOS twin: `VideosModel.audioGainFormClips`. */

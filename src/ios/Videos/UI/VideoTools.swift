@@ -69,6 +69,12 @@ struct VideoCommandForm: View {
         // The engine's default title text, in the app's language (tour item 12).
         if command.id == "graphics.newText", initial["text"] == .string(VideoDefaultNames.engineNewText) { initial["text"] = .string(VideoDefaultNames.newText) }
         if command.id == "sequence.settings" { initial["workingSpace"] = .string(model.workingSpace) }
+        // The first effect the selected clip can take: the engine's first choice is a picture effect, which a sound clip
+        // would not get.
+        if command.id == "effects.apply", let field = command.fields.first(where: { $0.name == "effect" }),
+           let first = VideosModel.addableEffects(model.snapshot["effects"].array, allowed: field.choices, clip: model.selectedClip, sequence: model.snapshot["sequence"]).first {
+            initial["effect"] = first["id"]
+        }
         return initial
     }
     var body: some View {
@@ -209,8 +215,7 @@ private struct VideoCuratedForm: View {
         var options = label.choiceList.map { VideoMenuOption($0.value, videoKey($0.label)) }
         switch label.choicesFrom {
         case "effects":
-            let allowed = field?.choices ?? []
-            options += model.snapshot["effects"].array.filter { allowed.isEmpty || allowed.contains($0["id"].text) }
+            options += VideosModel.addableEffects(model.snapshot["effects"].array, allowed: field?.choices ?? [], clip: model.selectedClip, sequence: model.snapshot["sequence"])
                 .map { VideoMenuOption($0["id"].text, verbatim: videoEffectText($0["name"].text, .name)) }
         case "fonts":
             options = [VideoMenuOption("", "Default")] + fonts.map { VideoMenuOption($0["family"].text, verbatim: $0["family"].text) }

@@ -10,6 +10,24 @@ final class VideoInspectorRulesTests: XCTestCase {
     private let frame: Int64 = 10_584_000_000
     private var steps: [(id: String, params: [String: VideoJSON])] = []
 
+    /// Add effect offers a clip the effects its track takes: sound effects for a sound clip, picture effects for a
+    /// picture clip. The engine adds the other kind to nothing.
+    func testAddEffectOffersTheClipsKind() {
+        func effect(_ id: String, _ kind: String) -> VideoJSON { .object(["id": .string(id), "kind": .string(kind)]) }
+        let effects = [effect("brightness", "Video"), effect("blur", "Video"), effect("reverb", "Audio"), effect("wipe", "VideoTransition")]
+        let picture = VideoJSON.object(["clip": .integer(1)]), sound = VideoJSON.object(["clip": .integer(2)])
+        let sequence = VideoJSON.object(["video": .array([.object(["items": .array([picture])])]), "audio": .array([.object(["items": .array([sound])])])])
+        let allowed = ["brightness", "blur", "reverb"]
+        func ids(_ clip: VideoJSON, _ allowed: [String] = allowed) -> [String] {
+            VideosModel.addableEffects(effects, allowed: allowed, clip: clip, sequence: sequence).map { $0["id"].text }
+        }
+        XCTAssertEqual(ids(picture), ["brightness", "blur"])
+        XCTAssertEqual(ids(sound), ["reverb"])
+        XCTAssertEqual(ids(.null), allowed, "no clip: every allowed effect")
+        XCTAssertEqual(ids(.object(["clip": .integer(9)])), allowed, "a clip on no track is not narrowed")
+        XCTAssertEqual(ids(picture, []), ["brightness", "blur"], "no list of choices: every effect of the kind")
+    }
+
     /// A project with no clips, and nothing saved for it, opens on Media; one with clips on Properties.
     func testInitialTabIsMediaForEmptyProject() {
         XCTAssertEqual(R.initialTab(hasClips: false, saved: nil), .media)
