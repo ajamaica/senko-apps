@@ -1952,7 +1952,20 @@ class VideoTimelineModel(private val host: VideoTimelineHost) {
 
 private fun JSONObject.idOrNull(key: String): Long? = if (isNull(key)) null else optLong(key)
 
-/** Shared placement rules for file imports and project media. Audio lanes take sound only. */
+/** The first unlocked audio lane with nothing where a sound [length] ticks long would lie from [start] (ticks). A length
+ *  of 0 is unknown: then the lane must be free from [start] on. */
+internal fun videoFreeAudioLane(lanes: List<JSONObject>, start: Long, length: Long): JSONObject? {
+    val until = if (length > 0 && start <= Long.MAX_VALUE - length) start + length else Long.MAX_VALUE
+    return lanes.firstOrNull { lane ->
+        !lane.optBoolean("locked") && lane.optJSONArray("items").objects().none { it.optLong("start") < until && it.optLong("end") > start }
+    }
+}
+
+/**
+ * Shared placement rules for file imports and project media. Audio lanes take sound only. A placement overwrites what it
+ * lands on, so sound goes to an audio lane that is free there unless the lane was named: music dropped beside a clip must
+ * not replace that clip's own sound.
+ */
 internal fun videoMediaPlacement(snapshot: JSONObject, item: Long, frame: Long, track: Long?): JSONObject {
     val sequence = snapshot.optJSONObject("sequence") ?: JSONObject()
     val audio = sequence.optJSONArray("audio").objects()
@@ -1963,11 +1976,19 @@ internal fun videoMediaPlacement(snapshot: JSONObject, item: Long, frame: Long, 
     val source = snapshot.optJSONObject("project")?.optJSONObject("root")?.let(::find)
     val chosen = tracks.firstOrNull { it.optLong("id") == track }
     val audioLane = chosen != null && audio.any { it.optLong("id") == track }
+    val rate = sequence.optJSONObject("settings")?.optJSONObject("frame_rate")
+    val perFrame = 254_016_000_000L * (rate?.optLong("den", 1) ?: 1).coerceAtLeast(1) / (rate?.optLong("num", 30) ?: 30).coerceAtLeast(1)
+    val start = if (frame <= Long.MAX_VALUE / perFrame) frame * perFrame else Long.MAX_VALUE
+    val free = videoFreeAudioLane(audio, start, source?.optLong("duration") ?: 0)
     return JSONObject().put("item", item).put("frame", frame).apply {
         if (source?.optString("type") == "Audio" || audioLane) { // l10n-ok: engine media type
-            val destination = if (audioLane) chosen else audio.firstOrNull { !it.optBoolean("locked") }
+            val destination = if (audioLane) chosen else free
             if (destination != null) put("track", destination.getLong("id")) else put("audioTrack", "new")
             put("video", false).put("audio", true)
-        } else if (chosen != null) put("track", chosen.getLong("id"))
+        } else {
+            if (chosen != null) put("track", chosen.getLong("id"))
+            // With every lane taken, the engine's own choice stands (an item without sound can't ask for a new lane).
+            if (free != null) put("audioTrack", free.getLong("id"))
+        }
     }
 }

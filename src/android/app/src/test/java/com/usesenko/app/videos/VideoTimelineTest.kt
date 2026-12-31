@@ -16,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -504,6 +505,67 @@ class VideoTimelineTest {
         val newAudio = videoMediaPlacement(state, 10, 0, null)
         assertEquals("new", newAudio.getString("audioTrack"))
         assertFalse(newAudio.getBoolean("video"))
+    }
+
+    /** A placement overwrites what it lands on: with no lane named, sound takes an audio lane that is free for its whole
+     *  length, so music dropped beside a clip leaves that clip's own sound alone. */
+    @Test fun soundLandsOnAFreeAudioLane() {
+        fun lane(id: Long, vararg spans: Pair<Long, Long>) = JSONObject().put("id", id)
+            .put("items", JSONArray(spans.map { JSONObject().put("start", it.first * frame).put("end", it.second * frame) }))
+        fun load(vararg audio: JSONObject) = snapshot(1).apply {
+            getJSONObject("sequence").put("audio", JSONArray(audio.toList()))
+            put("project", JSONObject().put("root", JSONObject().put("children", JSONArray()
+                .put(JSONObject().put("item", 10).put("type", "Audio").put("duration", 48 * frame))
+                .put(JSONObject().put("item", 11).put("type", "Movie").put("duration", 48 * frame)))))
+        }
+        var state = load(lane(7, 0L to 144L), lane(8))
+        val music = videoMediaPlacement(state, 10, 10, null)
+        assertEquals(8L, music.getLong("track"))
+        assertFalse(music.getBoolean("video"))
+        val movie = videoMediaPlacement(state, 11, 10, null)
+        assertFalse("the picture's lane stays the engine's choice", movie.has("track"))
+        assertEquals(8L, movie.getLong("audioTrack"))
+        assertEquals("free after the last clip", 7L, videoMediaPlacement(state, 10, 144, null).getLong("track"))
+        assertEquals("a named lane is used as asked", 7L, videoMediaPlacement(state, 10, 10, 7).getLong("track"))
+        // The sound must fit whole: a lane with a clip starting inside its length is not free.
+        state = load(lane(7, 0L to 144L), lane(8, 40L to 60L), lane(9).put("locked", true))
+        val crowded = videoMediaPlacement(state, 10, 10, null)
+        assertFalse(crowded.has("track"))
+        assertEquals("new", crowded.getString("audioTrack"))
+        assertFalse("a movie leaves it to the engine", videoMediaPlacement(state, 11, 10, null).has("audioTrack"))
+        assertEquals(8L, videoMediaPlacement(state, 10, 60, null).getLong("track"))
+        // An unknown length needs the lane free from there on.
+        assertNull(videoFreeAudioLane(listOf(lane(8, 40L to 60L)), 10 * frame, 0))
+        assertEquals(8L, videoFreeAudioLane(listOf(lane(8, 40L to 60L)), 60 * frame, 0)?.getLong("id"))
+    }
+
+    /** Move sends only the rows that changed, so a linked partner left alone follows its clip instead of being pinned. */
+    @Test fun moveSendsOnlyChangedRows() {
+        val picture = JSONObject().put("clip", 14).put("startFrame", 120)
+        val sound = JSONObject().put("clip", 15).put("startFrame", 120)
+        assertTrue(VideoClipQuick.moved(listOf(picture, sound), mapOf(14L to 120L, 15L to 120L)).isEmpty())
+        assertEquals(listOf(picture), VideoClipQuick.moved(listOf(picture, sound), mapOf(14L to 96L, 15L to 120L)))
+        assertEquals(listOf(picture, sound), VideoClipQuick.moved(listOf(picture, sound), mapOf(14L to 96L, 15L to 100L)))
+        assertTrue(VideoClipQuick.moved(listOf(picture), emptyMap()).isEmpty())
+        val sequence = JSONObject().put("video", JSONArray().put(JSONObject().put("items", JSONArray().put(picture))))
+            .put("audio", JSONArray().put(JSONObject().put("items", JSONArray())).put(JSONObject().put("items", JSONArray().put(sound))))
+        assertEquals("V1", VideoClipQuick.trackCode(picture, sequence))
+        assertEquals("A2", VideoClipQuick.trackCode(sound, sequence))
+        assertNull(VideoClipQuick.trackCode(JSONObject().put("clip", 99), sequence))
+    }
+
+    /** A tap on the half of a trim grip's column that lies outside the selected clip is on the clip beside it. */
+    @Test fun gripTapOutsideTheClipFindsItsNeighbour() {
+        fun item(id: Long, start: Long, end: Long) = JSONObject().put("clip", id).put("start", start * frame).put("end", end * frame)
+        val a = item(1, 0, 48); val b = item(2, 48, 60); val c = item(3, 80, 100)
+        val track = JSONObject().put("items", JSONArray().put(a).put(b).put(c))
+        assertSame(b, VideoTimelineMath.clipBeside(a, VideoEdge.OUT, 50 * frame, track))
+        assertSame("the cut belongs to the next clip", b, VideoTimelineMath.clipBeside(a, VideoEdge.OUT, 48 * frame, track))
+        assertNull("inside the clip: its own grip", VideoTimelineMath.clipBeside(a, VideoEdge.OUT, 47 * frame, track))
+        assertSame(a, VideoTimelineMath.clipBeside(b, VideoEdge.IN, 40 * frame, track))
+        assertNull(VideoTimelineMath.clipBeside(b, VideoEdge.IN, 48 * frame, track))
+        assertNull("a gap selects nothing", VideoTimelineMath.clipBeside(b, VideoEdge.OUT, 70 * frame, track))
+        assertNull(VideoTimelineMath.clipBeside(c, VideoEdge.IN, 70 * frame, track))
     }
 
     /** The fit scale leaves the 76 dp tail after the end: the content is exactly the viewport at zoom 1, and the "+" tile's

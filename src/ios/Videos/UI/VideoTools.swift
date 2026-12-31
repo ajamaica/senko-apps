@@ -262,6 +262,14 @@ private struct VideoRawForm: View {
 
 // MARK: - Trim and move
 
+extension VideoTimelineMath {
+    /// The clips the Move form asks `timeline.move` to move: those whose row holds another start (frames) than the clip
+    /// has. A clip listed at its old start stays there; unlisted, a moved clip's linked partner (its sound) follows it.
+    static func moved(_ clips: [VideoJSON], starts: [Int64: Int64]) -> [VideoJSON] {
+        clips.filter { clip in starts[clip["clip"].int].map { $0 != clip["startFrame"].int } ?? false }
+    }
+}
+
 /// Trim: the edge and mode menus and one "Trim by" timecode row with frame steppers. Move: one timecode row per selected
 /// clip editing its start (clip and track kept), then Insert and Move linked clips.
 private struct VideoClipTimingForm: View {
@@ -290,7 +298,7 @@ private struct VideoClipTimingForm: View {
         !clips.isEmpty && !locked && command.enabled && changed
     }
     private var changed: Bool {
-        moving ? clips.contains { starts[$0["clip"].int] != $0["startFrame"].int } : delta != 0
+        moving ? !VideoTimelineMath.moved(clips, starts: starts).isEmpty : delta != 0
     }
     var body: some View {
         VideoFormScaffold(canApply: valid, changed: changed, apply: apply) {
@@ -300,7 +308,9 @@ private struct VideoClipTimingForm: View {
                 Section {
                     ForEach(clips, id: \.self) { clip in
                         let key = clip["clip"].int
-                        VideoTimecodeField(title: clips.count == 1 ? videoLabel(command.id, "moves") : "\(Text(verbatim: clip.mediaName)) · \(Text(videoLabel(command.id, "moves")))",
+                        // A clip and its sound share a name: the track (V1, A1) tells their rows apart.
+                        let name = [clip.mediaName, VideoClipHeader.trackCode(clip: clip, sequence: model.snapshot["sequence"])].compactMap { $0 }.joined(separator: " · ")
+                        VideoTimecodeField(title: clips.count == 1 ? videoLabel(command.id, "moves") : "\(Text(verbatim: name)) · \(Text(videoLabel(command.id, "moves")))",
                                            frames: Binding(get: { starts[key] ?? clip["startFrame"].int }, set: { starts[key] = $0 }),
                                            range: 0...limit, fps: model.nominalFPS, playhead: model.frame,
                                            id: clips.count == 1 ? "videos.form.timeline.move.moves" : "videos.form.timeline.move.moves.\(key)")
@@ -332,7 +342,9 @@ private struct VideoClipTimingForm: View {
     }
     private func apply() {
         if moving {
-            let moves = clips.compactMap { clip -> VideoJSON? in
+            // Only the rows that were changed: a clip listed at its old start stays there, so a sound left as it was
+            // would not follow its picture. Unlisted, the engine carries it along while Move linked clips is on.
+            let moves = VideoTimelineMath.moved(clips, starts: starts).compactMap { clip -> VideoJSON? in
                 let frame = starts[clip["clip"].int] ?? clip["startFrame"].int
                 let ticks = frame.multipliedReportingOverflow(by: model.ticksPerFrame)
                 guard !ticks.overflow else { return nil }

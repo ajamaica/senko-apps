@@ -193,13 +193,14 @@ extension VideosEditor {
                                         if !column { model.openPanel = nil }
                                         model.startRecording()
                                     })
-                    .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
-                    .listRowBackground(Color.clear)
-            } header: { Text("Import from") }
+                    // In the card with Track, as New video's format chips are: one closed card under the header.
+                    .listRowInsets(EdgeInsets(top: SenkoSpace.s12, leading: SenkoSpace.s20, bottom: SenkoSpace.s16, trailing: SenkoSpace.s20))
+            } header: { Text("Import from") }.listRowBackground(SenkoColor.surface)
             Section {
                 if model.media.isEmpty {
+                    // Edge to edge with the cards above and below it.
                     VideoMediaEmptyBox(prefix: prefix)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                        .listRowInsets(EdgeInsets(top: SenkoSpace.s4, leading: SenkoSpace.s0, bottom: SenkoSpace.s4, trailing: SenkoSpace.s0))
                         .listRowBackground(Color.clear)
                 }
                 ForEach(Array(model.media.enumerated()), id: \.offset) { _, item in

@@ -423,13 +423,13 @@ private fun validPath(value: Any?): Boolean {
     val locked = clips.any { trackOf(it)?.optBoolean("locked") == true }
     val limit = Long.MAX_VALUE / model.ticksPerFrame.coerceAtLeast(1)
     val valid = clips.isNotEmpty() && !locked && tool.optBoolean("enabled") && !model.busy &&
-        if (moving) clips.any { starts[it.optLong("clip")] != it.optLong("startFrame") } else delta != 0L
+        if (moving) VideoClipQuick.moved(clips, starts).isNotEmpty() else delta != 0L
     fun label(param: String) = labels?.params?.get(param)?.label
     @Composable fun options(param: String) = labels?.params?.get(param)?.choices.orEmpty().map { (value, res) -> value to stringResource(res) }
     VideoFormScaffold(labels?.icon ?: Icons.Outlined.Straighten, stringResource(labels?.title ?: R.string.videos_label_trim), stringResource(R.string.editor_apply), Icons.Outlined.Check, valid, {
         if (moving) {
             val moves = JSONArray()
-            clips.forEach { clip ->
+            VideoClipQuick.moved(clips, starts).forEach { clip ->
                 val frame = starts[clip.optLong("clip")] ?: clip.optLong("startFrame")
                 if (frame <= limit) moves.put(JSONObject().put("clip", clip.getLong("clip")).put("track", trackOf(clip)?.optLong("id") ?: 0).put("time", frame * model.ticksPerFrame))
             }
@@ -446,7 +446,7 @@ private fun validPath(value: Any?): Boolean {
                     clips.forEach { clip ->
                         val key = clip.optLong("clip")
                         val start = stringResource(label("moves") ?: R.string.videos_label_start)
-                        VideoTimecodeField(if (clips.size == 1) start else "${clip.mediaName()} · $start", starts[key] ?: clip.optLong("startFrame"), 0L..limit, model.nominalFps,
+                        VideoTimecodeField(if (clips.size == 1) start else (listOf(clip.mediaName()) + listOfNotNull(VideoClipQuick.trackCode(clip, model.sequence)) + start).joinToString(" · "), starts[key] ?: clip.optLong("startFrame"), 0L..limit, model.nominalFps,
                             if (clips.size == 1) "videos.form.timeline.move.moves" else "videos.form.timeline.move.moves.$key", playhead = model.frame) { starts = starts + (key to it) }
                     }
                 }

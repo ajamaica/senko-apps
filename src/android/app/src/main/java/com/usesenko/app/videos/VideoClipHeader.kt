@@ -61,11 +61,7 @@ object VideoClipQuick {
     /** `V1 · 00:07:00 – 00:16:12`: the clip's track (V1… then A1…, as the timeline's headers) and its in and out on the
      *  sequence, as the timeline's timecodes. */
     fun place(clip: JSONObject, sequence: JSONObject): String {
-        val id = clip.optLong("clip")
-        fun owns(track: JSONObject) = track.optJSONArray("items").objects().any { it.optLong("clip") == id }
-        val video = sequence.optJSONArray("video").objects(); val audio = sequence.optJSONArray("audio").objects()
-        val track = video.indexOfFirst(::owns).takeIf { it >= 0 }?.let { "V${it + 1}" } // l10n-ok: a track's short name
-            ?: audio.indexOfFirst(::owns).takeIf { it >= 0 }?.let { "A${it + 1}" } // l10n-ok: a track's short name
+        val track = trackCode(clip, sequence)
         val rate = sequence.optJSONObject("settings")?.optJSONObject("frame_rate")
         // Rounded frames per second (VideosModel.nominalFps), the timeline's timecode field.
         val fps = maxOf(1L, Math.round((rate?.optDouble("num", 30.0) ?: 30.0) / (rate?.optDouble("den", 1.0) ?: 1.0).coerceAtLeast(1.0)))
@@ -75,6 +71,19 @@ object VideoClipQuick {
         val span = "${timecode(start, fps, total)} – ${timecode(end, fps, total)}"
         return track?.let { "$it · $span" } ?: span
     }
+
+    /** `V1` or `A2`: the short name of the track holding [clip], as the timeline's headers; null when no track holds it. */
+    fun trackCode(clip: JSONObject, sequence: JSONObject): String? {
+        val id = clip.optLong("clip")
+        fun owns(track: JSONObject) = track.optJSONArray("items").objects().any { it.optLong("clip") == id }
+        return sequence.optJSONArray("video").objects().indexOfFirst(::owns).takeIf { it >= 0 }?.let { "V${it + 1}" } // l10n-ok: a track's short name
+            ?: sequence.optJSONArray("audio").objects().indexOfFirst(::owns).takeIf { it >= 0 }?.let { "A${it + 1}" } // l10n-ok: a track's short name
+    }
+
+    /** The clips of a Move whose row was changed. Only these are sent: a linked partner left alone is carried along by the
+     *  engine, where listing it at its old start would pin it there and leave picture and sound apart. */
+    fun moved(clips: List<JSONObject>, starts: Map<Long, Long>): List<JSONObject> =
+        clips.filter { clip -> starts[clip.optLong("clip")]?.let { it != clip.optLong("startFrame") } ?: false }
 
     private fun items(sequence: JSONObject, audioOnly: Boolean = false): List<JSONObject> =
         (if (audioOnly) sequence.optJSONArray("audio").objects() else sequence.optJSONArray("video").objects() + sequence.optJSONArray("audio").objects())

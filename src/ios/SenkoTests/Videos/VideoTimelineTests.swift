@@ -296,6 +296,71 @@ final class VideoTimelineTests: XCTestCase {
         XCTAssertNil(model.mediaTrackID, "the next project cannot inherit this target")
     }
 
+    /// A placement overwrites what it lands on: with no lane named, sound takes an audio lane that is free for its whole
+    /// length, so music dropped beside a clip leaves that clip's own sound alone.
+    func testSoundLandsOnAFreeAudioLane() {
+        let model = VideosModel()
+        func lane(_ id: Int64, _ spans: [(Int64, Int64)] = [], locked: Bool = false) -> VideoJSON {
+            .object(["id": .integer(id), "locked": .bool(locked), "items": .array(spans.map { .object(["start": .integer($0.0 * frame), "end": .integer($0.1 * frame)]) })])
+        }
+        func load(_ audio: [VideoJSON]) {
+            model.snapshot = .object(["project": .object(["root": .object(["children": .array([
+                .object(["item": .integer(10), "type": .string("Audio"), "duration": .integer(48 * frame)]),
+                .object(["item": .integer(11), "type": .string("Movie"), "duration": .integer(48 * frame)])
+            ])])]), "sequence": .object([
+                "durationFrames": .integer(144),
+                "settings": .object(["frame_rate": .object(["num": .integer(24), "den": .integer(1)])]),
+                "video": .array([lane(1, [(0, 144)])]), "audio": .array(audio)
+            ])])
+        }
+        model.open = true
+        load([lane(4, [(0, 144)]), lane(5)])
+        let music = model.mediaPlacement(item: .integer(10), at: 10)
+        XCTAssertEqual(music["track"], .integer(5), "the first lane holds the clips' sound there")
+        XCTAssertEqual(music["video"], .bool(false))
+        let movie = model.mediaPlacement(item: .integer(11), at: 10)
+        XCTAssertNil(movie["track"], "the picture's lane stays the engine's choice")
+        XCTAssertEqual(movie["audioTrack"], .integer(5), "its sound takes the free lane too")
+        XCTAssertEqual(model.mediaPlacement(item: .integer(10), at: 144)["track"], .integer(4), "free after the last clip")
+        XCTAssertEqual(model.mediaPlacement(item: .integer(10), at: 10, track: 4)["track"], .integer(4), "a named lane is used as asked")
+        // The sound must fit whole: a lane with a clip starting inside its length is not free.
+        load([lane(4, [(0, 144)]), lane(5, [(40, 60)]), lane(6, locked: true)])
+        let crowded = model.mediaPlacement(item: .integer(10), at: 10)
+        XCTAssertNil(crowded["track"])
+        XCTAssertEqual(crowded["audioTrack"], .string("new"), "every unlocked lane is taken there: a new one")
+        XCTAssertNil(model.mediaPlacement(item: .integer(11), at: 10)["audioTrack"], "a movie leaves it to the engine")
+        XCTAssertEqual(model.mediaPlacement(item: .integer(10), at: 60)["track"], .integer(5), "free from 60 on")
+        // An unknown length needs the lane free from there on.
+        XCTAssertNil(VideosModel.freeAudioLane([lane(5, [(40, 60)])], from: 10 * frame, length: 0))
+        XCTAssertEqual(VideosModel.freeAudioLane([lane(5, [(40, 60)])], from: 60 * frame, length: 0)?["id"], .integer(5))
+    }
+
+    /// Move sends only the rows that changed, so a linked partner left alone follows its clip instead of being pinned.
+    func testMoveSendsOnlyChangedRows() {
+        let picture = VideoJSON.object(["clip": .integer(14), "startFrame": .integer(120)])
+        let sound = VideoJSON.object(["clip": .integer(15), "startFrame": .integer(120)])
+        XCTAssertTrue(VideoTimelineMath.moved([picture, sound], starts: [14: 120, 15: 120]).isEmpty)
+        XCTAssertEqual(VideoTimelineMath.moved([picture, sound], starts: [14: 96, 15: 120]), [picture])
+        XCTAssertEqual(VideoTimelineMath.moved([picture, sound], starts: [14: 96, 15: 100]), [picture, sound])
+        XCTAssertTrue(VideoTimelineMath.moved([picture], starts: [:]).isEmpty)
+    }
+
+    /// A tap on the half of a trim grip's column that lies outside the selected clip is on the clip beside it.
+    func testGripTapOutsideTheClipFindsItsNeighbour() {
+        func clip(_ id: Int64, _ start: Int64, _ end: Int64) -> VideoJSON {
+            .object(["clip": .integer(id), "start": .integer(start * frame), "end": .integer(end * frame)])
+        }
+        let a = clip(1, 0, 48), b = clip(2, 48, 60), c = clip(3, 80, 100)
+        let track = VideoJSON.object(["items": .array([a, b, c])])
+        XCTAssertEqual(VideoTimelineMath.clipBeside(a, edge: .out, at: 50 * frame, on: track), b)
+        XCTAssertEqual(VideoTimelineMath.clipBeside(a, edge: .out, at: 48 * frame, on: track), b, "the cut belongs to the next clip")
+        XCTAssertNil(VideoTimelineMath.clipBeside(a, edge: .out, at: 47 * frame, on: track), "inside the clip: its own grip")
+        XCTAssertEqual(VideoTimelineMath.clipBeside(b, edge: .in, at: 40 * frame, on: track), a)
+        XCTAssertNil(VideoTimelineMath.clipBeside(b, edge: .in, at: 48 * frame, on: track))
+        XCTAssertNil(VideoTimelineMath.clipBeside(b, edge: .out, at: 70 * frame, on: track), "a gap selects nothing")
+        XCTAssertNil(VideoTimelineMath.clipBeside(c, edge: .in, at: 70 * frame, on: track))
+    }
+
     func testAudioFileImportLandsOnSecondAudioTrack() async throws {
         let project = try VideoPlaybackFixture.make()
         let files = try await PlayerMediaFixtures.make()

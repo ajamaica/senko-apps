@@ -134,6 +134,13 @@ enum VideoTimelineMath {
         return room
     }
 
+    /// The clip on `track` under `ticks` when that lies outside `clip` past its `edge` (before its start for `in`, from its
+    /// end on for `out`): what a tap on the outer half of that edge's grip is on.
+    static func clipBeside(_ clip: VideoJSON, edge: VideoEdge, at ticks: Int64, on track: VideoJSON) -> VideoJSON? {
+        guard edge == .in ? ticks < clip["start"].int : ticks >= clip["end"].int else { return nil }
+        return track["items"].array.first { $0["clip"] != clip["clip"] && $0["start"].int <= ticks && ticks < $0["end"].int }
+    }
+
     /// `ticks`, or the nearest candidate within `within` of it.
     static func snap(ticks: Int64, to candidates: [Int64], within: Int64) -> Int64 {
         let near = candidates.filter { abs($0 - ticks) <= within }
@@ -404,6 +411,13 @@ struct VideoTimeline: View {
     static let tail: CGFloat = addEndOffset + addEndTarget + 2
     /// A trim grip's hit region reaches this far either side of its clip's edge (its 48-point column).
     static let gripReach: CGFloat = 24
+    /// The add-transition "+" capsule's touch target (the capsule is 24 wide, centred in it). It lies over the next clip,
+    /// so it is no wider than what is drawn and a little slop: a full 44 points took most of a short clip's taps.
+    static let addTransitionTarget: CGFloat = 32
+    /// A touch on a grip that moved less than this far is a tap.
+    static let tapSlop: CGFloat = 8
+    /// The coordinate space of one track's row: a grip reads where it was touched in it.
+    static let rowSpace = "videos.timeline.row"
     /// The "+" tile's touch target (its drawn tile is 30 wide, centred in it).
     static let addEndTarget: CGFloat = 44
     /// The "+" tile's 44-point hit region starts this far past the first video track's last clip: 2 points past the
@@ -681,6 +695,7 @@ struct VideoTimeline: View {
             case nil: EmptyView()
             }
         }.frame(width: contentWidth, height: rowHeight, alignment: .leading)
+            .coordinateSpace(.named(Self.rowSpace))
     }
 
     // MARK: Add media
@@ -860,9 +875,15 @@ struct VideoTimeline: View {
             // Above the chips: the whole 48-point column trims (a transition chip under it is reached from its sides,
             // or with the clip deselected; "+" sits outside the column).
             .zIndex(5)
-            .gesture(DragGesture(minimumDistance: 0).updating($trimLive) { _, state, _ in state = true }
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.rowSpace)).updating($trimLive) { _, state, _ in state = true }
                 .onChanged { value in trimChanged(clip, track: track, edge: edge, dx: value.translation.width) }
-                .onEnded { _ in trimEnded(clip, edge: edge) })
+                .onEnded { value in
+                    // A touch that never moved and trimmed nothing is a tap: on the column's outer half it is on the
+                    // clip beside this one, which it selects (the column covers that clip's first 24 points).
+                    let tap = abs(value.translation.width) < Self.tapSlop && abs(value.translation.height) < Self.tapSlop && (edit?.delta ?? 0) == 0
+                    trimEnded(clip, edge: edge)
+                    if tap { gripTapped(clip, track: track, edge: edge, x: value.startLocation.x) }
+                })
             .accessibilityElement()
             .accessibilityLabel(edge == .in ? Text("Trim start") : Text("Trim end"))
             .accessibilityHint("Drag to trim. Swipe up or down to trim one frame.")
@@ -874,6 +895,12 @@ struct VideoTimeline: View {
                 model.timelineTrim(clip: clip["clip"].int, edge: edge, delta: delta, ripple: model.timelineRipple)
             }
             .accessibilityIdentifier("videos.timeline.trim.\(edge.rawValue)")
+    }
+    /// A tap on a grip's column at `x` (the row's points): past the clip's edge, the clip under it is selected.
+    private func gripTapped(_ clip: VideoJSON, track: VideoJSON, edge: VideoEdge, x: CGFloat) {
+        guard !clipsLocked, scale > 0 else { return }
+        let ticks = Int64((Double(x - lead) / scale * Double(tpf)).rounded(.down))
+        if let other = VideoTimelineMath.clipBeside(clip, edge: edge, at: ticks, on: track) { model.selectFromTimeline(other["clip"]) }
     }
     private func trimChanged(_ clip: VideoJSON, track: VideoJSON, edge: VideoEdge, dx: CGFloat) {
         guard !model.isPlaying, !clipsLocked, edit?.held != true else { return }
@@ -970,12 +997,13 @@ struct VideoTimeline: View {
                     Image(systemName: "plus").senkoIcon(SenkoIconSize.small, weight: .bold).foregroundStyle(SenkoColor.paper)
                         .frame(width: 24, height: 22)
                         .background(SenkoColor.ember, in: Capsule())
-                        .frame(width: 44, height: rowHeight / 2, alignment: .bottom)
+                        .frame(width: Self.addTransitionTarget, height: rowHeight / 2, alignment: .bottom)
                         .padding(.bottom, 3)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                    // Just past the grip's 48-point column, over the clip it would join.
-                    .offset(x: edge == .out ? x(ticks: cut) + 24 : x(ticks: cut) - 24 - 44, y: rowHeight / 4 - 3)
+                    // Past the grip's 48-point column, over the clip it would join: 6 points clear of the column, and
+                    // only as wide as the capsule and 4 points either side, so the rest of that clip still selects it.
+                    .offset(x: edge == .out ? x(ticks: cut) + Self.gripReach + 6 : x(ticks: cut) - Self.gripReach - 6 - Self.addTransitionTarget, y: rowHeight / 4 - 3)
                     .zIndex(4)
                     .accessibilityLabel("Add transition")
                     .help("Add transition")
