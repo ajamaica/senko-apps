@@ -84,6 +84,12 @@ final class PromptExampleBlocksTests: XCTestCase {
         XCTAssertEqual(ReceiptMath.totals(b).subtotal, 6100)
     }
 
+    func testCheckoutExampleParses() throws {
+        let b = try XCTUnwrap(CheckoutBlock.parse(example("checkout")))
+        XCTAssertEqual(b.host, "shop.example.com")
+        XCTAssertEqual(b.totalMinor, 5150)
+    }
+
     func testScoreExampleParses() throws {
         let b = try XCTUnwrap(ScoreBlock.parse(example("score")))
         XCTAssertEqual(b.status, .live)
@@ -112,7 +118,7 @@ final class PromptExampleBlocksTests: XCTestCase {
     }
 
     private let cardNames = ["choices", "chart", "checklist", "track", "countdown", "contact", "table", "recipe", "clock",
-                             "artifact", "receipt", "score", "stock", "trip"]
+                             "artifact", "receipt", "checkout", "score", "stock", "trip"]
 
     /// The prompt names every card and when to write it; `senko-cards` holds each shape, with the shared example.
     func testPromptNamesEveryCardAndSenkoCardsHoldsTheExamples() throws {
@@ -131,6 +137,13 @@ final class PromptExampleBlocksTests: XCTestCase {
             let inline = "```\(name) " + (try shape(name)) + "```"
             XCTAssertTrue(prompt.contains(inline), name)
         }
+    }
+
+    /// Senko fills the cart and stops: the person pays on the shop's page.
+    func testPromptStopsBeforePayment() {
+        let prompt = AgentPrompt.base(identity: "", modelCount: 1)
+        XCTAssertTrue(prompt.contains("stop before a payment method is chosen"))
+        XCTAssertTrue(prompt.contains("leave the browser alone until the user answers"))
     }
 
     func testSenkoCardsPrintsACardAsARealFencedBlock() throws {

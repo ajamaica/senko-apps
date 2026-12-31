@@ -8,7 +8,7 @@ final class CheckoutBlockTests: XCTestCase {
 
     func testFixtureCases() throws {
         let cases = try SharedBlockFixtures.blockCases("checkout")
-        XCTAssertGreaterThanOrEqual(cases.count, 22)
+        XCTAssertGreaterThanOrEqual(cases.count, 29)
         for c in cases {
             let b = CheckoutBlock.parse(c.body)
             guard let e = c.expect else { XCTAssertNil(b, c.name); continue }
