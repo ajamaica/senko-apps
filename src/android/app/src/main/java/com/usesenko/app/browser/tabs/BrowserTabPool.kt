@@ -35,6 +35,8 @@ class BrowserTabPool(private val context: Context) {
         val id: Int, val manager: BrowserUseManager, var inUse: Boolean = false,
         var lastActivityDate: Date = Date(), var needsInitialBlankPage: Boolean = false,
         var inUseGraceJob: Job? = null,
+        /** In the constructor so the copy [releaseTabs] makes keeps the same one. */
+        val activity: BrowserAgentActivity = BrowserAgentActivity(),
     )
     data class DownloadUiState(val filename: String, val progress: Float)
     enum class DownloadState { DOWNLOADING, COMPLETED, FAILED }
@@ -148,6 +150,7 @@ class BrowserTabPool(private val context: Context) {
         val size = resolvedViewportSize()
         manager.applyViewport(size.first, size.second)
         val tab = Tab(nextId++, manager)
+        manager.isAgentDriving = { isAgentDriven(tabState.value.find { it.id == tab.id }?.activity) }
         manager.onNewWindow = { message -> openPopup(message) }
         manager.onCloseWindow = { scope.launch { closeTabFromUI(tab.id) } }
         manager.onDownloadStart = { url, agent, disposition, mime, length -> startUrlDownload(url, agent, disposition, mime, length) }
@@ -301,11 +304,13 @@ class BrowserTabPool(private val context: Context) {
                 val tab = createTab()
                 if (input.url != null) { tab.manager.loadURL(input.url); tab.needsInitialBlankPage = false }
                 else if (tab.needsInitialBlankPage) { tab.manager.loadBlankPage(); tab.needsInitialBlankPage = false }
+                tab.activity.acted()
                 selection.value = tab.id
                 persist()
                 BrowserActionResult("Opened new tab ${tab.id}${input.url?.let { " at $it" }.orEmpty()}. Use tab_id: ${tab.id} to target this tab.", tabId = tab.id)
             }
             BrowserAction.SET_VIEWPORT -> {
+                tabs.value.forEach { it.activity.acted() }
                 if (input.reset) {
                     resetSessionViewport()
                     val (w, h) = resolvedViewportSize()
@@ -328,6 +333,7 @@ class BrowserTabPool(private val context: Context) {
             // The Browser's own chat asks on a card before every script; any other chat follows the permission row.
             scriptRule = if (followsVisibleTab) null else ::scriptRefusal,
             enter = {
+                tab.activity.started()
                 tab.inUseGraceJob?.cancel()
                 tab.inUseGraceJob = null
                 tab.inUse = true
@@ -338,6 +344,7 @@ class BrowserTabPool(private val context: Context) {
                 }
             },
             exit = {
+                tab.activity.ended()
                 if (acquired) tab.inUseGraceJob = scope.launch { delay(15_000); tab.inUse = false; tab.lastActivityDate = Date() }
                 else tab.inUse = false
             },
@@ -357,7 +364,11 @@ class BrowserTabPool(private val context: Context) {
      * Runs [block] holding tab [id]'s lane, like a Senko [execute] on it: the Ask panel's fill_form, so it can't change
      * a form whose submit waits on a card. False when the lane stayed busy for [TAB_BUSY_WAIT_MS].
      */
-    internal suspend fun inLane(id: Int, block: suspend () -> Unit): Boolean = lanes.hold(id, block) != null
+    internal suspend fun inLane(id: Int, block: suspend () -> Unit): Boolean = lanes.hold(id) {
+        val activity = tabState.value.find { it.id == id }?.activity
+        activity?.started()
+        try { block() } finally { activity?.ended() }
+    } != null
 
     /** Null when the "Website scripts" permission lets a script run in this chat; else its refusal. */
     private suspend fun scriptRefusal(): BrowserActionResult? =

@@ -310,7 +310,7 @@ fun BrowserSheet(
                 if (loading) SenkoProgressBar(Modifier.fillMaxSize())
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (manager != null && hasPage) BrowserWebView(manager.webView, Modifier.fillMaxSize(), onTouchDown = { if (editing) stopEditing() })
+                if (manager != null && hasPage) BrowserWebView(manager.webView, Modifier.fillMaxSize(), onTouchDown = { selected?.activity?.personTouched(); if (editing) stopEditing() })
                 else BrowserStartPage(historyEntries, bookmarks, ::open, Modifier.fillMaxSize())
                 if (editing && address.text.isNotBlank() && address.text != url) BrowserSuggestionsList(
                     query = address.text, historyStore = history, showAsk = ask != null,

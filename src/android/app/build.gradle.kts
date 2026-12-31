@@ -474,7 +474,7 @@ dependencies {
     // library's reserved HTTPS host inside the web app activity. Sibling style
     // sheets and scripts then resolve against the page's folder without giving
     // the WebView raw file access.
-    implementation("androidx.webkit:webkit:1.12.1")
+    implementation("androidx.webkit:webkit:1.14.0")
 
     // Drag to reorder in lazy lists
     implementation("sh.calvin.reorderable:reorderable:2.4.0")
