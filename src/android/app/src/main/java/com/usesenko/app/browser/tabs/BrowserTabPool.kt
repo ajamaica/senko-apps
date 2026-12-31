@@ -281,23 +281,23 @@ class BrowserTabPool(private val context: Context) {
     fun showCheckout(url: String) {
         checkoutHold.set()
         releaseAllTabs()
+        // A script Senko ran goes on for as long as its page is open, and reaches a tab that page opened. An address that differs
+        // only after the # keeps the page open. So each tab with one is closed, and the card gets a fresh tab.
+        val scripted = tabState.value.filter { it.manager.agentScript.isSet }
+        scripted.forEach(::drop)
         val open = tabState.value
         open.forEach { it.manager.dropInterceptedDialogs() }
-        val choice = checkoutTab(
+        val choice = if (scripted.isNotEmpty()) CheckoutTabChoice.OpenNew else checkoutTab(
             BrowserInputResolver.host(url).orEmpty(), selection.value.takeIf { id -> open.any { it.id == id } },
             open.map { it.id to it.manager.run { tabAddress(webView.url, lastRequestedURL, currentURL.value) } }, canOpenTab = open.size < MAX_TABS,
         )
-        val chosen = when (choice) {
+        val tab = when (choice) {
             is CheckoutTabChoice.Keep -> open.first { it.id == choice.id }
             is CheckoutTabChoice.Select -> open.first { it.id == choice.id }
             CheckoutTabChoice.OpenNew -> createTab()
             CheckoutTabChoice.LoadInSelected -> open.find { it.id == selection.value } ?: open.first()
         }
-        // A script Senko ran goes on for as long as its page is open, and an address that differs only after the # keeps the
-        // page open. So a tab with one makes way for a fresh tab.
-        val replaced = chosen.manager.agentScript.isSet
-        val tab = if (replaced) { drop(chosen); createTab() } else chosen
-        if (replaced || choice == CheckoutTabChoice.OpenNew || choice == CheckoutTabChoice.LoadInSelected) {
+        if (choice == CheckoutTabChoice.OpenNew || choice == CheckoutTabChoice.LoadInSelected) {
             tab.manager.loadURL(url)
             tab.needsInitialBlankPage = false
         }

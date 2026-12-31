@@ -186,6 +186,32 @@ class CheckoutHoldTest {
         }
     }
 
+    /** A script on one tab can have opened the shop's page in another, and still reach it there. */
+    @Test fun aScriptOnAnyTabOpensTheCardInAFreshOne() {
+        for (marked in listOf(true, false)) {
+            val pool = shopPool()
+            val first = pool.tab
+            val popup = BrowserTabPool.Tab(1, shopManager())
+            @Suppress("UNCHECKED_CAST")
+            val state = pool.tabs as MutableStateFlow<List<BrowserTabPool.Tab>>
+            state.value = pool.tabs.value + popup
+            ChatVmHarness.set(pool, "nextId", 2)
+            pool.selectTab(popup.id)
+            if (marked) first.manager.agentScript.scriptRan()
+            pool.showCheckout("https://shop.example.com/pay")
+            val front = pool.tabs.value.single { it.id == pool.selectedTabId.value }
+            if (marked) {
+                assertEquals("the marked tab is gone", listOf(popup.id, 2), pool.tabs.value.map { it.id })
+                assertEquals(2, front.id)
+                assertEquals("https://shop.example.com/pay", front.manager.lastRequestedURL)
+            } else {
+                assertEquals(listOf(first.id, popup.id), pool.tabs.value.map { it.id })
+                assertEquals("kept as it is", popup.id, front.id)
+                assertEquals(null, front.manager.lastRequestedURL)
+            }
+        }
+    }
+
     /** Senko's script would go on acting on the page under the person, so that page is left for the card's. */
     @Test fun aTabWithSenkosScriptLoadsTheCardsPage() = runBlocking {
         val url = "https://shop.example.com/pay"
