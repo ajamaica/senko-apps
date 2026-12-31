@@ -561,7 +561,7 @@ struct AIChatView: View {
                     conversationContext: { voiceCorrectionContext(from: vm.messages) },
                     assistantBusy: vm.isProcessing,
                     assistantError: vm.errorMessage,
-                    browserOpen: sheets.browser,
+                    browserOpen: { sheets.browser },
                     onConversationSend: { text in
                         vm.sendSpoken(text, browserOpen: sheets.browser, send: performSend)
                     }

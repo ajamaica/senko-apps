@@ -53,13 +53,13 @@ final class VoiceConversation: ObservableObject {
     @Published private(set) var isWaitingForReply = false
 
     private(set) var context = Context()
+    /// Whether the chat's browser covers the chat right now; `context` hears of it a moment later.
+    var browserCovers: () -> Bool = { false }
     private var replyStarted = false
     private var relistenTask: Task<Void, Never>?
     private var quietRelistenTask: Task<Void, Never>?
     private var replyWatchdog: Task<Void, Never>?
     private var quietRelistens = 0
-    /// The draft when the turn began, before anything was heard; nil when no turn did.
-    private var draftBeforeTurn: String?
     private var events: AnyCancellable?
     private let input: VoiceInputViewModel
     private let output: any VoiceConversationOutput
@@ -71,10 +71,15 @@ final class VoiceConversation: ObservableObject {
         self.output = output
         self.sleep = sleep
         events = input.captureEvents.sink { [weak self] in self?.captureEvent($0) }
+        input.acceptsWords = { [weak self] in self?.isOverheard != true }
     }
 
     /// Conversation mode applies only where a turn can actually be sent.
     var isConversational: Bool { context.conversationSetting && context.hostCanSend }
+
+    /// What a conversation hears while the browser covers the chat is not for Senko. Dictation only writes, for the
+    /// person to read and send.
+    private var isOverheard: Bool { isConversational && (context.browserOpen || browserCovers()) }
 
     static func captureAction(transcribing: Bool, recording: Bool, conversational: Bool, running: Bool) -> CaptureAction {
         // Plain dictation keeps the words on their way and listens again once they land.
@@ -192,7 +197,7 @@ final class VoiceConversation: ObservableObject {
 
     func captureEvent(_ event: VoiceInputViewModel.CaptureEvent) {
         switch event {
-        case .startRefused, .startFailed, .interrupted, .transcriptionFailed:
+        case .startRefused, .startFailed, .interrupted, .transcriptionFailed, .wordsRefused:
             if isRunning { pause() }
         case .endedWithoutUtterance(let reason):
             captureEndedQuietly(reason)
@@ -232,9 +237,13 @@ final class VoiceConversation: ObservableObject {
         if state == .recording, isRunning { output.prepareForConversation() }
     }
 
-    /// `send` returns whether a turn started, or nil when the words were not said to Senko (the browser covers the chat).
-    func utteranceFinished(setInput: (String) -> Void, send: ((String) -> Bool?)?) {
-        if context.browserOpen { return dropHeard(setInput) }
+    func utteranceFinished(setInput: (String) -> Void, send: ((String) -> Bool)?) {
+        if isOverheard {
+            // The browser opened just after the words were written: only they go, not what the person typed.
+            if isRunning { pause() }
+            if input.takeBackLastWords() { setInput(input.transcript) }
+            return
+        }
         let text = input.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isConversational, isRunning, !isWaitingForReply, !context.assistantBusy, !input.isEditingTranscript,
               context.sceneActive, !text.isEmpty, let send else { return }
@@ -243,21 +252,11 @@ final class VoiceConversation: ObservableObject {
         quietRelistens = 0
         input.stopListening()
         setInput(text)
-        let started = send(text)
-        guard started == true else {
+        guard send(text) else {
             pause()
-            if started == nil { dropHeard(setInput) }
             return
         }
         startReplyWatchdog()
-    }
-
-    /// Takes what this turn heard out of the draft again, or it would go out with the next spoken message.
-    private func dropHeard(_ setInput: (String) -> Void) {
-        guard let draft = draftBeforeTurn else { return }
-        draftBeforeTurn = nil
-        input.setTranscript(draft)
-        setInput(draft)
     }
 
     private func startReplyWatchdog() {
@@ -302,7 +301,6 @@ final class VoiceConversation: ObservableObject {
             return
         }
         isRunning = true
-        draftBeforeTurn = input.transcript
         input.conversationalCapture = true
         input.handleMainButtonTap()
     }
