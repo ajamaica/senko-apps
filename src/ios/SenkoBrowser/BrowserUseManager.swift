@@ -102,6 +102,12 @@ final class BrowserUseManager: NSObject, ObservableObject {
     var pendingNavigationFamily: Set<ObjectIdentifier> = []
     /// Whether the site answered the current `navigate` (WebKit committed a page).
     var pendingNavigationAnswered = false
+    /// Counts loads, so a watch started for one load cannot act on a later one.
+    private var loadSerial = 0
+    /// The search load, started outside `navigate`, that has had no answer yet.
+    private var searchAwaitingAnswer: Int?
+    /// The engine a search was just moved away from, until its replacement answers.
+    private var searchMovedFrom: String?
     /// Downloads WebKit handed to this tab, until they finish or fail.
     var downloads: [ObjectIdentifier: TrackedDownload] = [:]
     private var observations: [NSKeyValueObservation] = []
@@ -309,13 +315,41 @@ final class BrowserUseManager: NSObject, ObservableObject {
     /// Starts a load: ignore the local cache, 30 s request timeout. Returns
     /// WebKit's navigation handle.
     @discardableResult
-    func load(_ url: URL, in view: WKWebView) -> WKNavigation? {
+    func load(_ url: URL, in view: WKWebView, movesSearch: Bool = true) -> WKNavigation? {
+        var url = url
+        loadSerial += 1
+        searchAwaitingAnswer = nil
+        searchMovedFrom = nil
+        if movesSearch, let other = Self.searchFallback(url) {
+            if let host = url.host, BrowserSearchFallback.isKnownUnreachable(host) {
+                // This network was just found not to carry the engine: go straight to the other one.
+                url = other
+            } else {
+                let serial = loadSerial
+                searchAwaitingAnswer = serial
+                BrowserClock.after(Self.responseTimeout) { [weak self, weak view] in
+                    guard let self, let view, self.searchAwaitingAnswer == serial, view === self.webView, view.isLoading else { return }
+                    self.moveSearch(from: url, in: view)
+                }
+            }
+        }
         lastRequestedURL = url
         appNavigationTarget = url
         loadError = nil
         isLoading = true
         let timeout = Self.navigationTimeout.isFinite ? max(Self.navigationTimeout, 1) : 30
         return view.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout))
+    }
+
+    /// Runs a search the engine did not answer on the fallback engine. `navigate` does this itself and reports it;
+    /// this is for every other load: the address bar, a new tab, Siri. False when `url` is not a search.
+    @discardableResult
+    private func moveSearch(from url: URL, in view: WKWebView) -> Bool {
+        searchAwaitingAnswer = nil
+        guard let other = Self.searchFallback(url) else { return false }
+        load(other, in: view, movesSearch: false)
+        searchMovedFrom = url.host
+        return true
     }
 
     // MARK: - Viewport frame and keyboard (§3.10)
@@ -440,8 +474,12 @@ extension BrowserUseManager: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        guard webView === self.webView, belongsToPendingNavigation(navigation) else { return }
-        pendingNavigationAnswered = true
+        guard webView === self.webView else { return }
+        searchAwaitingAnswer = nil
+        // The replacement engine answered where the first did not: remember that for the next search.
+        if let engine = searchMovedFrom { BrowserSearchFallback.noteUnreachable(engine) }
+        searchMovedFrom = nil
+        if belongsToPendingNavigation(navigation) { pendingNavigationAnswered = true }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -472,6 +510,12 @@ extension BrowserUseManager: WKNavigationDelegate {
         let benign = (ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled)
             || (ns.domain == WKError.errorDomain && ns.code == 102)
         if benign { return }
+        // A search whose engine could not be connected to moves to the fallback engine instead of showing the error.
+        let offline = ns.domain == NSURLErrorDomain && ns.code == NSURLErrorNotConnectedToInternet
+        if searchAwaitingAnswer != nil, ns.domain == NSURLErrorDomain, !offline,
+           let failed = lastRequestedURL, moveSearch(from: failed, in: webView) { return }
+        searchAwaitingAnswer = nil
+        searchMovedFrom = nil
         isLoading = false
         loadError = WebLoadError(error: error, failedURL: lastRequestedURL)
         if belongsToPendingNavigation(navigation) { failPendingNavigation(error) }

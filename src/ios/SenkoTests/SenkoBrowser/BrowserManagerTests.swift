@@ -324,6 +324,62 @@ final class BrowserManagerTests: XCTestCase {
         XCTAssertEqual(site.connections, before, "no second wait on the engine that did not answer")
     }
 
+    // MARK: - Searches started outside navigate (the address bar)
+
+    private func waitUntil(_ what: String, seconds: TimeInterval = 10, _ done: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !done() {
+            if Date() > deadline { return XCTFail("timed out waiting for \(what)") }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+    }
+
+    func testTypedSearchMovesWhenTheEngineNeverAnswers() async throws {
+        let site = try silentSite()
+        let results = try senkoFile("b2-\(UUID().uuidString).html", "<html><head><title>Results</title></head><body>found</body></html>")
+        let p = try await page("<body>start</body>")
+        BrowserUseManager.responseTimeout = 1
+        BrowserUseManager.searchFallback = { $0.absoluteString == site.url ? URL(string: results) : nil }
+
+        p.manager.loadURL(site.url)
+        try await waitUntil("the fallback results") { p.manager.currentURL == results && !p.manager.isLoading }
+        XCTAssertNil(p.manager.loadError)
+        XCTAssertTrue(BrowserSearchFallback.isKnownUnreachable("127.0.0.1"), "remembered once the other engine answered")
+
+        // The next search goes straight to the other engine.
+        let before = site.connections
+        p.manager.loadURL(site.url)
+        XCTAssertEqual(p.manager.webView.url?.absoluteString, results, "the load itself is for the other engine")
+        try await waitUntil("the second results") { !p.manager.isLoading }
+        XCTAssertEqual(site.connections, before)
+        XCTAssertEqual(p.manager.currentURL, results)
+    }
+
+    func testTypedSearchMovesWhenTheConnectionFails() async throws {
+        let site = try silentSite()
+        let closed = site.url
+        site.stop()
+        let results = try senkoFile("b2-\(UUID().uuidString).html", "<html><head><title>Results</title></head><body>found</body></html>")
+        let p = try await page("<body>start</body>")
+        BrowserUseManager.searchFallback = { $0.absoluteString == closed ? URL(string: results) : nil }
+
+        // The response timeout is left at 15 s: the refused connection moves the search, not the wait.
+        p.manager.loadURL(closed)
+        try await waitUntil("the fallback results") { p.manager.currentURL == results && !p.manager.isLoading }
+        XCTAssertNil(p.manager.loadError, "the search moved instead of showing the error")
+    }
+
+    func testTypedAddressThatIsNotASearchKeepsItsError() async throws {
+        let site = try silentSite()
+        let closed = site.url
+        site.stop()
+        let p = try await page("<body>start</body>")
+        p.manager.loadURL(closed)
+        try await waitUntil("the error card") { p.manager.loadError != nil }
+        XCTAssertFalse(p.manager.isLoading)
+        XCTAssertFalse(BrowserSearchFallback.isKnownUnreachable("127.0.0.1"))
+    }
+
     func testExecuteJSDeadlineIsInjectable() async throws {
         let p = try await page("<body>x</body>")
         BrowserUseManager.executeJSDeadline = 1

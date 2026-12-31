@@ -66,7 +66,7 @@ enum BrowserInputResolver {
 
 // MARK: - Search suggestions
 
-/// Query suggestions from Google's suggest endpoint, debounced. Failures leave the list empty.
+/// Query suggestions from Google's suggest endpoint (Bing's while Google is unreachable), debounced. Failures leave the list empty.
 @MainActor
 final class BrowserSuggestionProvider: ObservableObject {
     @Published private(set) var suggestions: [String] = []
@@ -94,6 +94,12 @@ final class BrowserSuggestionProvider: ObservableObject {
     }
 
     nonisolated static func requestURL(for query: String) -> URL? {
+        // Bing answers in the same shape, for networks that do not carry Google.
+        if BrowserSearchFallback.defaultEngineIsUnreachable {
+            var components = URLComponents(string: "https://api.bing.com/osjson.aspx")
+            components?.queryItems = [URLQueryItem(name: "query", value: query)]
+            return components?.url
+        }
         var components = URLComponents(string: "https://suggestqueries.google.com/complete/search")
         components?.queryItems = [
             URLQueryItem(name: "client", value: "firefox"),
