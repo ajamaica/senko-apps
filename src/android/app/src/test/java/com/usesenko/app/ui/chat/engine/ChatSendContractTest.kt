@@ -68,6 +68,11 @@ import com.usesenko.app.ui.chat.setTransientInlineError
 import com.usesenko.app.ui.chat.tryExecuteInputAsSlashCommand
 import com.usesenko.app.ui.chat.withdrawQueuedMessage
 import com.usesenko.app.wait.ComposerState
+import com.usesenko.app.SenkoApp
+import com.usesenko.app.ui.chat.ChatViewModelStore
+import org.junit.Assert.assertNull
+import com.usesenko.app.sandbox.NativeOffloadRequest
+import com.usesenko.app.sandbox.offload.BrowserUseOffloadHandler
 import com.usesenko.app.sandbox.offload.CodeHandOff
 import com.usesenko.app.sandbox.offload.handOffFromMainChat
 import com.usesenko.app.ui.chat.cancelCompactBeforeSend
@@ -108,6 +113,9 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import com.usesenko.app.browser.BrowserTabPool
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.ui.chat.sendPersonMessage
 import com.usesenko.app.ui.chat.dismissBrowserSheet
@@ -2114,6 +2122,27 @@ class ChatSendContractTest {
         settle(vm)
         assertFalse(home.checkoutHold.isSet)
         assertTrue(own.checkoutHold.isSet)
+    }
+
+    @Test fun `CH8 the shell's browser command is refused while the person pays in the chat's browser`() {
+        val vm = vm()
+        val hold = heldPool(vm).checkoutHold
+        // An id of its own: the app-wide store outlives the test.
+        val sid = "checkout-shell"
+        assertNull(ChatViewModelStore.loaded(sid))
+        val store = ChatViewModelStore.ownerFor(sid).viewModelStore
+        assertNull("asking never creates a chat", ChatViewModelStore.loaded(sid))
+        ViewModelProvider(store, viewModelFactory { initializer { vm } })[ChatViewModel::class.java]
+        fun shell(session: String?) = BrowserUseOffloadHandler(SenkoApp()).handle(
+            NativeOffloadRequest(1, listOf("senko-browser-use", "navigate", "--url", "https://shop.example.com/pay"), emptyMap(), "/", session),
+        )
+        val refused = shell(sid)
+        assertEquals(1, refused.exitCode)
+        assertEquals(CheckoutHold.NOT_RUN, org.json.JSONObject(refused.output).getJSONObject("error").getString("message"))
+        // Past the hold it reaches the browser, which this JVM doesn't have.
+        assertFalse(runCatching { shell("another chat").output }.getOrDefault("").contains(CheckoutHold.NOT_RUN))
+        hold.tap?.end()
+        assertFalse(runCatching { shell(sid).output }.getOrDefault("").contains(CheckoutHold.NOT_RUN))
     }
 
     /** "OK" heard under the pay page is not the person's answer. */

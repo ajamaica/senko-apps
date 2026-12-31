@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import com.usesenko.app.ui.chat.core.SessionKeyTable
@@ -59,6 +60,16 @@ object ChatViewModelStore {
             Log.d(TAG, "allocate store for ${table.canonical(sessionId)} (total=${table.size + 1})")
         }
         return SessionOwner(table.obtain(sessionId))
+    }
+
+    private object ExistingOnly : ViewModelProvider.Factory
+
+    /** The ViewModel [sessionId]'s store holds, or null: it never creates one. Any thread. */
+    @Synchronized
+    fun loaded(sessionId: String): ChatViewModel? {
+        if (!table.contains(sessionId)) return null
+        // A store with no ViewModel yet asks the factory, which can't make one.
+        return runCatching { ViewModelProvider(table.obtain(sessionId), ExistingOnly)[ChatViewModel::class.java] }.getOrNull()
     }
 
     /**

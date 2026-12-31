@@ -6,6 +6,7 @@ import com.usesenko.app.browser.BrowserAction
 import com.usesenko.app.browser.BrowserActionInput
 import com.usesenko.app.browser.BrowserActionResult
 import com.usesenko.app.browser.BrowserTabPool
+import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.sandbox.NativeOffloadHandler
 import com.usesenko.app.sandbox.NativeOffloadRequest
 import com.usesenko.app.sandbox.NativeOffloadResult
@@ -14,6 +15,8 @@ import com.usesenko.app.sandbox.SandboxKernel
 import com.usesenko.app.service.SessionActivityTracker
 import com.usesenko.app.service.ToolStatus
 import com.usesenko.app.browser.BrowserActionGuard
+import com.usesenko.app.ui.chat.ChatViewModelStore
+import com.usesenko.app.ui.chat.browserHold
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
@@ -31,7 +34,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Shell adapter for the shared browser. The request's session does not change browser ownership. */
+/**
+ * Shell adapter for the shared browser. The request's session does not change browser ownership, but while the person is
+ * paying in that chat's browser nothing runs here either: both browsers share the shop's cookies, and so its cart.
+ */
 class BrowserUseOffloadHandler(private val app: SenkoApp, private val runtime: RustRuntimeJob? = null) : NativeOffloadHandler {
     override fun handle(request: NativeOffloadRequest): NativeOffloadResult {
         if (runtime == null && request.runtime != null) return BrowserUseOffloadHandler(app, request.runtime.job).handle(request)
@@ -48,6 +54,8 @@ class BrowserUseOffloadHandler(private val app: SenkoApp, private val runtime: R
         } catch (e: IllegalArgumentException) {
             return failure(args, "execute", 2, "invalid_args", e.message.orEmpty())
         }
+        val hold = request.sessionId?.let(ChatViewModelStore::loaded)?.browserHold ?: CheckoutHold()
+        if (hold.isSet) return failure(args, input.action.value, 1, "internal_error", CheckoutHold.NOT_RUN)
         val label = ToolStatus.label(app, "browser_use")
         val detail = when (input.action) {
             BrowserAction.NAVIGATE, BrowserAction.FETCH -> input.url
@@ -57,7 +65,9 @@ class BrowserUseOffloadHandler(private val app: SenkoApp, private val runtime: R
         SessionActivityTracker.updateToolStatus(label + (detail?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""))
         val result = try {
             runStoppable(SHELL_WAIT_MS, isStopped = { runtime?.isEnded == true }) {
-                app.sharedBrowserTabPool.execute(input, singleTab = true)
+                hold.guard(CheckoutHold.REFUSAL, leftOut = { BrowserActionResult(CheckoutHold.LEFT_OUT, it.success) }) {
+                    app.sharedBrowserTabPool.execute(input, singleTab = true)
+                }
             }
         } catch (_: TimeoutCancellationException) {
             return failure(args, input.action.value, 1, "internal_error", "browser action timed out")

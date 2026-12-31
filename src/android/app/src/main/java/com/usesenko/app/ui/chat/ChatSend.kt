@@ -43,8 +43,10 @@ fun ChatViewModel.sendMessage(text: String) = sendComposed(text, checkoutTap = n
  * and so do automations, waits, hand-offs and retries, which don't come through here.
  */
 fun ChatViewModel.sendPersonMessage(text: String) =
-    // The own pool only if it exists: a message alone doesn't create the chat's browser.
-    sendComposed(text, (borrowedBrowserTabPool ?: _browserTabPoolRef)?.checkoutHold?.tap)
+    sendComposed(text, browserHold?.tap)
+
+/** The checkout hold of the browser this chat uses; null when it has none yet (asking doesn't create it). */
+internal val ChatViewModel.browserHold: CheckoutHold? get() = (borrowedBrowserTabPool ?: _browserTabPoolRef)?.checkoutHold
 
 /**
  * What the hands-free voice conversation heard, handed to [send]. Dropped while the chat's browser covers the composer
