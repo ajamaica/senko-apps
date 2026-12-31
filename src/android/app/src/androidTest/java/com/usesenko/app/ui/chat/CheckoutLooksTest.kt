@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
@@ -17,14 +18,19 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.usesenko.app.R
+import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.ui.chat.blocks.checkout.CheckoutCard
 import com.usesenko.app.ui.theme.SenkoTheme
 import org.junit.Assert.assertEquals
@@ -72,5 +78,22 @@ class CheckoutLooksTest {
         }.map { it.config.getOrNull(SemanticsProperties.Text).toString() }
         assertEquals(emptyList<String>(), cut)
         assertTrue("the prices are among them", texts.any { "500" in it.config.getOrNull(SemanticsProperties.Text).toString() })
+    }
+
+    @Test fun aRefusedStepShowsTheRefusalAndNoEarlierPicture() {
+        val picture = File(context.cacheDir, "earlier-page.png")
+        picture.outputStream().use {
+            Bitmap.createBitmap(300, 500, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF2060C0.toInt()) }.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        val earlier = AssistantBlock("a", "tool", "Screenshot captured", ToolBlockStatus.SUCCESS, "Looking at the page", "browser_use",
+            """{"action":"screenshot"}""", imageFilePath = picture.path)
+        val refused = earlier.copy(id = "b", content = CheckoutHold.NOT_RUN, toolStatus = ToolBlockStatus.FAILED, imageFilePath = null)
+        show(fontScale = 1f) { Box(Modifier.height(640.dp)) { ToolDetailSheet(listOf(earlier, refused), initialIndex = 1, onDismiss = {}, isDocked = true) } }
+        // Decoding is off the main thread.
+        Thread.sleep(1_500)
+        compose.waitForIdle()
+        save("fix-refused-detail")
+        compose.onNodeWithText(CheckoutHold.NOT_RUN).assertIsDisplayed()
+        compose.onNodeWithContentDescription(context.getString(R.string.chat_tool_browser_screenshot)).assertDoesNotExist()
     }
 }

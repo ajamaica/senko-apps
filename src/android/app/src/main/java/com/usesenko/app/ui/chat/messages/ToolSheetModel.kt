@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.chat.messages
 
+import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.ui.chat.AssistantBlock
 import com.usesenko.app.ui.chat.core.ToolInputJson
 import org.json.JSONObject
@@ -64,10 +65,13 @@ internal object BrowserPages {
 
     /**
      * Screenshot files to try in order: the call's own, then earlier browser
-     * calls' from newest to oldest. The first that decodes is shown.
+     * calls' from newest to oldest. The first that decodes is shown. None for a
+     * call that failed or was held off a checkout: an earlier picture would look
+     * like what it saw.
      */
     fun screenshotPaths(block: AssistantBlock, blocks: List<AssistantBlock>): List<String> =
-        listOfNotNull(block.imageFilePath) +
+        if (ToolStatusLook.isFailure(block.toolStatus) || block.content == CheckoutHold.NOT_RUN || block.content == CheckoutHold.LEFT_OUT) emptyList()
+        else listOfNotNull(block.imageFilePath) +
             earlier(block, blocks).filter { it.toolName == BROWSER }.mapNotNull { it.imageFilePath }
 
     private fun ownUrl(block: AssistantBlock, args: ToolArgs): String? =

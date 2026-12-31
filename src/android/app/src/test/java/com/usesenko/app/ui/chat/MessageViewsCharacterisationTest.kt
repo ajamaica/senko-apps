@@ -2,6 +2,7 @@ package com.usesenko.app.ui.chat
 
 import com.usesenko.app.R
 import com.usesenko.app.data.model.ThinkingLevel
+import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.ui.chat.MessageViewsAdapter as A
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -291,6 +292,17 @@ class MessageViewsCharacterisationTest {
         assertEquals(listOf("/c.png", "/a.png"), A.screenshotPaths(noOwn, listOf(a, b, c, d, noOwn)))
         assertEquals(listOf("/e.png"), A.screenshotPaths(cur, listOf(cur, a)))
         assertEquals(emptyList<String>(), A.screenshotPaths(noOwn, listOf(a)))
+    }
+
+    @Test fun `a failed or held-off browser call shows no earlier picture`() {
+        val a = tool(id = "a", name = "browser_use", image = "/a.png")
+        fun paths(status: ToolBlockStatus, content: String) =
+            tool(id = "b", name = "browser_use", status = status, content = content).let { A.screenshotPaths(it, listOf(a, it)) }
+        assertEquals(emptyList<String>(), paths(ToolBlockStatus.FAILED, "Error: no such element"))
+        assertEquals(emptyList<String>(), paths(ToolBlockStatus.TIMEOUT, ""))
+        assertEquals(emptyList<String>(), paths(ToolBlockStatus.FAILED, CheckoutHold.NOT_RUN))
+        assertEquals(emptyList<String>(), paths(ToolBlockStatus.SUCCESS, CheckoutHold.LEFT_OUT))
+        assertEquals(listOf("/a.png"), paths(ToolBlockStatus.SUCCESS, "page text"))
     }
 
     // ── sheet bodies ──
