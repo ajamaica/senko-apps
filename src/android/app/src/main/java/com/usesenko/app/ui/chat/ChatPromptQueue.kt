@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.usesenko.app.R
 import com.usesenko.app.agent.PromptTags
+import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.data.model.AgentContentPart
 import com.usesenko.app.data.model.FallbackStrategy
 import com.usesenko.app.data.model.LLMMessage
@@ -26,8 +27,8 @@ import kotlin.random.Random
 // sent after the next tool result (a new turn behind a bridge entry) or when
 // the run ends (the whole queue as one turn). Until then it can be withdrawn.
 
-/** Queues [text] and the composer's attachments while a run streams. */
-fun ChatViewModel.enqueuePrompt(text: String) {
+/** Queues [text] and the composer's attachments while a run streams, with the checkout hold it ends when it is sent. */
+fun ChatViewModel.enqueuePrompt(text: String, checkoutTap: CheckoutHold.Tap? = null) {
     if (!_isStreaming.value) return
     val trimmed = text.trim()
     val attachments = _attachments.value
@@ -37,7 +38,7 @@ fun ChatViewModel.enqueuePrompt(text: String) {
     val note = pendingTurnSourceNote
     pendingTurnSourceNote = null
     recordWebhookTurn(note, activeSessionId)
-    _promptQueue.update { it + QueuedPrompt(id, trimmed, attachments, note) }
+    _promptQueue.update { it + QueuedPrompt(id, trimmed, attachments, note, checkoutTap) }
     val (images, others) = attachments.partition { it.isImage }
     _messages.update {
         it + ChatMessage(
@@ -70,6 +71,8 @@ private class QueuedTurn(
     val shown: String,
     val prepared: ChatViewModel.PreparedAttachments,
     val parts: List<AgentContentPart>,
+    /** The checkout holds the person's messages in it end. */
+    val checkoutTaps: List<CheckoutHold.Tap>,
 )
 
 /** Prepares [batch]'s attachments and parts in session [sid]. */
@@ -87,12 +90,13 @@ private fun ChatViewModel.queuedTurn(batch: List<QueuedPrompt>, sid: String): Qu
         prepared.attachedFilesXml,
         ::visionPlaceholderFor,
     )
-    return QueuedTurn(UserTurnParts.joinQueued(texts), UserTurnParts.joinQueued(safe), prepared, parts)
+    return QueuedTurn(UserTurnParts.joinQueued(texts), UserTurnParts.joinQueued(safe), prepared, parts, batch.mapNotNull { it.checkoutTap })
 }
 
 /**
  * Stores [turn]'s user row and adds its history entry (with the row id when
  * [linkRow]). A paste in the joined text replaces the leading text parts.
+ * The checkout holds it answers end here.
  * Returns the stored row's id.
  */
 private suspend fun ChatViewModel.storeQueuedTurn(turn: QueuedTurn, sid: String, linkRow: Boolean): String {
@@ -110,6 +114,7 @@ private suspend fun ChatViewModel.storeQueuedTurn(turn: QueuedTurn, sid: String,
         contentParts = pasted?.let { UserTurnParts.withPastedBody(turn.parts, it.modelText) } ?: turn.parts,
         dbMessageId = if (linkRow) row.id else null,
     )
+    turn.checkoutTaps.forEach { it.end() }
     return row.id
 }
 

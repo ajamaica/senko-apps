@@ -1,10 +1,8 @@
 package com.usesenko.app.browser
 
-import java.util.concurrent.atomic.AtomicInteger
-
 /**
  * The checkout hold of one [BrowserTabPool]: from the tap on a checkout card's "Pay in browser" until the person's next
- * message in a chat that uses the pool, Senko neither touches nor looks at the pool's tabs, so the card's promise that
+ * message is in a chat that uses the pool, Senko neither touches nor looks at the pool's tabs, so the card's promise that
  * Senko never sees the payment card is kept. Closing the browser doesn't end it. Any thread.
  */
 class CheckoutHold {
@@ -16,18 +14,28 @@ class CheckoutHold {
         internal val REFUSAL = BrowserActionResult(NOT_RUN, success = false)
     }
 
-    private val taps = AtomicInteger()
+    /** One tap on "Pay in browser". The person's next message carries it, and ends the hold once it is in the conversation. */
+    class Tap internal constructor(private val hold: CheckoutHold) {
+        /** Ends the hold, unless a later tap set it again. */
+        fun end() = hold.end(this)
+    }
+
+    @Volatile private var latest: Tap? = null
 
     @Volatile var isSet = false
         private set
 
-    fun set() {
-        taps.incrementAndGet()
+    /** The tap being held for; null when the hold isn't set. */
+    val tap: Tap? get() = latest.takeIf { isSet }
+
+    @Synchronized fun set() {
+        // In this order: a [guard] that starts in between sees the hold.
         isSet = true
+        latest = Tap(this)
     }
 
-    fun clear() {
-        isSet = false
+    @Synchronized private fun end(tap: Tap) {
+        if (latest === tap) isSet = false
     }
 
     /**
@@ -35,9 +43,9 @@ class CheckoutHold {
      * ran also answers [held], even if it ended meanwhile, since the result may show the page being paid on.
      */
     internal suspend fun <T> guard(held: T, block: suspend () -> T): T {
-        val before = taps.get()
+        val before = latest
         if (isSet) return held
         val result = block()
-        return if (isSet || taps.get() != before) held else result
+        return if (isSet || latest !== before) held else result
     }
 }

@@ -769,7 +769,7 @@ class BrowserEditorHostTest {
         assertEquals(2, tabs.selectedTabId)
         assertEquals("no card over the page", emptyList<BrowserConfirmationReason>(), tabs.fakeConfirmer.asked.toList())
 
-        tabs.checkoutHold.clear()
+        tabs.checkoutHold.tap?.end()
         assertEquals("Front tab 2: Pay — https://shop.example.com/pay", note()[0])
         assertTrue(call("action" to "reload").success)
         assertEquals(1, tabs.tab(2).reloads)

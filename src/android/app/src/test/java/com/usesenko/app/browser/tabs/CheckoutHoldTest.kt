@@ -46,7 +46,7 @@ class CheckoutHoldTest {
         for (action in BrowserAction.entries) assertEquals(action.value, held, pool.run(action))
         assertFalse("the busy overlay stays away", pool.isAgentBusy)
 
-        pool.checkoutHold.clear()
+        pool.checkoutHold.tap?.end()
         assertEquals(before, pool.run(BrowserAction.LIST_TABS))
     }
 
@@ -82,7 +82,7 @@ class CheckoutHoldTest {
             val action = async { hold.guard("held") { gate.await(); "page text" } }
             yield()
             hold.set()
-            if (answered) hold.clear()
+            if (answered) hold.tap?.end()
             gate.complete(Unit)
             assertEquals("held", action.await())
         }
@@ -132,5 +132,19 @@ class CheckoutHoldTest {
         ) { ran = true; BrowserActionResult("ok") }
         assertEquals(held, result)
         assertFalse(ran)
+    }
+
+    /** A message written before the last tap, or answering an earlier one, doesn't end the hold of a later one. */
+    @Test fun onlyTheLatestTapEndsTheHold() {
+        val hold = CheckoutHold()
+        assertEquals(null, hold.tap)
+        hold.set()
+        val first = hold.tap
+        hold.set()
+        first?.end()
+        assertTrue(hold.isSet)
+        hold.tap?.end()
+        assertFalse(hold.isSet)
+        assertEquals(null, hold.tap)
     }
 }

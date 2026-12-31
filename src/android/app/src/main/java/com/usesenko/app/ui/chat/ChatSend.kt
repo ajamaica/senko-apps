@@ -6,6 +6,7 @@ import com.usesenko.app.R
 import com.usesenko.app.agent.PromptTags
 import com.usesenko.app.auth.ClaudeOAuthManager
 import com.usesenko.app.auth.OAuthManager
+import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.data.model.FallbackStrategy
 import com.usesenko.app.data.model.LLMMessage
 import com.usesenko.app.provider.LLMProvider
@@ -33,42 +34,42 @@ import kotlinx.coroutines.launch
 // here is also the one Retry, Resume and the queue restart start.
 
 /** Sends [text] from the composer; card-action notes ride on an idle send. */
-fun ChatViewModel.sendMessage(text: String) {
+fun ChatViewModel.sendMessage(text: String) = sendComposed(text, checkoutTap = null)
+
+/**
+ * The person's own message: from a composer, the voice workspace or a card's button. It carries the checkout hold of the
+ * browser this chat uses, if one is set, and ends it where it enters the conversation ([storeUserTurn], or
+ * [storeQueuedTurn] after waiting in the queue): a message refused, cancelled or withdrawn before that leaves the hold,
+ * and so do automations, waits, hand-offs and retries, which don't come through here.
+ */
+fun ChatViewModel.sendPersonMessage(text: String) =
+    // The own pool only if it exists: a message alone doesn't create the chat's browser.
+    sendComposed(text, (borrowedBrowserTabPool ?: _browserTabPoolRef)?.checkoutHold?.tap)
+
+private fun ChatViewModel.sendComposed(text: String, checkoutTap: CheckoutHold.Tap?) {
     var outgoing = text
     if (!_isStreaming.value && text.isNotBlank() && pendingCardActionNotes.isNotEmpty()) {
         outgoing = RichBlockNotes.prefixed(text, pendingCardActionNotes.toList())
         pendingCardActionNotes.clear()
     }
-    sendMessage(outgoing, skipContextCheck = false)
-}
-
-/**
- * The person's own message: from a composer, the voice workspace or a card's button. Once it is taken (it runs, queues or
- * waits on the context question) it ends the checkout hold of the browser this chat uses. Automations, waits, hand-offs
- * and retries don't come through here, so they leave the hold.
- */
-fun ChatViewModel.sendPersonMessage(text: String) {
-    val blank = text.isBlank() && _attachments.value.isEmpty()
-    sendMessage(text)
-    if (blank || !deferredSendAccepted(_isStreaming.value, sendParkedForContext)) return
-    // The own pool only if it exists: a message alone doesn't create the chat's browser.
-    (borrowedBrowserTabPool ?: _browserTabPoolRef)?.checkoutHold?.clear()
+    sendMessage(outgoing, skipContextCheck = false, checkoutTap = checkoutTap)
 }
 
 /**
  * The send funnel. [turn] is a turn captured earlier (the compact-before-send
- * paths); without one the live composer is taken. Everything up to claiming
- * the run happens before this returns; the store and the model come after.
+ * paths); without one the live composer is taken, with [checkoutTap]. Everything
+ * up to claiming the run happens before this returns; the store and the model come after.
  */
 internal fun ChatViewModel.sendMessage(
     text: String,
     skipContextCheck: Boolean,
     turn: ChatTurnSnapshot<InputAttachment>? = null,
+    checkoutTap: CheckoutHold.Tap? = null,
 ) {
     sendParkedForContext = false
     if (_isStreaming.value) {
         if (turn == null) {
-            enqueuePrompt(text)
+            enqueuePrompt(text, checkoutTap)
             return
         }
         sendParkedForContext = true
@@ -89,12 +90,12 @@ internal fun ChatViewModel.sendMessage(
     if (!skipContextCheck) {
         when (checkContextBeforeSend()) {
             PreSendContextAction.ASK_USER -> {
-                parkForContext(text)
+                parkForContext(text, checkoutTap)
                 _showCompactBeforeSendPrompt.value = true
                 return
             }
             PreSendContextAction.COMPACT_THEN_SEND -> {
-                parkForContext(text)
+                parkForContext(text, checkoutTap)
                 compactAndSendPending()
                 return
             }
@@ -108,7 +109,7 @@ internal fun ChatViewModel.sendMessage(
         _error.value = context.getString(R.string.chat_error_no_provider)
         return
     }
-    val taken = consumeChatTurn(text, turnComposerPort(), turn)
+    val taken = consumeChatTurn(text, turnComposerPort(), turn, checkoutTap)
     _error.value = null
     _isStreaming.value = true
     if (_streamingById.value.isNotEmpty()) {
@@ -131,15 +132,16 @@ internal fun ChatViewModel.sendMessage(
 }
 
 /** Parks the composer's turn for the context decision and empties the composer. */
-private fun ChatViewModel.parkForContext(text: String) {
-    pendingSendTurn = parkChatTurn(text, turnComposerPort())
+private fun ChatViewModel.parkForContext(text: String, checkoutTap: CheckoutHold.Tap?) {
+    pendingSendTurn = parkChatTurn(text, turnComposerPort(), checkoutTap)
     sendParkedForContext = true
     _inputText.value = ""
 }
 
 /**
  * Stores the user turn of a send and shows it: the row, then its bubble, then
- * its history entry. Returns the session id the run uses.
+ * its history entry. The checkout hold it answers ends here. Returns the
+ * session id the run uses.
  */
 private suspend fun ChatViewModel.storeUserTurn(
     trimmed: String,
@@ -201,6 +203,7 @@ private suspend fun ChatViewModel.storeUserTurn(
         ),
         dbMessageId = row.id,
     )
+    turn.checkoutTap?.end()
     return sid
 }
 
