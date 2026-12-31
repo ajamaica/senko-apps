@@ -1,3 +1,4 @@
+import Network
 import WebKit
 import XCTest
 @testable import Senko
@@ -10,8 +11,15 @@ final class BrowserManagerTests: XCTestCase {
     private var files: [URL] = []
     private var savedDeadlines: (TimeInterval, TimeInterval) = (0, 0)
 
+    private var savedResponseTimeout: TimeInterval = 0
+    private var savedSearchFallback: (URL) -> URL? = { _ in nil }
+    private var silentServers: [SilentServer] = []
+
     override func setUp() {
         savedDeadlines = (BrowserUseManager.readDeadline, BrowserUseManager.executeJSDeadline)
+        savedResponseTimeout = BrowserUseManager.responseTimeout
+        savedSearchFallback = BrowserUseManager.searchFallback
+        BrowserSearchFallback.forget()
     }
 
     override func tearDown() {
@@ -20,6 +28,18 @@ final class BrowserManagerTests: XCTestCase {
         for f in files { try? FileManager.default.removeItem(at: f) }
         BrowserUseManager.readDeadline = savedDeadlines.0
         BrowserUseManager.executeJSDeadline = savedDeadlines.1
+        BrowserUseManager.responseTimeout = savedResponseTimeout
+        BrowserUseManager.searchFallback = savedSearchFallback
+        BrowserSearchFallback.forget()
+        for server in silentServers { server.stop() }
+        silentServers = []
+    }
+
+    /// A site that accepts the connection and never answers, like one a network silently drops.
+    private func silentSite() throws -> SilentServer {
+        let server = try SilentServer()
+        silentServers.append(server)
+        return server
     }
 
     private func page(_ html: String) async throws -> BrowserFixturePage {
@@ -241,6 +261,69 @@ final class BrowserManagerTests: XCTestCase {
         XCTAssertNil(p.manager.loadError)
     }
 
+    // MARK: - Sites that cannot be reached
+
+    func testSearchFallbackAddresses() {
+        func bing(_ s: String) -> String? { BrowserSearchFallback.alternative(for: URL(string: s)!)?.absoluteString }
+        XCTAssertEqual(bing("https://www.google.com/search?q=Shanghai+Disneyland+free+Wi-Fi&hl=en"),
+                       "https://www.bing.com/search?q=Shanghai+Disneyland+free+Wi-Fi")
+        XCTAssertEqual(bing("https://google.com.hk/search?q=c%2B%2B%20%E4%B8%8A%E6%B5%B7"),
+                       "https://www.bing.com/search?q=c%2B%2B%20%E4%B8%8A%E6%B5%B7")
+        XCTAssertEqual(bing("https://www.google.co.jp/"), "https://www.bing.com/")
+        XCTAssertEqual(bing("https://duckduckgo.com/?q=senko"), "https://www.bing.com/search?q=senko")
+        XCTAssertEqual(bing("https://html.duckduckgo.com/html/?q=senko"), "https://www.bing.com/search?q=senko")
+        XCTAssertNil(bing("https://www.google.com/maps/place/Shanghai"), "only searches move")
+        XCTAssertNil(bing("https://accounts.google.com/"))
+        XCTAssertNil(bing("https://google.example.com/search?q=x"))
+        XCTAssertNil(bing("https://notgoogle.com/search?q=x"))
+        XCTAssertNil(bing("https://www.bing.com/search?q=x"))
+        XCTAssertNil(bing("senko://shared/google.com/search?q=x"))
+    }
+
+    func testUnreachableEngineIsRememberedForAWhile() {
+        let now = Date()
+        XCTAssertFalse(BrowserSearchFallback.isKnownUnreachable("www.google.com", now: now))
+        BrowserSearchFallback.noteUnreachable("WWW.Google.com", now: now)
+        XCTAssertTrue(BrowserSearchFallback.isKnownUnreachable("www.google.com", now: now.addingTimeInterval(BrowserSearchFallback.memory - 1)))
+        XCTAssertFalse(BrowserSearchFallback.isKnownUnreachable("www.google.com", now: now.addingTimeInterval(BrowserSearchFallback.memory + 1)))
+    }
+
+    func testNavigateFailsWhenTheSiteNeverAnswers() async throws {
+        let site = try silentSite()
+        let p = try await page("<body>start</body>")
+        BrowserUseManager.responseTimeout = 1
+        let start = Date()
+        let r = try await p.run("{\"action\":\"navigate\",\"url\":\(JSONArg.quote(site.url))}")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10, "does not wait out the whole navigation timeout")
+        XCTAssertFalse(r.success, "nothing loaded, so it is not a success")
+        XCTAssertEqual(r.text, "Error: 127.0.0.1 did not respond within 1 seconds, so no page was loaded. "
+            + "The site may be blocked or unreachable on this network, and trying it again is unlikely to help. Use a different site.")
+        XCTAssertFalse(p.manager.isLoading)
+        XCTAssertNotNil(p.manager.loadError, "the tab shows why it is empty")
+    }
+
+    func testNavigateRunsASearchOnTheFallbackEngine() async throws {
+        let site = try silentSite()
+        let results = try senkoFile("b2-\(UUID().uuidString).html", "<html><head><title>Results</title></head><body>found</body></html>")
+        let p = try await page("<body>start</body>")
+        BrowserUseManager.responseTimeout = 1
+        BrowserUseManager.searchFallback = { $0.absoluteString == site.url ? URL(string: results) : nil }
+
+        let r = try await p.run("{\"action\":\"navigate\",\"url\":\(JSONArg.quote(site.url))}")
+        XCTAssertTrue(r.success, r.text)
+        XCTAssertTrue(r.text.hasPrefix("127.0.0.1 cannot be reached on this network, so this search ran on "), r.text)
+        XCTAssertTrue(r.text.contains("\n\nNavigated to \(results)\nTitle: Results\n"), r.text)
+        XCTAssertEqual(p.manager.currentURL, results)
+        XCTAssertNil(p.manager.loadError)
+
+        // The engine is remembered: the next search does not try it again.
+        let before = site.connections
+        let again = try await p.run("{\"action\":\"navigate\",\"url\":\(JSONArg.quote(site.url))}")
+        XCTAssertTrue(again.success, again.text)
+        XCTAssertTrue(again.text.contains("Navigated to \(results)"), again.text)
+        XCTAssertEqual(site.connections, before, "no second wait on the engine that did not answer")
+    }
+
     func testExecuteJSDeadlineIsInjectable() async throws {
         let p = try await page("<body>x</body>")
         BrowserUseManager.executeJSDeadline = 1
@@ -344,5 +427,45 @@ final class BrowserManagerTests: XCTestCase {
         XCTAssertFalse(old === m.webView, "a UA switch rebuilds the web view")
         XCTAssertEqual(m.webView.customUserAgent, UserAgentProfile.desktopUserAgent)
         XCTAssertEqual(m.webView.frame.size, CGSize(width: 800, height: 600))
+    }
+}
+
+
+/// Accepts connections on 127.0.0.1 and never sends a byte.
+final class SilentServer: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "silent-server")
+    private let lock = NSLock()
+    private var held: [NWConnection] = []
+    private(set) var port: UInt16 = 0
+
+    init() throws {
+        let params = NWParameters.tcp
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try NWListener(using: params)
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { state in
+            switch state {
+            case .ready, .failed: ready.signal()
+            default: break
+            }
+        }
+        listener.newConnectionHandler = { [weak self] connection in
+            guard let self else { return }
+            self.lock.lock(); self.held.append(connection); self.lock.unlock()
+            connection.start(queue: self.queue)
+        }
+        listener.start(queue: queue)
+        _ = ready.wait(timeout: .now() + 5)
+        port = listener.port?.rawValue ?? 0
+    }
+
+    var url: String { "http://127.0.0.1:\(port)/search?q=x" }
+    var connections: Int { lock.lock(); defer { lock.unlock() }; return held.count }
+
+    func stop() {
+        listener.cancel()
+        lock.lock(); let all = held; held = []; lock.unlock()
+        for connection in all { connection.cancel() }
     }
 }

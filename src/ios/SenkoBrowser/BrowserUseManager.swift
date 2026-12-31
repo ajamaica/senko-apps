@@ -30,6 +30,11 @@ final class BrowserUseManager: NSObject, ObservableObject {
     static var readDeadline: TimeInterval = 10
     /// `navigate` wait; the timer does not fail the action.
     static var navigationTimeout: TimeInterval = 30
+    /// How long `navigate` waits for a site's first response. A site that
+    /// sends nothing by then was not reached, and `navigate` fails.
+    static var responseTimeout: TimeInterval = 15
+    /// Where a search goes when its engine cannot be reached; nil for any other address.
+    static var searchFallback: (URL) -> URL? = BrowserSearchFallback.alternative(for:)
     /// `execute_js`, and the heavier page reads and `scroll`.
     static var executeJSDeadline: TimeInterval = 45
     /// In-page `fetch`.
@@ -95,6 +100,8 @@ final class BrowserUseManager: NSObject, ObservableObject {
     /// Navigations that started after the current `navigate` began; only
     /// these may resolve it.
     var pendingNavigationFamily: Set<ObjectIdentifier> = []
+    /// Whether the site answered the current `navigate` (WebKit committed a page).
+    var pendingNavigationAnswered = false
     /// Downloads WebKit handed to this tab, until they finish or fail.
     var downloads: [ObjectIdentifier: TrackedDownload] = [:]
     private var observations: [NSKeyValueObservation] = []
@@ -105,6 +112,8 @@ final class BrowserUseManager: NSObject, ObservableObject {
         case finished
         case download
         case timedOut
+        /// The site sent nothing within `responseTimeout`.
+        case noResponse
     }
 
     struct TrackedDownload {
@@ -428,6 +437,11 @@ extension BrowserUseManager: WKNavigationDelegate {
         guard webView === self.webView else { return }
         if pendingNavigation != nil, let navigation { pendingNavigationFamily.insert(ObjectIdentifier(navigation)) }
         isLoading = true
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard webView === self.webView, belongsToPendingNavigation(navigation) else { return }
+        pendingNavigationAnswered = true
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
