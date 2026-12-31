@@ -1350,6 +1350,20 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertFalse(found.contains("Message"), "the shown label does not replace it: \(found)")
     }
 
+    func testFittedSheetIsAsTallAsItsBarItsBodyAndItsFooter() {
+        var fit = SenkoSheetFit()
+        XCTAssertNil(fit.height, "nothing measured yet: the sheet keeps the full height")
+        fit.reach = 766; fit.region = 710; fit.body = 300.2; fit.footer = 72
+        // 56 of bar, the body and the footer, rounded up to a whole point; the bottom inset is the system's to add.
+        XCTAssertEqual(fit.height, 429)
+        // The sheet at that height measures the same again: the height does not feed itself.
+        fit.reach = 429; fit.region = 373
+        XCTAssertEqual(fit.height, 429)
+        XCTAssertEqual(SenkoSheetFit.detent(height: fit.height, sideRail: false), .height(429))
+        XCTAssertEqual(SenkoSheetFit.detent(height: fit.height, sideRail: true), .large, "the rail stands over a shorter sheet")
+        XCTAssertEqual(SenkoSheetFit.detent(height: nil, sideRail: false), .large)
+    }
+
     /// `reveal`: changing the id scrolls the sheet's body so that view sits at the top (Code's server sheet start card).
     func testSheetScaffoldRevealScrollsToTheView() throws {
         final class Reveal: ObservableObject { @Published var id: String? }

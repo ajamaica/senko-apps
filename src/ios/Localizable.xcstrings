@@ -12400,6 +12400,17 @@
         }
       }
     },
+    "Ask Senko together" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask Senko together"
+          }
+        }
+      }
+    },
     "Asking %@ how the server would start…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39493,6 +39504,17 @@
         }
       }
     },
+    "Everyone is a cat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyone is a cat"
+          }
+        }
+      }
+    },
     "Evolutionary" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -46082,6 +46104,17 @@
         }
       }
     },
+    "How it works" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How it works"
+          }
+        }
+      }
+    },
     "If it crashes, it starts again with the same command, up to %lld times, without asking." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47530,6 +47563,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invite people"
+          }
+        }
+      }
+    },
+    "Invite with a link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite with a link"
           }
         }
       }
@@ -83526,6 +83570,17 @@
         }
       }
     },
+    "Share a link that works for 24 hours. Up to 8 people fit in a chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share a link that works for 24 hours. Up to 8 people fit in a chat."
+          }
+        }
+      }
+    },
     "Share link" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -85935,6 +85990,17 @@
         }
       }
     },
+    "Type @senko and its answer goes to everyone in the chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type @senko and its answer goes to everyone in the chat."
+          }
+        }
+      }
+    },
     "Videos is still working. Try again in a moment." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -86503,6 +86569,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最多可建立 10 個 Webhook。"
+          }
+        }
+      }
+    },
+    "You each get a cat name and picture. Nobody sees your account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You each get a cat name and picture. Nobody sees your account."
           }
         }
       }

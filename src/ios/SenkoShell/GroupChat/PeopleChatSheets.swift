@@ -55,20 +55,20 @@ struct PeopleChatNewSheet: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        SenkoSheetScaffold(title: "New group chat", closeID: "People chat new close", close: { store.route = nil }) {
-            PeopleChatSheetIntro(cats: ["sage-ginger", "lilac-grey", "peach-cream"]) {
-                Text("Chat with up to 8 people. Everyone gets a cat name and picture just for this chat, and anyone can ask Senko.")
-            }
+        SenkoSheetScaffold(title: "New group chat", closeID: "People chat new close", close: { store.route = nil },
+                           fitsContent: true, footerFollowsKeyboard: false) {
+            // The one field first, so it stays in view over the keyboard.
             SenkoField("Name", focused: focused, help: "Optional. Anyone in the chat can change it.") {
                 TextField("", text: $title).focused($focused).senkoType(.body)
-                    .submitLabel(.go).onSubmit(create)
+                    .submitLabel(.done)
                     .accessibilityIdentifier("People chat title field")
             }
             if let error {
                 Text(verbatim: error).senkoType(.caption).foregroundStyle(SenkoColor.error)
             }
+            PeopleChatHowItWorks()
         } footer: {
-            // One button, held at the foot of the sheet.
+            // One button, held at the foot of the sheet: the keyboard covers it and does not lift it.
             Button(action: create) { Label("Start group chat", systemImage: "person.2") }
                 .buttonStyle(.senko(.primary)).senkoLoading(working)
                 .accessibilityIdentifier("People chat create")
@@ -86,6 +86,70 @@ struct PeopleChatNewSheet: View {
             } catch { self.error = error.peopleChatMessage }
             working = false
         }
+    }
+}
+
+/// What a group chat is, for someone about to start one: the link, the cats, Senko, and who can read the messages.
+private struct PeopleChatHowItWorks: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            VStack(alignment: .leading, spacing: SenkoSpace.s0) {
+                SenkoSectionHeader(title: "How it works")
+                VStack(spacing: SenkoSpace.s0) {
+                    PeopleChatHowRow(title: "Invite with a link",
+                                     detail: "Share a link that works for 24 hours. Up to 8 people fit in a chat.") {
+                        Image(systemName: "link").senkoIcon(SenkoIconSize.control)
+                    }
+                    divider
+                    PeopleChatHowRow(title: "Everyone is a cat",
+                                     detail: "You each get a cat name and picture. Nobody sees your account.") {
+                        PeopleCatPicture(cat: "sage-ginger", size: .message)
+                    }
+                    divider
+                    PeopleChatHowRow(title: "Ask Senko together",
+                                     detail: "Type @senko and its answer goes to everyone in the chat.") {
+                        SenkoMark.image(size: .control)
+                    }
+                }
+                .senkoCard(large: true)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: SenkoSpace.s8) {
+                Image(systemName: "lock").senkoIcon(SenkoIconSize.small).accessibilityHidden(true)
+                Text("The server keeps the messages so everyone can read them. They are not end-to-end encrypted.")
+                    .senkoType(.caption).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(SenkoColor.secondary)
+        }
+    }
+
+    /// The line between two rows, starting where their words do.
+    private var divider: some View {
+        Divider().overlay(SenkoColor.line)
+            .padding(.leading, SenkoSpace.s16 + SenkoIconSize.display + SenkoSpace.s12)
+    }
+}
+
+/// One thing a group chat does: a round picture, its name and a line about it.
+private struct PeopleChatHowRow<Picture: View>: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    @ViewBuilder let picture: () -> Picture
+
+    var body: some View {
+        HStack(alignment: .top, spacing: SenkoSpace.s12) {
+            SenkoRowGlyph(width: .display, square: true) { picture() }
+                .foregroundStyle(SenkoColor.ember)
+                .background(Circle().fill(SenkoColor.ember.opacity(SenkoOpacity.toneFill)))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: SenkoSpace.s2) {
+                Text(title).senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink)
+                Text(detail).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s12)
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -224,6 +224,8 @@ struct StyleGalleryView: View {
     @State private var search = ""
     @State private var choice = 1
     @State private var showScaffold = false
+    @State private var showFittedScaffold = false
+    @State private var fittedName = ""
     @State private var shownShell: ShellState?
     @State private var shownStudio: StudioState?
     @State private var scaffoldReveal: String?
@@ -459,6 +461,16 @@ struct StyleGalleryView: View {
                 Text(verbatim: "The last line").senkoType(.body).foregroundStyle(SenkoColor.ink).id("gallery.scaffold.end")
             } footer: {
                 Button { showScaffold = false } label: { label("Done", "checkmark") }.buttonStyle(.senko(.primary))
+            }
+        }
+        .sheet(isPresented: $showFittedScaffold) {
+            SenkoSheetScaffold(title: key("Short sheet"), close: { showFittedScaffold = false },
+                               fitsContent: true, footerFollowsKeyboard: false) {
+                SenkoField(key("Name")) { TextField("", text: $fittedName).senkoType(.body).submitLabel(.done) }
+                Text(verbatim: "The sheet is as tall as this body and its action. The keyboard covers the action and lifts nothing.")
+                    .senkoType(.body).foregroundStyle(SenkoColor.secondary)
+            } footer: {
+                Button { showFittedScaffold = false } label: { label("Done", "checkmark") }.buttonStyle(.senko(.primary))
             }
         }
         .sheet(isPresented: $showQuickEdit) {
@@ -980,8 +992,10 @@ struct StyleGalleryView: View {
                 }
             }
         case .SenkoSheetScaffold:
-            section("SenkoSheetScaffold", "SenkoSheetScaffold", caption: "Opens a sheet; Reveal the last line shows reveal:.") {
+            section("SenkoSheetScaffold", "SenkoSheetScaffold", caption: "Opens a sheet; Reveal the last line shows reveal:. The fitted sheet shows fitsContent and footerFollowsKeyboard: false.") {
                 Button { showScaffold = true } label: { label("Open sheet", "rectangle.bottomhalf.inset.filled") }
+                    .buttonStyle(.senko(.secondary, size: .compact))
+                Button { showFittedScaffold = true } label: { label("Open fitted sheet", "rectangle.bottomthird.inset.filled") }
                     .buttonStyle(.senko(.secondary, size: .compact))
             }
         case .senkoQuickEditBar:
