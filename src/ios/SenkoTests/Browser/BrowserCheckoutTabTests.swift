@@ -565,6 +565,26 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         }
     }
 
+    /// "Take control" ended, and its picture was being taken when the person tapped "Pay in browser".
+    func testATapWhileTheTakeoversPictureIsTakenDropsIt() async throws {
+        let pool = try await addShopPage()
+        h.vm.isProcessing = true
+        h.vm.browserTakeoverActive = true
+        let wait = Task { await self.h.vm.waitIfBrowserTakeover() }
+        let parked = await h.waitUntil { self.h.vm.takeoverContinuation != nil }
+        XCTAssertTrue(parked)
+        let count = h.vm.agentHistory.count
+        h.vm.resumeFromBrowserTakeover()
+        for _ in 0..<100_000 where pool.runningActions[0] == nil { await Task.yield() }
+        XCTAssertEqual(pool.runningActions[0], .screenshot)
+        h.vm.showCheckout(checkout)
+        await wait.value
+        let added = h.vm.agentHistory.dropFirst(count).flatMap(\.parts)
+        XCTAssertEqual(added.count, 1)
+        XCTAssertTrue(told(added).contains(CheckoutHold.resumed))
+        assertNothingOfThePage(added)
+    }
+
     /// An action that was reading the page at the tap may finish, but what it read is not passed on.
     func testTheRunningActionsResultIsLeftOut() async throws {
         let pool = try await addShopPage()

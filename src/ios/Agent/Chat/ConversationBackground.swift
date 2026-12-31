@@ -165,12 +165,14 @@ extension AIChatViewModel {
         guard browserTakeoverActive else { return }
         let watch = CheckoutWatch(browserTabPool, takeover: browserTakeoverIsCheckout)
         await withCheckedContinuation { takeoverContinuation = $0 }
+        let shot = watch.covered ? nil : await conversationTakeoverSnapshot()
+        // Asked again after the picture: "Pay in browser" may have been tapped while it was taken.
         if watch.covered {
             // A Stop ends the wait too, and leaves nothing in the chat.
             if !Task.isCancelled { agentHistory.append(AgentMessage(role: .user, parts: [.text(CheckoutHold.resumed)])) }
             return
         }
-        guard let shot = await conversationTakeoverSnapshot(), let encoded = shot.base64Image,
+        guard let encoded = shot?.base64Image,
               let data = Data(base64Encoded: encoded), let sessionId else { return }
         let name = "takeover_\(Int(Date().timeIntervalSince1970)).jpg"
         let directory = Self.senkoBrowserPersistentDir(for: sessionId)
