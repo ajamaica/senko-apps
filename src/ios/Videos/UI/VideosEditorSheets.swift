@@ -283,7 +283,7 @@ extension VideosEditor {
                 Section {
                     Button("Delete clip", systemImage: "trash", role: .destructive) { model.runEdit("edit.clear") }.foregroundStyle(SenkoColor.error)
                     // Delete leaves the clip's place empty; this one brings the later clips of its tracks up to close it.
-                    Button("Ripple delete", systemImage: "delete.left", role: .destructive) { model.rippleDelete() }.foregroundStyle(SenkoColor.error)
+                    Button("Ripple delete", systemImage: "delete.backward", role: .destructive) { model.rippleDelete() }.foregroundStyle(SenkoColor.error)
                         .accessibilityIdentifier("videos.clip.rippleDelete")
                 }
                 }.listRowBackground(SenkoColor.surface)
