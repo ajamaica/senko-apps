@@ -716,4 +716,77 @@ class ImagesChromeTest {
         assertEquals(with, z.keepScale(1f, fitted = false, from = with, to = without) * without, 1e-5f)
         assertEquals(z.MAX, z.keepScale(16f, fitted = false, from = 1f, to = 0.5f))
     }
+
+    /** New text and the brush start at a size that shows on the image: 48 pt and 24 px are hairlines on a phone photo. */
+    @Test fun startSizesFollowTheImage() {
+        val s = ImagesStartSizes
+        assertEquals(48.0, s.textSize(64, 64, 72.0), 0.0)
+        assertEquals(48.0, s.textSize(576, 800, null), 0.0)
+        assertEquals(252.0, s.textSize(4032, 3024, 72.0), 0.0)
+        // The engine draws a point as resolution / 72 pixels, so a 300 dpi file needs fewer points for the same height.
+        assertEquals(60.0, s.textSize(4032, 3024, 300.0), 0.0)
+        assertEquals(252.0, s.textSize(4032, 3024, 0.0), 0.0)
+        assertEquals(300.0, s.textSizeLimit(400, 300, 72.0), 0.0)
+        assertEquals(1512.0, s.textSizeLimit(4032, 3024, 72.0), 0.0)
+        assertEquals(2016.0 to 1600.0, s.textAnchor(4032, 3024, 252.0, 72.0))
+        assertEquals(24f, s.brushSize(64, 64))
+        assertEquals(76f, s.brushSize(4032, 3024))
+        assertEquals(500f, s.brushSize(30000, 30000))
+    }
+
+    /** A stroke on a layer with no pixels to paint brings a layer of its own; pixels, a mask and a channel take the paint. */
+    @Test fun aStrokeGetsItsOwnLayerWhereThereAreNoPixels() {
+        val p = ImagesPaintRules
+        assertTrue(p.needsOwnLayer("Smart Object", hasMask = false, editsChannel = false))
+        assertTrue(p.needsOwnLayer("Type", hasMask = false, editsChannel = false))
+        assertFalse(p.needsOwnLayer("Pixel", hasMask = false, editsChannel = false))
+        assertFalse(p.needsOwnLayer("Adjustment", hasMask = true, editsChannel = false))
+        assertFalse(p.needsOwnLayer("Smart Object", hasMask = false, editsChannel = true))
+        assertFalse(p.needsOwnLayer(null, hasMask = false, editsChannel = false))
+        assertTrue(p.editsChannel(quickMask = true, target = "composite"))
+        assertTrue(p.editsChannel(quickMask = false, target = "alpha"))
+        assertFalse(p.editsChannel(quickMask = false, target = "layerMask"))
+        assertFalse(p.editsChannel(quickMask = false, target = null))
+    }
+
+    /** An export says only what is news, and its file is named after the image. */
+    @Test fun exportNotesAndFileName() {
+        val flattened = "3 layer(s) flattened; layers, masks and blend modes are not kept"
+        assertEquals(emptyList<String>(), ImagesExportRules.notes(listOf(flattened, "lossy compression"), "jpg"))
+        assertEquals(listOf("alpha will be discarded"), ImagesExportRules.notes(listOf(flattened, "alpha will be discarded"), "jpg"))
+        assertEquals(listOf(flattened), ImagesExportRules.notes(listOf(flattened), "tiff"))
+        assertEquals("Summer trip.png", ImagesExportRules.fileName("Summer trip", "png"))
+        assertEquals("a b c.jpg", ImagesExportRules.fileName(" a/b:c. ", "jpg"))
+        assertEquals("Image.png", ImagesExportRules.fileName("///", "png"))
+        assertEquals("Image.png", ImagesExportRules.fileName(null, "png"))
+    }
+
+    /** Crop offers the portrait ratios a phone photo is cut to, and ✓ keeps the pick on the new canvas. */
+    @Test fun cropRatiosIncludePortraitAndAPickIsKept() {
+        assertEquals(listOf("free", "original", "1x1", "4x3", "3x2", "16x9", "3x4", "2x3", "9x16"), ImagesCrop.aspects.map { it.key })
+        assertNull(ImagesCrop.ratio("free", 3024, 4032))
+        assertNull(ImagesCrop.ratio("5x7", 3024, 4032))
+        assertEquals(0.75, ImagesCrop.ratio("original", 3024, 4032)!!, 0.0)
+        assertEquals(9.0 / 16, ImagesCrop.ratio("9x16", 3024, 4032)!!, 0.0)
+        // 3,428 × 1,928 is a pixel off 16:9: the frame is still the whole canvas, with nothing to apply.
+        val kept = ImagesCrop.fresh(3428, 1928, "16x9")
+        assertEquals("16x9", kept.aspectKey)
+        assertEquals(16.0 / 9, kept.aspect!!, 0.0)
+        assertEquals(ImagesRect(0.0, 0.0, 3428.0, 1928.0), kept.rect)
+        assertFalse(ImagesCrop.canApply(kept, 3428, 1928))
+        val unknown = ImagesCrop.fresh(100, 100, "5x7")
+        assertEquals("free", unknown.aspectKey)
+        assertNull(unknown.aspect)
+    }
+
+    /** A second import of one name is numbered, inside the title limit. */
+    @Test fun importedTitlesAreToldApart() {
+        assertEquals("Photo", ImagesStore.uniqueTitle("Photo", emptyList()))
+        assertEquals("Photo 2", ImagesStore.uniqueTitle("Photo", listOf("Photo")))
+        assertEquals("Photo 3", ImagesStore.uniqueTitle("Photo", listOf("Photo", "Photo 2", "Photo 4")))
+        val long = "a".repeat(80)
+        val numbered = ImagesStore.uniqueTitle(long, listOf(long))
+        assertEquals(80, numbered.length)
+        assertTrue(numbered.endsWith("a 2"))
+    }
 }

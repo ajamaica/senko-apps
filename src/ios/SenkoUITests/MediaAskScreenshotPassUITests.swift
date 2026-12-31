@@ -77,7 +77,7 @@ final class MediaAskScreenshotPassUITests: XCTestCase {
         // Production's Videos | Images | Terminal switch (its titles are localized; by position in Arabic).
         let segments = any(app, "production.kind")
         if segments.waitForExistence(timeout: 10) {
-            let title = kind == .photos ? "Images" : "Videos"
+            let title = kind == .photos ? "Photos" : "Videos"
             let button = segments.buttons[title]
             if button.exists { button.tap() } else { segments.buttons.element(boundBy: kind == .photos ? 1 : 0).tap() }
         }

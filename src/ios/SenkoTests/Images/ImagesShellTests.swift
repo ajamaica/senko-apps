@@ -24,12 +24,12 @@ final class ImagesShellTests: XCTestCase {
         let menu = model.shellMenu(actions(share: { shared.append($0) }))
         XCTAssertEqual(menu.tiles, [.share, .export, .copy])
         XCTAssertEqual(menu.sections, [.name, .actions, .app, .document])
-        XCTAssertEqual(menu.export.map(\.id), ["jpg", "webp", "tiff", "psd"])
+        XCTAssertEqual(menu.export.map(\.id), ["png", "jpg", "webp", "tiff", "psd"])
         menu.share?()
         try await wait { shared.count == 1 }
         for row in menu.export { row.action() }
-        try await wait { shared.count == 5 }
-        XCTAssertEqual(shared, ["png", "jpg", "webp", "tiff", "psd"], "Share is the everyday format, Export the others")
+        try await wait { shared.count == 6 }
+        XCTAssertEqual(shared, ["png", "png", "jpg", "webp", "tiff", "psd"], "Share is the everyday format; Export lists every format, that one first")
         XCTAssertNotNil(menu.delete)
         let info = try XCTUnwrap(menu.info)()
         XCTAssertEqual(info.count, 3, "size, layers and file size")
@@ -176,7 +176,7 @@ final class ImagesShellTests: XCTestCase {
         model.busy = false
     }
 
-    private static let stillWorking = "Images is still working. Try again in a moment."
+    private static let stillWorking = "Photos is still working. Try again in a moment."
 
     // MARK: The bar
 

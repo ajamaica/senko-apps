@@ -98,3 +98,60 @@ object ImagesLayout {
         hinge.height >= hinge.width && hinge.right >= window.left && hinge.left <= window.right && hinge.bottom >= window.top && hinge.top <= window.bottom
     }
 }
+
+/**
+ * Starting sizes that follow the image. A fixed 48 pt of type or a 24 px brush is a hairline on a 12-megapixel photo: the
+ * text's Move handles collapse onto each other and the stroke is barely seen. iOS twin: `ImagesStartSizes`.
+ */
+object ImagesStartSizes {
+    /** Pixels to a point of type: the engine draws a point as `resolution / 72` pixels (72 when the file says nothing). */
+    fun pixelsPerPoint(resolution: Double?): Double =
+        if (resolution == null || !resolution.isFinite() || resolution <= 0.0) 1.0 else resolution / 72.0
+    /** New text's size in points: about a twelfth of the image's short side, never under the 48 pt small images get. */
+    fun textSize(width: Int, height: Int, resolution: Double?): Double =
+        maxOf(48.0, Math.rint(minOf(width, height) / 12.0 / pixelsPerPoint(resolution)))
+    /** The top of the text size slider: half the short side, never under 300 pt. */
+    fun textSizeLimit(width: Int, height: Int, resolution: Double?): Double =
+        maxOf(300.0, Math.rint(minOf(width, height) / 2.0 / pixelsPerPoint(resolution)))
+    /** New text's anchor for centred type: the middle of the image, the baseline a little under it. */
+    fun textAnchor(width: Int, height: Int, size: Double, resolution: Double?): Pair<Double, Double> =
+        width / 2.0 to Math.rint(height / 2.0 + size * pixelsPerPoint(resolution) * 0.35)
+    /** The brush's size in pixels when an image opens: a fortieth of its short side, inside the slider's 24 to 500. */
+    fun brushSize(width: Int, height: Int): Float =
+        Math.rint(minOf(width, height) / 40.0).coerceIn(24.0, 500.0).toFloat()
+}
+
+/**
+ * Where a brush stroke goes. The engine paints pixel layers (and masks); a photo that was added, text, a shape, a group and
+ * a fill hold no pixels to paint. iOS twin: `ImagesPaintRules`.
+ */
+object ImagesPaintRules {
+    /** The engine's History label for a stroke, so a stroke that brings its own layer reads as one in History. */
+    const val HISTORY_LABEL = "Brush Tool"
+    /**
+     * True when a stroke on this active layer needs a layer of its own: the layer is not a pixel layer, has no mask, and no
+     * channel (an alpha channel or Quick Mask) is taking the paint instead.
+     */
+    fun needsOwnLayer(kind: String?, hasMask: Boolean, editsChannel: Boolean): Boolean =
+        kind != null && !editsChannel && kind != "Pixel" && !hasMask
+    /** Whether paint goes to a channel: Quick Mask, or an alpha channel chosen in Channels. */
+    fun editsChannel(quickMask: Boolean, target: String?): Boolean = quickMask || target == "alpha"
+}
+
+/** What an export says and is called. iOS twin: `ImagesChrome.exportNotes`. */
+object ImagesExportRules {
+    private val flatFormats = setOf("png", "jpg", "webp")
+    /**
+     * What an export could not keep that is worth saying. Choosing a flat format means the layers are merged, and a lossy
+     * one that it compresses: the engine's notes for those are not news.
+     */
+    fun notes(warnings: List<String>, format: String): List<String> = warnings.filterNot { note ->
+        note == "lossy compression" || (format in flatFormats && note.contains("layer(s) flattened"))
+    }
+    /** The exported file's name: the image's title with what a file name cannot hold replaced, "Image" when nothing is left. */
+    fun fileName(title: String?, format: String): String {
+        val stem = title.orEmpty().map { if (it.isISOControl() || it in "/\\:*?\"<>|") ' ' else it }.joinToString("")
+            .trim().trim('.').replace(Regex("\\s+"), " ").take(80).trim()
+        return "${stem.ifEmpty { "Image" }}.$format"
+    }
+}

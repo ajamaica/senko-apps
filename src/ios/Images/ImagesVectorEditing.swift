@@ -249,7 +249,13 @@ extension ImagesEditorModel {
 extension ImagesEditorModel {
     static let cropAspects: [(key: String, ratio: Double?, symbol: String)] = [
         ("free", nil, "crop"), ("original", nil, "photo"), ("1x1", 1, "square"),
-        ("4x3", 4.0 / 3, "rectangle.ratio.4.to.3"), ("3x2", 3.0 / 2, "rectangle.landscape"), ("16x9", 16.0 / 9, "rectangle.ratio.16.to.9")]
+        ("4x3", 4.0 / 3, "rectangle.ratio.4.to.3"), ("3x2", 3.0 / 2, "rectangle"), ("16x9", 16.0 / 9, "rectangle.ratio.16.to.9"),
+        ("3x4", 3.0 / 4, "rectangle.ratio.3.to.4"), ("2x3", 2.0 / 3, "rectangle.portrait"), ("9x16", 9.0 / 16, "rectangle.ratio.9.to.16")]
+
+    /// The width ÷ height an aspect pick fixes on a canvas: nil for Free (and an unknown key), the canvas's own for Original.
+    static func cropRatio(key: String, canvas: CGSize) -> Double? {
+        key == "original" ? Double(canvas.width / max(canvas.height, 1)) : cropAspects.first { $0.key == key }?.ratio
+    }
 
     var cropCanvas: CGSize { CGSize(width: snapshot.width, height: snapshot.height) }
 
@@ -262,12 +268,15 @@ extension ImagesEditorModel {
     /// ✓ is enabled when the frame is not empty and is not the untouched canvas.
     var cropCanApply: Bool { !busy && cropDirty && (crop?.rect.width ?? 0) >= 1 && (crop?.rect.height ?? 0) >= 1 }
 
-    /// The frame back on the whole canvas, free aspect, 0° (opening the tool, ✕, and after ✓).
-    func resetCrop() {
+    /// The frame back on the whole canvas at 0°, free aspect (opening the tool, ✕, a revision from elsewhere). After ✓
+    /// the pick is kept (`keeping`), so the next crop of a set stays on the ratio. The frame is the whole canvas even
+    /// when rounding left it a pixel off the ratio: nothing to apply until a handle moves.
+    func resetCrop(keeping key: String = "free") {
         guard selectedTool == .crop else { crop = nil; return }
-        crop = ImagesCropDraft(rect: CGRect(origin: .zero, size: cropCanvas), aspect: nil, angle: 0)
+        let ratio = Self.cropRatio(key: key, canvas: cropCanvas)
+        crop = ImagesCropDraft(rect: CGRect(origin: .zero, size: cropCanvas), aspect: ratio, angle: 0)
         cropBase = crop?.rect
-        cropAspectKey = "free"
+        cropAspectKey = ratio == nil ? "free" : key
     }
     func cancelCrop() { resetCrop() }
 
@@ -297,8 +306,7 @@ extension ImagesEditorModel {
     }
     /// An aspect preset by key (`ratio` nil is free).
     func setCropAspect(key: String) {
-        let canvas = cropCanvas
-        let ratio = key == "original" ? Double(canvas.width / max(canvas.height, 1)) : Self.cropAspects.first { $0.key == key }?.ratio
+        let ratio = Self.cropRatio(key: key, canvas: cropCanvas)
         cropAspectKey = key
         setCropAspect(ratio, keepKey: true)
     }
@@ -356,9 +364,12 @@ extension ImagesEditorModel {
     /// ✓: `image.crop` with the frame, deleting the pixels outside it, as one undo step.
     func applyCrop() async {
         guard cropCanApply, let draft = crop else { return }
+        let picked = cropAspectKey
         let frame = Self.cropFrame(draft, canvas: cropCanvas)
         await run("image.crop", ["x": .number(Double(frame.x)), "y": .number(Double(frame.y)), "width": .number(Double(frame.width)),
                                  "height": .number(Double(frame.height)), "angle": .number(draft.angle), "deleteCroppedPixels": .bool(true)])
-        if error == nil { resetCrop() }
+        // The image is a new size: the view that framed the old one (a pan toward a corner, a zoom) would leave the
+        // result partly off the canvas, so the result is fitted.
+        if error == nil { resetCrop(keeping: picked); zoom = 1; pan = .zero }
     }
 }

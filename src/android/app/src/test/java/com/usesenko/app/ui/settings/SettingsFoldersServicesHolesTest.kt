@@ -341,7 +341,7 @@ class SettingsFoldersServicesHolesTest {
             "nfc" to R.string.perm_tool_nfc,
             "shizuku_cli" to R.string.perm_tool_shizuku_cli,
             // The four office and image tools are titled by their apps' names (fixed after the rewrite, 17).
-            "images" to R.string.home_images_title,
+            "images" to R.string.perm_tool_images,
             "documents" to R.string.office_documents_title,
             "slides" to R.string.office_tab_slides,
             "sheets" to R.string.office_tab_sheets,

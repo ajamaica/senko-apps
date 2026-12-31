@@ -58,7 +58,7 @@ final class ImagesEditorModel: Identifiable {
     @ObservationIgnored private(set) var adjustLayer: UInt64?
     /// The Adjust commit in flight: a second Done, or a tool switch racing it, waits for it instead of committing again.
     @ObservationIgnored var adjustCommit: Task<Bool, Never>?
-    /// Crop's open frame (nil outside the tool); `cropAspectKey` is the aspect menu's pick (free, original, 1x1, 4x3, 3x2, 16x9).
+    /// Crop's open frame (nil outside the tool); `cropAspectKey` is the aspect menu's pick (free, original, 1x1, 4x3, 3x2, 16x9, 3x4, 2x3, 9x16).
     var crop: ImagesCropDraft?
     var cropAspectKey = "free"
     @ObservationIgnored private var cropRevisionChanged = false
@@ -217,6 +217,7 @@ final class ImagesEditorModel: Identifiable {
         self.owner = owner
         self.coordinator = coordinator
         self.snapshot = snapshot
+        brushSize = ImagesStartSizes.brushSize(width: snapshot.width, height: snapshot.height)
         let worker = coordinator, project = snapshot.version.project, session = snapshot.version.session
         staged = ImagesStagedPreview { steps, revision in
             let frame = try await worker.stagePreview(steps, expected: .init(project: project, session: session, revision: revision))
@@ -327,7 +328,9 @@ final class ImagesEditorModel: Identifiable {
         do { receive(try await coordinator.apply(operation, expected: snapshot.version)) }
         catch { self.error = Self.message(error); await refresh() }
     }
-    func run(_ id: String, _ params: [String: ImagesJSON] = [:], expected: ImagesVersion? = nil) async {
+    /// `then` and `label`: more steps after the command, all landing as one History step named `label`.
+    func run(_ id: String, _ params: [String: ImagesJSON] = [:], expected: ImagesVersion? = nil,
+             then: [ImagesCommandRequest] = [], as label: String? = nil) async {
         // Any other edit lands on the transformed pixels: commit the open transform first.
         if pending != nil { await commitPending() }
         // Adjust's pending values too (a layer selection, a stroke, any command), as one "Adjust" step before it. A
@@ -344,7 +347,9 @@ final class ImagesEditorModel: Identifiable {
         busy = true
         defer { finishWork() }
         do {
-            receive(try await coordinator.run(.init(id:id, params:params), expected:expected ?? snapshot.version))
+            let at = expected ?? snapshot.version
+            if let label { receive(try await coordinator.commit([.init(id:id, params:params)] + then, label:label, expected:at)) }
+            else { receive(try await coordinator.run(.init(id:id, params:params), expected:at)) }
             commands = try await coordinator.commands(self.id)
         } catch { self.error = Self.message(error); await refresh() }
     }
@@ -402,6 +407,16 @@ final class ImagesEditorModel: Identifiable {
             "spacing":.number(brushSpacing),"smoothing":.number(brushSmoothing),"mode":.string(brushBlend)]
         if stylus.contains(where: { $0 != nil }) {
             params["brush"] = .object(["shapeDynamics": .object(["enabled": .bool(true), "brushProjection": .bool(true)])])
+        }
+        // A photo that was added, text, a shape and a group hold no pixels to paint: the stroke gets a layer of its own
+        // above, as one step. The eraser has nothing to bring or to erase there, and says which layer it wants.
+        let document = snapshot.document
+        if ImagesPaintRules.needsOwnLayer(kind: document?.active?.kind, hasMask: document?.active?.hasMask ?? false,
+                editsChannel: ImagesPaintRules.editsChannel(quickMask: document?.quickMask, target: document?.channels?.target.kind)) {
+            if erasing { error = String(localized: "Select a pixel layer to erase."); return }
+            await run("layer.new.layer", expected: expected, then: [.init(id: "paint.stroke", params: params)],
+                      as: ImagesPaintRules.historyLabel) // l10n-ok: an engine History label; History translates it
+            return
         }
         await run("paint.stroke", params, expected:expected)
     }
@@ -510,12 +525,17 @@ final class ImagesEditorModel: Identifiable {
     private func loadTextFields() {
         textLayer = snapshot.document?.active?.text == nil ? nil : snapshot.document?.activeLayer
         text = snapshot.document?.active?.text?.text ?? ""
-        textSize = snapshot.document?.active?.text?.sizePt ?? 48
+        textSize = snapshot.document?.active?.text?.sizePt
+            ?? ImagesStartSizes.textSize(width: snapshot.width, height: snapshot.height, resolution: snapshot.document?.resolution)
         if let rgba = snapshot.document?.active?.text?.colorRGBA,rgba.count == 4 {
             // style: exception (Document and canvas content: the text layer's own colour)
             textColor = Color(red:rgba[0]/255,green:rgba[1]/255,blue:rgba[2]/255,opacity:rgba[3]/255)
         }
         textColorEdited = false
+    }
+    /// The top of Text's size slider, which follows the image.
+    var textSizeLimit: Double {
+        ImagesStartSizes.textSizeLimit(width: snapshot.width, height: snapshot.height, resolution: snapshot.document?.resolution)
     }
     func commitText() async {
         guard !text.isEmpty else { return }
@@ -526,7 +546,12 @@ final class ImagesEditorModel: Identifiable {
             params["color"] = .array([r,g,b,a].map{.number(Double($0))})
         }
         if let textLayer { params["layer"] = .number(Double(textLayer)) }
-        else { params["x"] = .number(32); params["y"] = .number(textSize+32) }
+        else {
+            // New text starts centred on the image, where it is seen and Move can take it.
+            let anchor = ImagesStartSizes.textAnchor(width: snapshot.width, height: snapshot.height, size: textSize,
+                                                     resolution: snapshot.document?.resolution)
+            params["x"] = .number(anchor.x); params["y"] = .number(anchor.y); params["align"] = .string("center")
+        }
         await run(textLayer == nil ? "type.create" : "type.edit",params,expected:toolVersion)
         if error == nil { openTool(.text) }
     }
@@ -561,7 +586,7 @@ final class ImagesEditorModel: Identifiable {
         // A confirmed delete must not be dropped because an (auto)save is running: wait for it.
         autosaveTask?.cancel()
         await waitUntilIdle()
-        guard !busy else { error = String(localized: "Images is still working. Try deleting again in a moment."); return false }
+        guard !busy else { error = String(localized: "Photos is still working. Try deleting again in a moment."); return false }
         busy = true
         defer { finishWork() }
         do {
@@ -722,7 +747,7 @@ final class ImagesEditorModel: Identifiable {
         while busy, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
     }
     /// The work outlasted `waitUntilIdle`: what waited on it says so rather than vanish.
-    func sayStillWorking() { error = String(localized: "Images is still working. Try again in a moment.") }
+    func sayStillWorking() { error = String(localized: "Photos is still working. Try again in a moment.") }
     /// Opens or updates the pending transform (nil closes it; `cancelPending`/`commitPending` say how).
     /// `keepFrame` leaves the staged frame up until the committed snapshot replaces it (no flash of the old pixels).
     func setPending(_ value: ImagesPendingTransform?, keepFrame: Bool = false) {

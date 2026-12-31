@@ -101,7 +101,10 @@ actor ImagesCoordinator {
     func importImage(_ image: ImagesImportedImage, owner: UUID) throws -> ImagesSnapshot {
         let engine = try PhotoCraftSession(file:image.bytes, name:image.name)
         let id = ImagesProjectID()
-        sessions[id] = Live(engine:engine, identity:UUID(), title:try ImagesStore.title((image.name as NSString).deletingPathExtension), owners:[owner])
+        // Saved projects and the ones open and not yet saved under a name of their own.
+        let taken = ((try? store.list().projects.map(\.title)) ?? []) + sessions.values.map(\.title)
+        let title = ImagesStore.uniqueTitle(try ImagesStore.title((image.name as NSString).deletingPathExtension), taken: taken)
+        sessions[id] = Live(engine:engine, identity:UUID(), title:title, owners:[owner])
         do { _ = try save(project:id); return try snapshot(id) }
         catch { sessions[id] = nil; throw error }
     }

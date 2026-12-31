@@ -271,10 +271,12 @@ struct ImagesParameter: Identifiable {
     private struct Validation: LocalizedError { let message: String; var errorDescription: String? { message } }
 }
 
-/// The Text tool's field. `typing` follows its focus.
+/// The Text tool's field. `typing` follows its focus. On a phone the keyboard covers the panel's colour, size and Apply,
+/// so the keyboard's own bar carries `apply` (nil: not now), which also puts the keyboard away.
 struct ImagesTextInput: View {
     @Binding var text: String
     @Binding var typing: Bool
+    var apply: (() -> Void)? = nil
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -283,5 +285,15 @@ struct ImagesTextInput: View {
             .onChange(of: focused) { typing = focused }
             .onDisappear { typing = false }
             .accessibilityIdentifier("images.text.input")
+            .toolbar {
+                if focused {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button { focused = false; apply?() } label: { Label("Apply", systemImage: "checkmark").labelStyle(.titleAndIcon) }
+                            .disabled(apply == nil || text.isEmpty)
+                            .accessibilityIdentifier("images.text.keyboardApply")
+                    }
+                }
+            }
     }
 }

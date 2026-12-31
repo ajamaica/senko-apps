@@ -188,7 +188,7 @@ enum SenkoAppWindowRoute: Codable, Hashable {
         case .officeDocument(let url): return "\(url.deletingPathExtension().lastPathComponent) — Senko"
         case .deck: return AppLocalized("Slides (Office tab)") + " — Senko"
         case .production: return AppLocalized("Production") + " — Senko"
-        case .images: return AppLocalized("Images") + " — Senko"
+        case .images: return AppLocalized("Photos") + " — Senko"
         case .videos: return AppLocalized("Videos") + " — Senko"
         case .code: return AppLocalized("Code (app name)") + " — Senko"
         case .camera: return AppLocalized("Camera") + " — Senko"

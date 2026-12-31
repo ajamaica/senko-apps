@@ -129,7 +129,7 @@ struct ProductionScreen: View {
     private static func mode(_ tab: Tab) -> SenkoMode<Tab> {
         switch tab {
         case .videos: SenkoMode(id: tab, title: AppLocalized("Videos"), symbol: "film", accessibilityID: "production.tab.videos")
-        case .images: SenkoMode(id: tab, title: AppLocalized("Images"), symbol: "photo", accessibilityID: "production.tab.images")
+        case .images: SenkoMode(id: tab, title: AppLocalized("Photos"), symbol: "photo", accessibilityID: "production.tab.images")
         case .code: SenkoMode(id: tab, title: AppLocalized("Code (app name)"), symbol: "chevron.left.forwardslash.chevron.right",
                               accessibilityID: "production.tab.code")
         case .terminal: SenkoMode(id: tab, title: AppLocalized("Terminal"), symbol: "terminal", accessibilityID: "production.tab.terminal")

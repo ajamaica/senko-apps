@@ -106,7 +106,12 @@ fun ImagesTextControls(state:ImagesState,model:ImagesModel) {
     val layer=remember {state.activeLayer()?.takeIf {it.has("text")}}
     val saved=layer?.optJSONObject("text")
     var text by remember {mutableStateOf(saved?.optString("text").orEmpty())}
-    var size by remember {mutableFloatStateOf(saved?.optDouble("sizePt",48.0)?.toFloat()?:48f)}
+    // New text follows the image: 48 pt is a hairline on a phone photo.
+    val docWidth=state.document?.optInt("width")?:0
+    val docHeight=state.document?.optInt("height")?:0
+    val resolution=state.document?.optDouble("resolution")?.takeIf {!it.isNaN()}
+    val startSize=remember {ImagesStartSizes.textSize(docWidth,docHeight,resolution)}
+    var size by remember {mutableFloatStateOf(saved?.optDouble("sizePt",startSize)?.toFloat()?:startSize.toFloat())}
     val originalColor=remember {
         saved?.optJSONArray("colorRGBA")?.takeIf {it.length()==4}?.let {a->"#"+(0..3).joinToString("") {i->"%02x".format(a.getInt(i))}}?:model.brushColor
     }
@@ -116,12 +121,17 @@ fun ImagesTextControls(state:ImagesState,model:ImagesModel) {
     SenkoField(stringResource(R.string.images_text_field),text,{text=it},singleLine=false,modifier=Modifier.fillMaxWidth())
     ImagesColorRow(color,allowsAlpha=true,sampling=model.sampling?.id=="text",
         onSampling={on->model.sampling=if(on)ImagesSampling("text") {color=it} else null}) {color=it}
-    val sizeMax=remember {maxOf(300f,size)}
+    val sizeMax=remember {maxOf(ImagesStartSizes.textSizeLimit(docWidth,docHeight,resolution).toFloat(),size)}
     ImagesSliderRow(stringResource(R.string.images_text_size),size,0.5f..sizeMax,"${size.toInt()} pt") {size=it}
     ImagesPrimaryAction(stringResource(R.string.images_apply),Icons.Outlined.Check,onClick={
         val hex=ImagesHex.format(color,alpha=true)
         val params=JSONObject().put("text",text).put("size",size.toDouble())
-        if(layer!=null)params.put("layer",layer.getLong("id"))else params.put("x",32).put("y",size.toDouble()+32)
+        if(layer!=null)params.put("layer",layer.getLong("id"))
+        else {
+            // New text starts centred on the image, where it is seen and Move can take it.
+            val anchor=ImagesStartSizes.textAnchor(docWidth,docHeight,size.toDouble(),resolution)
+            params.put("x",anchor.first).put("y",anchor.second).put("align","center")
+        }
         if(layer==null||!hex.equals(originalColor,ignoreCase=true))params.put("color",hex)
         model.run(if(layer==null)"type.create"else"type.edit",params,draft=opening)
     },enabled=!state.busy&&opening==state.identity&&text.isNotEmpty())

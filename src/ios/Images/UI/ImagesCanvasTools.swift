@@ -232,7 +232,7 @@ struct ImagesCanvasTools: View {
 
     // MARK: Crop
 
-    /// Free / Original / 1:1 / 4:3 / 3:2 / 16:9, then the frame's size in pixels.
+    /// Free / Original / 1:1 / 4:3 / 3:2 / 16:9 / 3:4 / 2:3 / 9:16, then the frame's size in pixels.
     @ViewBuilder private func cropAspect(compact: Bool) -> some View {
         let key = model.cropAspectKey
         let current = ImagesEditorModel.cropAspects.first { $0.key == key }

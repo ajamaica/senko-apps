@@ -49,6 +49,19 @@ struct ImagesStore: Sendable {
         return title
     }
 
+    /// A title no project in `taken` has: `base`, else "base 2", "base 3"… Every picture from Photos arrives as
+    /// "Photo", and a library of rows with one name tells nothing apart. The base gives way to the number at the limit.
+    static func uniqueTitle(_ base: String, taken: some Sequence<String>) -> String {
+        let taken = Set(taken)
+        var title = base, number = 1
+        while taken.contains(title) {
+            number += 1
+            let suffix = " \(number)"
+            title = String(base.prefix(maximumTitle - suffix.count)) + suffix
+        }
+        return title
+    }
+
     func load(_ id: ImagesProjectID) throws -> Record {
         try directory { fd in try read(id, in: fd) }
     }

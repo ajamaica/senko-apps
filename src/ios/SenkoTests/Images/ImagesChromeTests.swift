@@ -782,4 +782,77 @@ final class ImagesChromeTests: XCTestCase {
         XCTAssertEqual(T.keepScale(zoom: 1, pan: CGSize(width: 5, height: 0), from: with, to: without) * without, with, accuracy: 1e-9)
         XCTAssertEqual(T.keepScale(zoom: 16, pan: .zero, from: 1, to: 0.5), T.maxZoom)
     }
+
+    /// New text and the brush start at a size that shows on the image: 48 pt and 24 px are hairlines on a phone photo.
+    func testStartSizesFollowTheImage() {
+        typealias S = ImagesStartSizes
+        // Small images keep the old 48 pt; a 12-megapixel photo gets about a twelfth of its short side.
+        XCTAssertEqual(S.textSize(width: 64, height: 64, resolution: 72), 48)
+        XCTAssertEqual(S.textSize(width: 576, height: 800, resolution: nil), 48)
+        XCTAssertEqual(S.textSize(width: 4032, height: 3024, resolution: 72), 252)
+        // The engine draws a point as resolution / 72 pixels, so a 300 dpi file needs fewer points for the same height.
+        XCTAssertEqual(S.textSize(width: 4032, height: 3024, resolution: 300), 60)
+        XCTAssertEqual(S.textSize(width: 4032, height: 3024, resolution: 0), 252, "a file that says nothing is 72")
+        XCTAssertEqual(S.textSizeLimit(width: 400, height: 300, resolution: 72), 300)
+        XCTAssertEqual(S.textSizeLimit(width: 4032, height: 3024, resolution: 72), 1512)
+        // Centred: the middle of the image, the baseline a little under it.
+        let anchor = S.textAnchor(width: 4032, height: 3024, size: 252, resolution: 72)
+        XCTAssertEqual(anchor.x, 2016)
+        XCTAssertEqual(anchor.y, 1600)
+        XCTAssertEqual(S.brushSize(width: 64, height: 64), 24)
+        XCTAssertEqual(S.brushSize(width: 4032, height: 3024), 76)
+        XCTAssertEqual(S.brushSize(width: 30000, height: 30000), 500)
+    }
+
+    /// A stroke on a layer with no pixels to paint (a photo that was added, text) brings a layer of its own; a pixel
+    /// layer, a masked layer and a channel take the paint themselves.
+    func testAStrokeGetsItsOwnLayerWhereThereAreNoPixels() {
+        typealias P = ImagesPaintRules
+        XCTAssertTrue(P.needsOwnLayer(kind: "Smart Object", hasMask: false, editsChannel: false))
+        XCTAssertTrue(P.needsOwnLayer(kind: "Type", hasMask: false, editsChannel: false))
+        XCTAssertFalse(P.needsOwnLayer(kind: "Pixel", hasMask: false, editsChannel: false))
+        XCTAssertFalse(P.needsOwnLayer(kind: "Adjustment", hasMask: true, editsChannel: false))
+        XCTAssertFalse(P.needsOwnLayer(kind: "Smart Object", hasMask: false, editsChannel: true))
+        XCTAssertFalse(P.needsOwnLayer(kind: nil, hasMask: false, editsChannel: false), "no layer: the engine says so")
+        XCTAssertTrue(P.editsChannel(quickMask: true, target: "composite"))
+        XCTAssertTrue(P.editsChannel(quickMask: nil, target: "alpha"))
+        XCTAssertFalse(P.editsChannel(quickMask: false, target: "layerMask"))
+        XCTAssertFalse(P.editsChannel(quickMask: nil, target: nil))
+    }
+
+    /// An export says only what is news: a flat format merging the layers and a lossy one compressing are the format.
+    func testExportNotesLeaveOutWhatTheFormatMeans() {
+        let flattened = "3 layer(s) flattened; layers, masks and blend modes are not kept"
+        XCTAssertEqual(ImagesChrome.exportNotes([flattened, "lossy compression"], format: "jpg"), [])
+        XCTAssertEqual(ImagesChrome.exportNotes([flattened], format: "png"), [])
+        XCTAssertEqual(ImagesChrome.exportNotes([flattened, "alpha will be discarded"], format: "jpg"), ["alpha will be discarded"])
+        XCTAssertEqual(ImagesChrome.exportNotes([flattened], format: "tiff"), [flattened], "a TIFF could have kept them")
+        XCTAssertEqual(ImagesChrome.exportFormats.first, ImagesChrome.shareFormat)
+    }
+
+    /// Crop offers the portrait ratios a phone photo is cut to, after the landscape ones, and a pick names its ratio on
+    /// the canvas it is made on.
+    @MainActor
+    func testCropRatiosIncludePortrait() {
+        XCTAssertEqual(ImagesEditorModel.cropAspects.map(\.key), ["free", "original", "1x1", "4x3", "3x2", "16x9", "3x4", "2x3", "9x16"])
+        let canvas = CGSize(width: 3024, height: 4032)
+        XCTAssertNil(ImagesEditorModel.cropRatio(key: "free", canvas: canvas))
+        XCTAssertNil(ImagesEditorModel.cropRatio(key: "5x7", canvas: canvas))
+        XCTAssertEqual(ImagesEditorModel.cropRatio(key: "original", canvas: canvas), 0.75)
+        XCTAssertEqual(ImagesEditorModel.cropRatio(key: "9x16", canvas: canvas), 9.0 / 16)
+        XCTAssertEqual(ImagesEditorModel.cropRatio(key: "3x4", canvas: canvas), 0.75)
+    }
+
+    /// Every picture from Photos arrives as "Photo": the second one is "Photo 2", and a number never pushes a title past
+    /// the limit.
+    func testImportedTitlesAreToldApart() {
+        XCTAssertEqual(ImagesStore.uniqueTitle("Photo", taken: []), "Photo")
+        XCTAssertEqual(ImagesStore.uniqueTitle("Photo", taken: ["Beach"]), "Photo")
+        XCTAssertEqual(ImagesStore.uniqueTitle("Photo", taken: ["Photo"]), "Photo 2")
+        XCTAssertEqual(ImagesStore.uniqueTitle("Photo", taken: ["Photo", "Photo 2", "Photo 4"]), "Photo 3")
+        let long = String(repeating: "a", count: 120)
+        let numbered = ImagesStore.uniqueTitle(long, taken: [long])
+        XCTAssertEqual(numbered.count, 120)
+        XCTAssertTrue(numbered.hasSuffix("a 2"))
+    }
 }

@@ -490,7 +490,9 @@ class ImagesModel(internal val application: Application, private val storageRoot
             val pickedName = image.first
             val imported = PhotoCraftSession.importFile(bytes, pickedName ?: "image.png")
             native = imported
-            val name = runCatching { ImagesStore.title(pickedName?.substringBeforeLast('.') ?: "Imported image") }.getOrDefault("Imported image")
+            val picked = runCatching { ImagesStore.title(pickedName?.substringBeforeLast('.') ?: "Imported image") }.getOrDefault("Imported image")
+            // Two rows with one name tell nothing apart: a second "Imported photo" is "Imported photo 2".
+            val name = ImagesStore.uniqueTitle(picked, runCatching { store.list().map { it.title } }.getOrDefault(emptyList()))
             val savedBytes = imported.saveNative().bytes
             val project = store.create(savedBytes, name)
             publish(project, imported, true)
@@ -610,6 +612,7 @@ class ImagesModel(internal val application: Application, private val storageRoot
             publish(project, native, true)
             session = native; diskFingerprint = ImagesStore.fingerprint(savedBytes)
         } catch (e: Exception) { native.close(); throw e }
+        startBrush()
     }
     fun run(id: String, params: JSONObject = JSONObject(), draft: ImageIdentity? = null, refreshPath:Boolean = false, selectPathAfter:String? = null, done: ((ImageIdentity?) -> Unit)? = null) = work(done) {
         // Any other edit lands on the transformed pixels: Move's open transform commits first.
@@ -631,9 +634,41 @@ class ImagesModel(internal val application: Application, private val storageRoot
     fun stroke(points: List<Pair<Float, Float>>, size: Float, color: String, erase: Boolean, draft: ImageIdentity? = null, done: ((ImageIdentity?) -> Unit)? = null) {
         val array = JSONArray()
         points.forEach { array.put(JSONArray().put(it.first.toDouble()).put(it.second.toDouble())) }
-        run("paint.stroke", JSONObject().put("points", array).put("size", size.toDouble()).put("color", color).put("erase", erase)
+        val params = JSONObject().put("points", array).put("size", size.toDouble()).put("color", color).put("erase", erase)
             .put("hardness",brushHardness.toDouble()).put("opacity",brushOpacity.toDouble()).put("flow",brushFlow.toDouble())
-            .put("spacing",brushSpacing.toDouble()).put("smoothing",brushSmoothing.toDouble()).put("mode",brushBlend),draft = draft, done = done)
+            .put("spacing",brushSpacing.toDouble()).put("smoothing",brushSmoothing.toDouble()).put("mode",brushBlend)
+        // A photo that was added, text, a shape and a group hold no pixels to paint: the stroke gets a layer of its own
+        // above, as one step. The eraser has nothing to bring or to erase there, and says which layer it wants.
+        val document = mutable.value.document
+        val active = com.usesenko.app.images.ui.activeLayerJson(document)
+        val editsChannel = ImagesPaintRules.editsChannel(document?.optBoolean("quickMask") == true,
+            document?.optJSONObject("channels")?.optJSONObject("target")?.optString("kind"))
+        if (ImagesPaintRules.needsOwnLayer(active?.optString("kind")?.takeIf { it.isNotEmpty() }, active?.optBoolean("hasMask") == true, editsChannel)) {
+            if (erase) {
+                error(runCatching { com.usesenko.app.i18n.LocaleWrap.localized(application).getString(com.usesenko.app.R.string.images_erase_needs_pixels) }
+                    .getOrDefault("Select a pixel layer to erase."))
+                done?.invoke(null)
+                return
+            }
+            work(done) {
+                commitStepsNow(ImagesPaintRules.HISTORY_LABEL, listOf(JSONObject().put("id", "layer.new.layer").put("params", JSONObject()),
+                    JSONObject().put("id", "paint.stroke").put("params", params)), commitFirst(draft))
+            }
+            return
+        }
+        run("paint.stroke", params, draft = draft, done = done)
+    }
+    /** [steps] as one History step named [label] on the worker: refused as stale when [draft] is not the current identity; published and saved. */
+    private fun commitStepsNow(label: String, steps: List<JSONObject>, draft: ImageIdentity?) {
+        val current = mutable.value
+        val expected = checkNotNull(current.identity)
+        require(draft == null || draft == expected) { STALE }
+        val native = checkNotNull(session)
+        val output = native.commitSteps(label, ImagesAdjustRules.stepsJson(steps).toByteArray(Charsets.UTF_8), expected.revision)
+        val revision = runCatching { JSONObject(output.bytes.toString(Charsets.UTF_8)).getLong("revision") }.getOrDefault(output.revision)
+        mutable.update { it.copy(identity = expected.copy(revision = revision), updatedBySenko = false) }
+        publish(checkNotNull(current.project), native, false)
+        saveNow()
     }
     fun select(start: Pair<Float,Float>, end: Pair<Float,Float>, draft: ImageIdentity? = null, done: ((ImageIdentity?) -> Unit)? = null) = run("select.rect", JSONObject()
         .put("x", minOf(start.first, end.first).toInt()).put("y", minOf(start.second, end.second).toInt())
@@ -810,6 +845,12 @@ class ImagesModel(internal val application: Application, private val storageRoot
         val native = PhotoCraftSession(bytes, true)
         try { publish(project, native, true); diskFingerprint = ImagesStore.fingerprint(bytes); session = native }
         catch (e: Exception) { native.close(); throw e }
+        startBrush()
+    }
+    /** The brush starts at a size that shows on this image. */
+    private fun startBrush() {
+        val image = mutable.value.snapshot?.bitmap ?: return
+        brushSize = ImagesStartSizes.brushSize(image.width, image.height)
     }
     fun apply(json: String, expected: ImageIdentity? = mutable.value.identity) {
         // Undo and Redo drop an open free transform: Undo steps back out of it, not past it.
@@ -941,12 +982,15 @@ class ImagesModel(internal val application: Application, private val storageRoot
         check(!java.nio.file.Files.isSymbolicLink(root.toPath()))
         check(root.isDirectory || root.mkdirs())
         // Share files live for one day so recipients can read after the chooser returns.
-        root.listFiles().orEmpty().filter { it.lastModified() < System.currentTimeMillis() - 86_400_000 }.forEach { it.delete() }
-        val file = File(root, "${UUID.randomUUID()}.$format")
+        root.listFiles().orEmpty().filter { it.lastModified() < System.currentTimeMillis() - 86_400_000 }.forEach { it.deleteRecursively() }
+        // The file is named after the image, in a folder of its own so two exports never share a name.
+        val folder = File(root, UUID.randomUUID().toString())
+        check(folder.mkdirs())
+        val file = File(folder, ImagesExportRules.fileName(mutable.value.project?.title, format))
         file.outputStream().use { it.write(encoded) }
         val uri = androidx.core.content.FileProvider.getUriForFile(application, "${application.packageName}.fileprovider", file)
         mutable.update { it.copy(export = uri, exportKind = kind, exportPending = true, exportFormat = format,
-            exportWarnings = (0 until warnings.length()).map { index -> warnings.getString(index) }) }
+            exportWarnings = ImagesExportRules.notes((0 until warnings.length()).map { index -> warnings.getString(index) }, format)) }
     }
     fun exportTo(destination: Uri?) {
         if (destination == null) { exportHandled(); return }
@@ -1010,14 +1054,24 @@ class ImagesModel(internal val application: Application, private val storageRoot
     }
     /**
      * ✓: `image.crop` with the frame, deleting the pixels outside it, as one undo step. [draft] is the identity the frame was
-     * drawn on; a newer revision refuses it. The published revision resets the frame to the new canvas.
+     * drawn on; a newer revision refuses it. The published revision resets the frame to the new canvas; the aspect pick is
+     * then put back, and the view fitted: the one that framed the old image (a pan toward a corner, a zoom) would leave the
+     * result partly off the canvas.
      */
     fun applyCrop(draft: ImageIdentity?, done: ((ImageIdentity?) -> Unit)? = null) {
         val state = mutable.value
         val frame = state.crop?.let { d -> state.cropCanvas()?.let { (w, h) -> ImagesCrop.frame(d, w, h) } }
         if (frame == null || state.inspector != ImagesTools.Inspector.CROP) { done?.invoke(null); return }
-        run("image.crop", JSONObject().put("x", frame.x).put("y", frame.y).put("width", frame.width).put("height", frame.height)
-            .put("angle", frame.angle).put("deleteCroppedPixels", true), draft = draft, done = done)
+        val picked = state.crop?.aspectKey ?: "free"
+        work(done) {
+            runNow("image.crop", JSONObject().put("x", frame.x).put("y", frame.y).put("width", frame.width).put("height", frame.height)
+                .put("angle", frame.angle).put("deleteCroppedPixels", true), commitFirst(draft))
+            mutable.update { s ->
+                val canvas = s.cropCanvas()
+                if (s.inspector != ImagesTools.Inspector.CROP || canvas == null) s else s.copy(crop = ImagesCrop.fresh(canvas.first, canvas.second, picked))
+            }
+            canvasZoom = 1f; canvasPanX = 0f; canvasPanY = 0f
+        }
     }
     /** Resizes the canvas. `draft` is the identity the Image Size dialog was opened on; a newer revision rejects it. */
     fun resize(width: Int, height: Int, draft: ImageIdentity?) {
@@ -1425,7 +1479,7 @@ class ImagesModel(internal val application: Application, private val storageRoot
 
     private fun stillWorking(): String =
         runCatching { com.usesenko.app.i18n.LocaleWrap.localized(application).getString(com.usesenko.app.R.string.images_still_working) }
-            .getOrDefault("Images is still working. Try again in a moment.")
+            .getOrDefault("Photos is still working. Try again in a moment.")
 
     /**
      * Tests only: [json] runs on the engine behind the model's back, so the model's revision goes stale; with [show] it is

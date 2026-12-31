@@ -43,8 +43,9 @@ final class SenkoNavigationTitleUITests: XCTestCase {
     func testProductionTitlesStayInOnePlace() {
         let app = open("home.production")
         var first: CGRect?
-        for name in ["Videos", "Images", "Code", "Terminal"] {
-            let tab = app.buttons["production.tab." + name.lowercased()]
+        // The Photos tab keeps its "images" id.
+        for (name, id) in [("Videos", "videos"), ("Photos", "images"), ("Code", "code"), ("Terminal", "terminal")] {
+            let tab = app.buttons["production.tab." + id]
             XCTAssertTrue(tab.waitForExistence(timeout: 10))
             tab.tap()
             let frame = title(name, in: app)
