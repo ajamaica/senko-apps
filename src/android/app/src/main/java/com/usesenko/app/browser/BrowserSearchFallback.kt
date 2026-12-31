@@ -55,6 +55,9 @@ internal object BrowserSearchFallback {
         return false
     }
 
+    /** Whether the address bar's own engine was just found unreachable (its suggestions then come from the fallback). */
+    val defaultEngineIsUnreachable: Boolean get() = isKnownUnreachable("www.google.com")
+
     @Synchronized
     fun forget() = unreachable.clear()
 }

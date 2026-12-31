@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.browser
 
+import com.usesenko.app.browser.BrowserSearchFallback
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -98,5 +99,17 @@ class BrowserInputTest {
     fun malformedSuggestionsAreEmpty() {
         assertEquals(emptyList<String>(), BrowserSuggestions.parse("not json"))
         assertEquals(emptyList<String>(), BrowserSuggestions.parse("""["go"]"""))
+    }
+
+    @Test
+    fun suggestionsComeFromBingWhileGoogleIsUnreachable() {
+        BrowserSearchFallback.forget()
+        try {
+            assertEquals("https://suggestqueries.google.com/complete/search?client=firefox&q=a%20b%26c", BrowserSuggestions.requestUrl("a b&c"))
+            BrowserSearchFallback.noteUnreachable("www.google.com")
+            assertEquals("https://api.bing.com/osjson.aspx?query=a%20b%26c", BrowserSuggestions.requestUrl("a b&c"))
+            // Bing's answer has the shape the parser already reads.
+            assertEquals(listOf("shanghai", "shanghai disneyland"), BrowserSuggestions.parse("""["sh",["shanghai","shanghai disneyland"]]"""))
+        } finally { BrowserSearchFallback.forget() }
     }
 }
