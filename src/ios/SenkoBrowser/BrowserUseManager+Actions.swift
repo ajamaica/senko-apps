@@ -232,7 +232,7 @@ extension BrowserUseManager {
         pendingNavigationAnswered = false
         defer { if pendingNavigation === box { pendingNavigation = nil; pendingNavigationFamily = [] } }
         return try await box.wait { box in
-            if let navigation = load(url, in: view) { pendingNavigationFamily.insert(ObjectIdentifier(navigation)) }
+            if let navigation = load(url, in: view, movesSearch: false) { pendingNavigationFamily.insert(ObjectIdentifier(navigation)) }
             // A load WebKit is still waiting on with no page committed has had no answer.
             // (A jump within the page commits nothing either, but is not loading.)
             let unanswered: @MainActor () -> Bool = { [weak self, weak view] in

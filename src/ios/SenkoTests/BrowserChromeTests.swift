@@ -50,6 +50,17 @@ final class BrowserSuggestionParserTests: XCTestCase {
         XCTAssertEqual(url?.host, "suggestqueries.google.com")
         XCTAssertTrue(url?.absoluteString.contains("q=a%20b%26c") == true)
     }
+
+    func testSuggestionsComeFromBingWhileGoogleIsUnreachable() {
+        BrowserSearchFallback.forget()
+        defer { BrowserSearchFallback.forget() }
+        BrowserSearchFallback.noteUnreachable("www.google.com")
+        let url = BrowserSuggestionProvider.requestURL(for: "a b&c")
+        XCTAssertEqual(url?.absoluteString, "https://api.bing.com/osjson.aspx?query=a%20b%26c")
+        // Bing's answer has the shape the parser already reads.
+        XCTAssertEqual(BrowserSuggestionProvider.parse(Data(#"["sh",["shanghai","shanghai disneyland"]]"#.utf8)),
+                       ["shanghai", "shanghai disneyland"])
+    }
 }
 
 final class BrowserBookmarkStoreTests: XCTestCase {

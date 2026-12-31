@@ -60,6 +60,9 @@ enum BrowserSearchFallback {
         return false
     }
 
+    /// Whether the address bar's own engine was just found unreachable (its suggestions then come from the fallback).
+    static var defaultEngineIsUnreachable: Bool { isKnownUnreachable("www.google.com") }
+
     static func forget() {
         lock.lock(); defer { lock.unlock() }
         unreachable = [:]
