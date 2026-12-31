@@ -280,7 +280,12 @@ extension VideosEditor {
                     Button("Create mask", systemImage: "circle.dashed") { model.openForm("masks.add") }
                     Button("Mask controls", systemImage: "point.topleft.down.to.point.bottomright.curvepath") { model.openForm("masks.set") }
                 }
-                Section { Button("Delete clip", systemImage: "trash", role: .destructive) { model.runEdit("edit.clear") }.foregroundStyle(SenkoColor.error) }
+                Section {
+                    Button("Delete clip", systemImage: "trash", role: .destructive) { model.runEdit("edit.clear") }.foregroundStyle(SenkoColor.error)
+                    // Delete leaves the clip's place empty; this one brings the later clips of its tracks up to close it.
+                    Button("Ripple delete", systemImage: "delete.backward", role: .destructive) { model.rippleDelete() }.foregroundStyle(SenkoColor.error)
+                        .accessibilityIdentifier("videos.clip.rippleDelete")
+                }
                 }.listRowBackground(SenkoColor.surface)
             }
         }.accessibilityIdentifier(id ?? "", isEnabled: id != nil).videoSheetPage().disabled(locked)

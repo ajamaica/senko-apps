@@ -57,7 +57,8 @@ extension VideosModel {
         return ShellMenu(
             rename: { [weak self] name in Task { await self?.rename(name) } },
             share: { [weak self] in self?.whenAvailable { $0.share(.h264) } },
-            export: shareFormats.filter { $0 != .h264 }.map { format in
+            // Every format, the MP4 that Share sends first: someone looking for the finished video looks under Export too.
+            export: shareFormats.map { format in
                 ShellMenuRow(id: format.testID, title: format.title, symbol: format.symbol, enabled: !empty || !format.isVideo) { [weak self] in
                     self?.whenAvailable { $0.share(format) }
                 }

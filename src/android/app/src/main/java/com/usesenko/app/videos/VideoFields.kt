@@ -95,7 +95,16 @@ private fun initialParams(tool: JSONObject, model: VideosModel, newText: String?
     if (tool.optString("id") == "file.newColorMatte" && !has("color")) put("color", VideoColor.DEFAULT_HEX)
     if (newText != null && tool.optString("id") == "graphics.newText" && optString("text") == VideoDefaultNames.ENGINE_NEW_TEXT) put("text", newText)
     if (tool.optString("id") == "sequence.settings") put("workingSpace", model.workingSpace)
+    // The first effect the selected clip can take: the engine's first choice is a picture effect, which a sound clip would
+    // not get.
+    if (tool.optString("id") == "effects.apply") tool.optJSONArray("fields").objects().firstOrNull { it.optString("name") == "effect" }?.let { field ->
+        VideoClipQuick.addableEffects(model.snapshot.optJSONArray("effects").objects(), field.choiceSet(), model.selected, model.sequence)
+            .firstOrNull()?.let { put("effect", it.optString("id")) }
+    }
 }
+
+/** A field's `choices`, empty when it lists none. */
+private fun JSONObject?.choiceSet(): Set<String> = this?.optJSONArray("choices").let { choices -> (0 until (choices?.length() ?: 0)).map { choices!!.optString(it) }.toSet() }
 
 /** The engine's default names, shown in the app's language. They are project content once the user renames them. */
 object VideoDefaultNames {
@@ -209,8 +218,7 @@ private fun curatedRange(label: VideoParamLabel, axis: Int?, model: VideosModel)
     val default = stringResource(R.string.videos_form_default)
     return when (label.choicesFrom) {
         "effects" -> {
-            val allowed = field?.optJSONArray("choices").let { choices -> (0 until (choices?.length() ?: 0)).map { choices!!.optString(it) }.toSet() }
-            fixed + model.snapshot.optJSONArray("effects").objects().filter { allowed.isEmpty() || it.optString("id") in allowed }
+            fixed + VideoClipQuick.addableEffects(model.snapshot.optJSONArray("effects").objects(), field.choiceSet(), model.selected, model.sequence)
                 .map { it.optString("id") to videoEffectText(it.optString("name"), VideoEffectRole.NAME) }
         }
         "fonts" -> listOf("" to default) + fonts.map { it.optString("family") to it.optString("family") }
