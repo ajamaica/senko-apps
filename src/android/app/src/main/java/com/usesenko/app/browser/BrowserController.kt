@@ -180,9 +180,9 @@ class BrowserUseManager(
             }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = guestPage(request.url)
             override fun shouldOverrideUrlLoading(view: WebView, url: String?): Boolean =
-                route(view.context, url, BrowserExternalSchemeHandler.Origin.AGENT_BACKGROUND)
+                route(view, url, BrowserExternalSchemeHandler.Origin.AGENT_BACKGROUND)
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                route(view.context, request.url.toString(), externalOrigin(request.hasGesture(), isAgentDriving()))
+                route(view, request.url.toString(), externalOrigin(request.hasGesture(), isAgentDriving()), request.isForMainFrame)
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onReceivedTitle(view: WebView, value: String?) { title.value = value.orEmpty() }
@@ -262,13 +262,16 @@ class BrowserUseManager(
         return WebResourceResponse(type, "UTF-8", ByteArrayInputStream(page.toByteArray()))
     }
 
-    private fun route(context: Context, url: String?, origin: BrowserExternalSchemeHandler.Origin): Boolean {
+    private fun route(view: WebView, url: String?, origin: BrowserExternalSchemeHandler.Origin, mainFrame: Boolean = true): Boolean {
+        val context = view.context
         if (GoogleAuthRouter.shouldRouteExternally(url)) {
             GoogleAuthRouter.openInCustomTab(context, url!!)
             return true
         }
         // fromWebPage: a tap on a page must never reach the app's own links (senko://open_terminal and the like).
-        return BrowserExternalSchemeHandler.handle(context, url, origin, fromWebPage = true)
+        // A frame's fallback is dropped: loading it here would move the whole tab.
+        val loadInPage: ((String) -> Unit)? = if (mainFrame) { next -> view.loadUrl(next) } else null
+        return BrowserExternalSchemeHandler.handle(context, url, origin, fromWebPage = true, loadInPage = loadInPage)
     }
 
     private inner class ReplyBridge {

@@ -1,6 +1,7 @@
 package com.usesenko.app.ui.browser
 
 import com.usesenko.app.browser.BrowserUseManager
+import com.usesenko.app.ui.browser.BrowserExternalSchemeHandler.Fallback
 import com.usesenko.app.ui.browser.BrowserExternalSchemeHandler.Origin
 import com.usesenko.app.ui.browser.BrowserExternalSchemeHandler.Route
 import org.junit.Assert.assertEquals
@@ -104,25 +105,38 @@ class ExternalSchemeOriginTest {
         listOf("tel", "TEL", "mailto").forEach { assertEquals(it, true, pageMayStart(it, Origin.AGENT_BACKGROUND)) }
     }
 
+    private fun fallback(scheme: String?, origin: Origin = Origin.AGENT_BACKGROUND, fromWebPage: Boolean = true) =
+        BrowserExternalSchemeHandler.fallbackRoute(scheme, origin, fromWebPage)
+
     @Test
     fun `an agent-driven page cannot reach a wallet through the fallback`() {
-        fun fallback(scheme: String?) =
-            BrowserExternalSchemeHandler.mayFallBack(scheme, Origin.AGENT_BACKGROUND, fromWebPage = true)
-        listOf("alipays", "intent", "file", null).forEach { assertEquals("fallback $it", false, fallback(it)) }
-        listOf("http", "HTTPS", "tel").forEach { assertEquals("fallback $it", true, fallback(it)) }
+        listOf("alipays", "weixin", "intent", "file", null).forEach { assertEquals("fallback $it", Fallback.REFUSE, fallback(it)) }
+        assertEquals(Fallback.LAUNCH, fallback("tel"))
+    }
+
+    /** An app link can take an https address to a wallet, so without a tap it is only ever a web page. */
+    @Test
+    fun `a web fallback without a tap stays in the tab`() {
+        listOf("http", "https", "HTTPS").forEach { assertEquals("fallback $it", Fallback.LOAD_IN_PAGE, fallback(it)) }
+    }
+
+    @Test
+    fun `a tapped link's fallback is launched as before`() {
+        listOf("http", "https", "alipays", "tel", null).forEach {
+            assertEquals("fallback $it", Fallback.LAUNCH, fallback(it, Origin.USER_INITIATED))
+        }
     }
 
     @Test
     fun `the person's own tap starts any of them`() {
         listOf("alipays", "tel", null).forEach {
             assertEquals("intent $it", true, pageMayStart(it, Origin.USER_INITIATED))
-            assertEquals("fallback $it", true, BrowserExternalSchemeHandler.mayFallBack(it, Origin.USER_INITIATED, fromWebPage = true))
         }
     }
 
     @Test
     fun `the app's own links are not held to a page's rule`() {
         assertEquals(true, BrowserExternalSchemeHandler.mayStart("alipays", Origin.AGENT_BACKGROUND, fromWebPage = false))
-        assertEquals(true, BrowserExternalSchemeHandler.mayFallBack("alipays", Origin.AGENT_BACKGROUND, fromWebPage = false))
+        listOf("https", "alipays").forEach { assertEquals(Fallback.LAUNCH, fallback(it, fromWebPage = false)) }
     }
 }

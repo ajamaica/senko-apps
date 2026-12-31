@@ -13,6 +13,7 @@ import java.util.Locale
 object BrowserExternalSchemeHandler {
     enum class Origin { USER_INITIATED, AGENT_BACKGROUND }
     internal enum class Route { LOAD_IN_WEBVIEW, PARSE_URI, VIEW_INTENT, BLOCK }
+    internal enum class Fallback { LAUNCH, LOAD_IN_PAGE, REFUSE }
 
     private val webSchemes = setOf("http", "https", "about", "file")
     private val backgroundSchemes = setOf(
@@ -36,23 +37,37 @@ object BrowserExternalSchemeHandler {
     internal fun mayStart(scheme: String?, origin: Origin, fromWebPage: Boolean): Boolean =
         !fromWebPage || origin == Origin.USER_INITIATED || scheme?.lowercase(Locale.ROOT) in backgroundSchemes
 
-    /** Whether an `intent:` link's `browser_fallback_url` with this [scheme] may open: a web address, else as [mayStart]. */
-    internal fun mayFallBack(scheme: String?, origin: Origin, fromWebPage: Boolean): Boolean =
-        scheme?.lowercase(Locale.ROOT) in setOf("http", "https") || mayStart(scheme, origin, fromWebPage)
+    /**
+     * What becomes of an `intent:` link's `browser_fallback_url` with this [scheme]. Without the person's tap a web page's
+     * web address is never launched, since an app link would take it to that app; it may only load as a page.
+     */
+    internal fun fallbackRoute(scheme: String?, origin: Origin, fromWebPage: Boolean): Fallback = when {
+        !fromWebPage || origin == Origin.USER_INITIATED -> Fallback.LAUNCH
+        scheme?.lowercase(Locale.ROOT) in setOf("http", "https") -> Fallback.LOAD_IN_PAGE
+        mayStart(scheme, origin, fromWebPage) -> Fallback.LAUNCH
+        else -> Fallback.REFUSE
+    }
 
     fun shouldHandleExternally(url: String?): Boolean =
         url != null && route(Uri.parse(url).scheme, Origin.USER_INITIATED) != Route.LOAD_IN_WEBVIEW
 
-    fun handle(context: Context, url: String?, origin: Origin = Origin.USER_INITIATED, fromWebPage: Boolean = false): Boolean =
-        handle(context, url?.let(Uri::parse), origin, fromWebPage)
+    fun handle(
+        context: Context, url: String?, origin: Origin = Origin.USER_INITIATED, fromWebPage: Boolean = false,
+        loadInPage: ((String) -> Unit)? = null,
+    ): Boolean = handle(context, url?.let(Uri::parse), origin, fromWebPage, loadInPage)
 
     /**
      * [fromWebPage]: the link comes from a page in one of the app's web views (the preview, a local page, the agent's
      * browser). Such a link never opens the app itself, whatever conversation opened the page: no `senko:` link, and no
      * `intent:`/`android-app:` or other link that resolves to one of the app's own activities (its fallback URL
      * included). It is consumed and nothing opens. Other apps' links behave as before.
+     *
+     * [loadInPage] shows a web fallback in the page that asked ([fallbackRoute]); without it the fallback is dropped.
      */
-    fun handle(context: Context, uri: Uri?, origin: Origin = Origin.USER_INITIATED, fromWebPage: Boolean = false): Boolean {
+    fun handle(
+        context: Context, uri: Uri?, origin: Origin = Origin.USER_INITIATED, fromWebPage: Boolean = false,
+        loadInPage: ((String) -> Unit)? = null,
+    ): Boolean {
         if (uri == null) return false
         if (fromWebPage && opensOwnApp(context, uri)) {
             AppLogger.warning("Browser", "Refused a web page's link into the app itself")
@@ -62,7 +77,7 @@ object BrowserExternalSchemeHandler {
             Route.LOAD_IN_WEBVIEW -> return false
             Route.BLOCK -> block(context, uri.scheme)
             Route.VIEW_INTENT -> openView(context, uri)
-            Route.PARSE_URI -> openEncodedIntent(context, uri, origin, fromWebPage)
+            Route.PARSE_URI -> openEncodedIntent(context, uri, origin, fromWebPage, loadInPage)
         }
         // Consuming a failed external dispatch prevents WebView from loading it.
         return true
@@ -113,7 +128,9 @@ object BrowserExternalSchemeHandler {
         AppLogger.warning("Browser", "Blocked background external-link scheme: $name")
     }
 
-    private fun openEncodedIntent(context: Context, uri: Uri, origin: Origin, fromWebPage: Boolean) {
+    private fun openEncodedIntent(
+        context: Context, uri: Uri, origin: Origin, fromWebPage: Boolean, loadInPage: ((String) -> Unit)?,
+    ) {
         val address = uri.toString()
         val intent = try {
             Intent.parseUri(address, Intent.URI_INTENT_SCHEME or Intent.URI_ANDROID_APP_SCHEME).apply {
@@ -141,15 +158,21 @@ object BrowserExternalSchemeHandler {
         val fallback = intent.getStringExtra("browser_fallback_url")
         if (!fallback.isNullOrBlank()) {
             val next = Uri.parse(fallback)
-            if (!mayFallBack(next.scheme, origin, fromWebPage)) {
-                block(context, next.scheme)
-                return
-            }
-            try {
-                context.startActivity(viewIntent(next))
-                return
-            } catch (failure: Exception) {
-                warn(failure)
+            when (fallbackRoute(next.scheme, origin, fromWebPage)) {
+                Fallback.REFUSE -> {
+                    block(context, next.scheme)
+                    return
+                }
+                Fallback.LOAD_IN_PAGE -> if (loadInPage != null) {
+                    loadInPage(fallback)
+                    return
+                }
+                Fallback.LAUNCH -> try {
+                    context.startActivity(viewIntent(next))
+                    return
+                } catch (failure: Exception) {
+                    warn(failure)
+                }
             }
         }
         noHandler(context)
