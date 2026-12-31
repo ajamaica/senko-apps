@@ -112,6 +112,9 @@ object VideoTimelineMath {
     const val LEAD = 24f
     /** A trim grip's 48 dp hit region is centred on its clip's edge: it reaches this far past it (over the tile's lane). */
     const val GRIP_REACH = 24f
+    /** The "+" between two clips takes taps this wide (its 24 dp capsule and 4 dp either side): the rest of the clip it
+     *  sits on still selects that clip. */
+    const val ADD_TRANSITION_TARGET = 32f
     /** The "+" tile's hit region starts this far past the first video track's last clip: past the reach of that clip's
      *  Out grip (drawn above it while the clip is selected), with 2 dp between them, so the tile keeps its whole 48 dp
      *  target and its 30 dp dashed tile (centred, 38 dp past the edge) stays in full view. */
@@ -125,6 +128,13 @@ object VideoTimelineMath {
      *  overlapping (the grip is drawn above the tile and would take the overlap). */
     fun addEndHit(): ClosedFloatingPointRange<Float> = ADD_END_OFFSET..(ADD_END_OFFSET + ADD_END_HIT)
     fun outGripHit(): ClosedFloatingPointRange<Float> = -GRIP_REACH..GRIP_REACH
+
+    /** The clip on [track] under [ticks] when that lies outside [clip] past its [edge] (before its start for In, from its
+     *  end on for Out): what a tap on the outer half of that edge's grip is on. */
+    fun clipBeside(clip: JSONObject, edge: VideoEdge, ticks: Long, track: JSONObject): JSONObject? {
+        if (if (edge == VideoEdge.IN) ticks >= clip.optLong("start") else ticks < clip.optLong("end")) return null
+        return track.optJSONArray("items").objects().firstOrNull { it.optLong("clip") != clip.optLong("clip") && it.optLong("start") <= ticks && ticks < it.optLong("end") }
+    }
 
     /** Dp a frame: at zoom 1 the whole sequence ([duration] frames) fits the [viewport] between [lead] and [tail] of room. */
     fun scale(viewport: Float, lead: Float, tail: Float, duration: Long, zoom: Double): Double =
@@ -977,7 +987,7 @@ private fun clipContents(model: VideosModel): Map<Long, VideoClipContent> {
             for (edge in VideoEdge.entries) {
                 val ticks = if (edge == VideoEdge.IN) at.first else at.second
                 if (ticks in visible || ticks == visible.last + 1) key(edge) {
-                    TrimGrip(model, clip, track, edge, xt(ticks), rowHeight, tpf, idle, trimChanged, trimEnded, cancel, clampTrim)
+                    TrimGrip(model, clip, track, edge, xt(ticks), xt(ticks + tpf) - xt(ticks), rowHeight, tpf, idle, select, trimChanged, trimEnded, cancel, clampTrim)
                 }
             }
             if (video && edit == null) AddTransitionChips(model, clip, track, rowHeight, xt, idle)
@@ -1165,9 +1175,10 @@ private fun Modifier.dashedOutline(color: Color, width: Dp, radius: Dp, on: Dp, 
 
 /** A 12 dp ember grip inside the clip at [edge], with a 48 dp hit region centred on the edge that owns its whole column:
  *  drag to trim (one `timeline.trim` on release); a tap on a grip whose cut has a transition opens it (a narrow chip sits
- *  under the grip). TalkBack trims one frame per swipe, within the clip's room. */
-@Composable private fun TrimGrip(model: VideosModel, clip: JSONObject, track: JSONObject, edge: VideoEdge, x: Float, rowHeight: Dp, tpf: Long, idle: Boolean,
-                                 trimChanged: (JSONObject, JSONObject, VideoEdge, Float) -> Unit, trimEnded: (VideoEdge) -> Unit, cancel: () -> Unit,
+ *  under the grip), and any other tap on the half over a neighbouring clip selects that clip ([perFrame] dp a frame).
+ *  TalkBack trims one frame per swipe, within the clip's room. */
+@Composable private fun TrimGrip(model: VideosModel, clip: JSONObject, track: JSONObject, edge: VideoEdge, x: Float, perFrame: Float, rowHeight: Dp, tpf: Long, idle: Boolean,
+                                 select: (Long) -> Unit, trimChanged: (JSONObject, JSONObject, VideoEdge, Float) -> Unit, trimEnded: (VideoEdge) -> Unit, cancel: () -> Unit,
                                  clampTrim: (JSONObject, JSONObject, VideoEdge, Long) -> Long) {
     val timeline = model.timeline
     val label = stringResource(if (edge == VideoEdge.IN) R.string.videos_timeline_trim_start else R.string.videos_timeline_trim_end)
@@ -1175,6 +1186,8 @@ private fun Modifier.dashedOutline(color: Color, width: Dp, radius: Dp, on: Dp, 
     val onTrim by rememberUpdatedState(trimChanged)
     val onEnd by rememberUpdatedState(trimEnded)
     val onCancel by rememberUpdatedState(cancel)
+    val onSelect by rememberUpdatedState(select)
+    val scale by rememberUpdatedState(perFrame)
     val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val clipId = clip.optLong("clip")
     val frames = clip.optLong("durationFrames")
@@ -1200,8 +1213,18 @@ private fun Modifier.dashedOutline(color: Color, width: Dp, radius: Dp, on: Dp, 
                 when {
                     !ended -> onCancel()
                     moved -> onEnd(edge)
-                    // A tap: the transition at this cut, if any (the grip covers a narrow chip).
-                    else -> timeline.targetAt(current.first.optLong("clip"), edge)?.let { target -> model.titles.afterSettling { timeline.openPanel(target) } }
+                    // A tap: the transition at this cut, if any (the grip covers a narrow chip); else the clip under the
+                    // half of the column that lies outside this one.
+                    else -> {
+                        val (c, t) = current
+                        val target = timeline.targetAt(c.optLong("clip"), edge)
+                        if (target != null) model.titles.afterSettling { timeline.openPanel(target) }
+                        else if (scale > 0f) {
+                            val cut = if (edge == VideoEdge.IN) c.optLong("start") else c.optLong("end")
+                            val ticks = cut + ((down.position.x / density - VideoTimelineMath.GRIP_REACH) / scale * tpf).toLong()
+                            VideoTimelineMath.clipBeside(c, edge, ticks, t)?.let { onSelect(it.optLong("clip")) }
+                        }
+                    }
                 }
             }
         }
@@ -1266,7 +1289,8 @@ private fun Modifier.dashedOutline(color: Color, width: Dp, radius: Dp, on: Dp, 
 }
 
 /** "+" at the selected clip's cuts that join another clip and have no transition yet: applies the default one, then opens
- *  its panel. It sits just past the grip's 48 dp column, over the clip it would join, at the foot of the row. */
+ *  its panel. It sits past the grip's 48 dp column, over the clip it would join, at the foot of the row, and takes taps
+ *  only on its capsule and 4 dp either side ([VideoTimelineMath.ADD_TRANSITION_TARGET]). */
 @Composable private fun AddTransitionChips(model: VideosModel, clip: JSONObject, track: JSONObject, rowHeight: Dp, xt: (Long) -> Float, idle: Boolean) {
     val timeline = model.timeline
     val label = stringResource(R.string.videos_timeline_add_transition)
@@ -1280,8 +1304,10 @@ private fun Modifier.dashedOutline(color: Color, width: Dp, radius: Dp, on: Dp, 
         if (!joins || taken) continue
         key(edge) {
             com.usesenko.app.ui.editor.EditorTip(label) { tip ->
-                val left = if (edge == VideoEdge.OUT) xt(cut) + 24 else xt(cut) - 24 - 48
-                Box(Modifier.zIndex(4f).offset(x = left.dp, y = rowHeight / 2).size(48.dp, rowHeight / 2).then(tip)
+                // The capsule keeps its place (centred 48 dp from the cut).
+                val target = VideoTimelineMath.ADD_TRANSITION_TARGET
+                val left = if (edge == VideoEdge.OUT) xt(cut) + 48 - target / 2 else xt(cut) - 48 - target / 2
+                Box(Modifier.zIndex(4f).offset(x = left.dp, y = rowHeight / 2).size(target.dp, rowHeight / 2).then(tip)
                     .clickable(enabled = idle, role = Role.Button) { timeline.applyTransition(id, edge) }
                     .semantics { contentDescription = label }.testTag("videos.timeline.addTransition.${edge.id}"), contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.padding(bottom = 3.dp).size(24.dp, 22.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {

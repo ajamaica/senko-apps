@@ -1047,7 +1047,9 @@ import SwiftUI
         guard let item = snapshot["output"]["items"].array.first else { return }
         snapshot = try await worker.execute("timeline.place", mediaPlacement(item: item))
     }
-    /// Imports and existing project media use the same destination and stream flags.
+    /// Imports and existing project media use the same destination and stream flags. A placement overwrites what it
+    /// lands on, so sound goes to an audio lane that is free there unless the lane was named: music or a voice-over
+    /// under a clip never replaces the clip's own sound, and a clip's sound never replaces the music under it.
     func mediaPlacement(item: VideoJSON, at frame: Int64? = nil, track: Int64? = nil) -> [String: VideoJSON] {
         let source = media.first { $0["item"] == item }
         let soundOnly = source?["type"].text == "Audio" // l10n-ok: engine media type
@@ -1055,14 +1057,29 @@ import SwiftUI
         let chosen = tracks.first { $0["id"].int == requested }
         let audio = snapshot["sequence"]["audio"].array
         let audioLane = chosen.map { lane in audio.contains { $0["id"] == lane["id"] } } ?? false
-        var params: [String: VideoJSON] = ["item": item, "frame": .integer(frame ?? self.frame)]
+        let at = frame ?? self.frame
+        let free = VideosModel.freeAudioLane(audio, from: at.multipliedReportingOverflow(by: ticksPerFrame).partialValue, length: source?["duration"].int ?? 0)
+        var params: [String: VideoJSON] = ["item": item, "frame": .integer(at)]
         if soundOnly || audioLane {
-            let destination = audioLane ? chosen : audio.first { !$0["locked"].flag }
-            if let destination { params["track"] = destination["id"] }
+            if audioLane, let chosen { params["track"] = chosen["id"] }
+            else if let free { params["track"] = free["id"] }
             else { params["audioTrack"] = .string("new") }
             params["video"] = .bool(false); params["audio"] = .bool(true)
-        } else if let chosen { params["track"] = chosen["id"] }
+        } else {
+            if let chosen { params["track"] = chosen["id"] }
+            // With every lane taken, the engine's own choice stands (an item without sound can't ask for a new lane).
+            if let free { params["audioTrack"] = free["id"] }
+        }
         return params
+    }
+    /// The first unlocked audio lane with nothing where a sound `length` ticks long would lie from `start` (ticks). A
+    /// length of 0 is unknown: then the lane must be free from `start` on.
+    static func freeAudioLane(_ lanes: [VideoJSON], from start: Int64, length: Int64) -> VideoJSON? {
+        let end = start.addingReportingOverflow(length)
+        let until = length > 0 && !end.overflow ? end.partialValue : Int64.max
+        return lanes.first { lane in
+            !lane["locked"].flag && !lane["items"].array.contains { $0["start"].int < until && $0["end"].int > start }
+        }
     }
     func placeMedia(_ item: VideoJSON) { runEdit("timeline.place", mediaPlacement(item: item)) }
     func importProject(_ url: URL) { transfer(AppLocalized("Importing project")) { transfer in self.snapshot = try await self.worker.importProject(url, transfer: transfer); self.open = true; try await self.update() } }

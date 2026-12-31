@@ -52,13 +52,16 @@ struct VideoClipHeader: View {
     /// `V1 · 00:07:00 – 00:16:12`: the clip's track (V1… then A1…, as the timeline's headers) and its in and out on the
     /// sequence, as the timeline's timecodes.
     static func place(clip: VideoJSON, sequence: VideoJSON) -> String {
-        let video = sequence["video"].array, audio = sequence["audio"].array
-        let owns = { (track: VideoJSON) in track["items"].array.contains { $0["clip"] == clip["clip"] } }
-        let track = video.firstIndex(where: owns).map { "V\($0 + 1)" } ?? audio.firstIndex(where: owns).map { "A\($0 + 1)" }
+        let track = trackCode(clip: clip, sequence: sequence)
         let fps = VideoTimeline.fps(sequence), total = max(1, sequence["durationFrames"].int)
         let start = clip["startFrame"].int, end = clip["endFrame"] == .null ? start + clip["durationFrames"].int : clip["endFrame"].int
         let span = "\(VideoTimeline.timecode(start, fps: fps, duration: total)) – \(VideoTimeline.timecode(end, fps: fps, duration: total))"
         return track.map { "\($0) · \(span)" } ?? span
+    }
+    /// `V1`, `A2`: the clip's track as the timeline's headers name it (nil when no track holds the clip).
+    static func trackCode(clip: VideoJSON, sequence: VideoJSON) -> String? {
+        let owns = { (track: VideoJSON) in track["items"].array.contains { $0["clip"] == clip["clip"] } }
+        return sequence["video"].array.firstIndex(where: owns).map { "V\($0 + 1)" } ?? sequence["audio"].array.firstIndex(where: owns).map { "A\($0 + 1)" }
     }
 }
 
