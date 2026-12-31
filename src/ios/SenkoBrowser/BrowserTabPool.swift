@@ -141,6 +141,17 @@ final class BrowserTabPool: ObservableObject {
         }
     }
 
+    /// Marks an action of Senko's on the front tab, and at its end on the tab it brought to the front, if any: showing
+    /// or hiding a page sends it events too.
+    func beginFrontAgentAction() -> () -> Void {
+        let front = activeManager
+        let end = front?.beginAgentAction()
+        return { [weak self] in
+            end?()
+            if let now = self?.activeManager, now !== front { now.beginAgentAction()() }
+        }
+    }
+
     // MARK: - Resolved settings (§3.1, §3.2, §5.7)
 
     /// The custom string for `custom` (nil when empty); otherwise the
@@ -207,6 +218,8 @@ final class BrowserTabPool: ObservableObject {
                                         configuration: configuration, viewportWidth: Int(size.width),
                                         viewportHeight: Int(size.height))
         wire(manager)
+        // A tab the tool opens starts out as its work.
+        if inUse { manager.beginAgentAction()() }
         let tab = Tab(id: newId, manager: manager, inUse: inUse, graceTask: nil, lastActivity: Date())
         tabs.append(tab)
         if restore { restoreSavedURL(for: newId, into: manager) }
@@ -225,6 +238,12 @@ final class BrowserTabPool: ObservableObject {
         manager.tabIdProvider = { [weak self, weak manager] in
             guard let self, let manager else { return nil }
             return self.tabs.first { $0.manager === manager }?.id
+        }
+        manager.isAgentDriving = { [weak self, weak manager] in
+            guard let self, let manager, self.tabs.contains(where: { $0.manager === manager }) else { return true }
+            return BrowserOutsideLinkPolicy.agentDriving(
+                running: manager.agentWork.running > 0, lastEnded: manager.agentWork.lastEnded,
+                lastTouch: manager.taps.lastTap, grace: Self.postActionGraceSeconds, now: Date())
         }
     }
 

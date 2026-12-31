@@ -127,6 +127,19 @@ final class BrowserEditorHost: ChatEditorHost {
         guard let pool = livePool else { return refuse(BrowserAsk.Refusal.closed) }
         let args = (try? JSONSerialization.jsonObject(with: Data(argumentsJSON.utf8))) as? [String: Any] ?? [:]
         let action = string(args["action"]) ?? ""
+        guard !Self.storeActions.contains(action) else { return await perform(action, args, pool) }
+        let end = pool.beginFrontAgentAction()
+        defer { end() }
+        return await perform(action, args, pool)
+    }
+
+    /// The actions that only read the tabs or work on the favorites and history. Every other one, also a later
+    /// addition, is marked as Senko's on the front tab (`BrowserUseManager.beginAgentAction`).
+    private static let storeActions: Set<String> = [
+        "list_tabs", "list_favorites", "add_favorite", "remove_favorite", "search_history", "clear_history",
+    ]
+
+    private func perform(_ action: String, _ args: [String: Any], _ pool: BrowserTabPool) async -> EditorHostToolResult {
         switch action {
         case "list_tabs": return listTabs(pool)
         case "switch_tab": return switchTab(pool, args)
@@ -408,7 +421,7 @@ final class BrowserEditorHost: ChatEditorHost {
     /// didn't answer. A panel closed during the wait answers closed and fills nothing.
     private func fillForm(_ pool: BrowserTabPool, _ args: [String: Any]) async -> EditorHostToolResult {
         guard let fields = BrowserAsk.fillFields(args["fields"]) else { return refuse(BrowserAsk.Refusal.badFields) }
-        guard let (id, _) = front(pool) else { return refuse(BrowserAsk.Refusal.noSuchTab) }
+        guard let (id, asked) = front(pool) else { return refuse(BrowserAsk.Refusal.noSuchTab) }
         var value: String?
         let control = pool.takeovers
         let entry = await pool.serialGate.enter(id, waitingUpTo: Self.fillGateWait)
@@ -417,8 +430,8 @@ final class BrowserEditorHost: ChatEditorHost {
             guard livePool === pool else { return refuse(BrowserAsk.Refusal.closed) }
             // The person took the browser over while this waited: their page is not filled in.
             guard control == pool.takeovers else { return refuse(BrowserTabPool.takenOver.text) }
-            // The tab the fill was asked for, as it is now (it may have closed while waiting).
-            if let manager = pool.tab(id)?.manager {
+            // The tab the fill was asked for: it may have closed while waiting, and another one taken its id.
+            if let manager = pool.tab(id)?.manager, manager === asked {
                 value = try? await BrowserScript.evaluate(BrowserUseJS.fillFormScript(fields: fields), in: manager.webView,
                                                           deadline: Self.scriptDeadline) as? String
             }

@@ -158,6 +158,17 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/zip" />
         </intent>
+        <!-- Payment Request in the browser: a shop's page finds and opens the
+             person's wallet app (Google Pay and others) through these. -->
+        <intent>
+            <action android:name="org.chromium.intent.action.PAY" />
+        </intent>
+        <intent>
+            <action android:name="org.chromium.intent.action.IS_READY_TO_PAY" />
+        </intent>
+        <intent>
+            <action android:name="org.chromium.intent.action.UPDATE_PAYMENT_DETAILS" />
+        </intent>
     </queries>
 
     <!-- [T-android-tablet-split] enableOnBackInvokedCallback (on <application>):
