@@ -35,6 +35,15 @@ enum BrowserOutsideLinkPolicy {
 struct BrowserAgentWork {
     private(set) var running = 0
     private(set) var lastEnded: Date?
+    /// Counts the hand-overs, so the end of an action from before one is not counted again.
+    private(set) var handOvers = 0
+
+    /// The person took the tab: actions that only waited on it no longer drive it.
+    mutating func handOver(at time: Date = Date()) {
+        handOvers += 1
+        if running > 0 { lastEnded = time }
+        running = 0
+    }
 
     mutating func began() { running += 1 }
     mutating func ended(at time: Date = Date()) {

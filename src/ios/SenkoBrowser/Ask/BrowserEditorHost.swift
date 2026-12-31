@@ -423,10 +423,13 @@ final class BrowserEditorHost: ChatEditorHost {
         guard let fields = BrowserAsk.fillFields(args["fields"]) else { return refuse(BrowserAsk.Refusal.badFields) }
         guard let (id, asked) = front(pool) else { return refuse(BrowserAsk.Refusal.noSuchTab) }
         var value: String?
+        let control = pool.takeovers
         let entry = await pool.serialGate.enter(id, waitingUpTo: Self.fillGateWait)
         if case .acquired(let link) = entry {
             defer { pool.serialGate.release(link, tabId: id) }
             guard livePool === pool else { return refuse(BrowserAsk.Refusal.closed) }
+            // The person took the browser over while this waited: their page is not filled in.
+            guard control == pool.takeovers else { return refuse(BrowserTabPool.takenOver.text) }
             // The tab the fill was asked for: it may have closed while waiting, and another one taken its id.
             if let manager = pool.tab(id)?.manager, manager === asked {
                 value = try? await BrowserScript.evaluate(BrowserUseJS.fillFormScript(fields: fields), in: manager.webView,

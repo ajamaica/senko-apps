@@ -297,8 +297,12 @@ final class BrowserUseManager: NSObject, ObservableObject {
     /// action that can load a page or send it events goes through here: `isAgentDriving` knows of no other.
     func beginAgentAction() -> () -> Void {
         agentWork.began()
-        return { self.agentWork.ended() }
+        let handOvers = agentWork.handOvers
+        return { if self.agentWork.handOvers == handOvers { self.agentWork.ended() } }
     }
+
+    /// The person took this tab while Senko's actions only waited on it (`BrowserTabPool.takeOver`).
+    func handOverFromAgent() { agentWork.handOver() }
 
     // MARK: - User navigation (§3.9)
 

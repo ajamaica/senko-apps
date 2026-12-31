@@ -37,7 +37,7 @@ extension AIChatViewModel {
         takeoverTimeoutTask?.cancel()
         takeoverTimeoutTask = nil
         resumeOnce(&takeoverContinuation)
-        resumeOnce(&midActionTakeoverContinuation)
+        resumeMidActionWaits()
         if let observer = foregroundObserver {
             NotificationCenter.default.removeObserver(observer)
             foregroundObserver = nil

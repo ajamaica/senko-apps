@@ -27,8 +27,8 @@ final class CodeHiddenTests: XCTestCase {
     /// Today's card languages, in order.
     private let renderersToday = [
         "map", "choices", "chart", "weather", "agenda", "checklist", "health", "track", "home", "document", "spreadsheet",
-        "image-project", "slide-project", "countdown", "contact", "table", "recipe", "clock", "artifact", "receipt", "score",
-        "stock", "trip", "sense",
+        "image-project", "slide-project", "countdown", "contact", "table", "recipe", "clock", "artifact", "receipt", "checkout",
+        "score", "stock", "trip", "sense",
     ]
 
     /// SHA-256 of today's "Native Apple framework tools" section of the full prompt (9,185 characters).

@@ -291,7 +291,8 @@ struct AIChatView: View {
                                       onNewChat: { windowActions?.newChat() }))
         .modifier(ChatResourcesModifier(vm: vm, previews: $previews, inputFocused: $inputFocused,
                                         openLink: handleSenkoURLTap, onMarkdownImage: handleMarkdownImageTap,
-                                        openRichBlockURL: openRichBlockURL, dismissCovers: dismissAllOwnedImmersiveCovers,
+                                        openRichBlockURL: openRichBlockURL, openInChatBrowser: openInChatBrowser,
+                                        dismissCovers: dismissAllOwnedImmersiveCovers,
                                         routeBrokerURL: routeBrokerURL))
         .modifier(ChatToolSheetsModifier(vm: vm, sheets: $sheets, selectedPhotos: $selectedPhotoItems,
                                          onMoveDraft: moveDraft, onPhotosPicked: photosPicked))
@@ -713,7 +714,7 @@ struct AIChatView: View {
         releaseKeyboardUnlessHardware()
         vm.forceScrollToBottom.send()
         stopDictation()
-        vm.enqueuePrompt()
+        vm.enqueuePrompt(byPerson: true)
         // The queued text is gone from the composer; so is the voice transcript.
         if voiceInputActive { voiceVM.clearAndRearm() }
     }
@@ -729,7 +730,7 @@ struct AIChatView: View {
         hasInjectedShareContent = false
         // send() consumes inputText; clearing the voice transcript first would
         // mirror "" into it and send nothing. Re-arm listening only after.
-        vm.send()
+        vm.send(byPerson: true)
         if voiceInputActive { voiceVM.clearAndRearm() }
     }
 
@@ -1268,6 +1269,13 @@ struct AIChatView: View {
     /// A card's openURL behaves like a tapped markdown link, with the system as fallback.
     private func openRichBlockURL(_ url: URL) {
         if !routeSenkoURL(url) { UIApplication.shared.open(url) }
+    }
+
+    /// A card's openInBrowser: the page in this chat's browser (on the Mac, its window), never an outside one.
+    private func openInChatBrowser(_ url: URL) -> Bool {
+        vm.showCheckout(url)
+        sheets.browser = true
+        return true
     }
 
     /// Opens a link from the transcript: web pages in the preview, senko://

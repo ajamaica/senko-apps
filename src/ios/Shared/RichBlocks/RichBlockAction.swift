@@ -5,6 +5,8 @@ enum RichBlockAction: Equatable {
     case sendPrompt(String)
     case runCommand(command: String, args: [String])
     case openURL(URL)
+    /// The chat's own browser, with the person in control; never an outside one.
+    case openInBrowser(URL)
 }
 
 struct RichBlockActionRequest: Equatable {

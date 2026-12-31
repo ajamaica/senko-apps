@@ -178,6 +178,24 @@ private final class BrowserBridgeObservation: @unchecked Sendable {
         XCTAssertEqual(borrowed.tab(0)?.inUse, false, "returning the pool gave the tab back")
     }
 
+    func testShellActionIsRefusedWhileThePersonHasTheBrowser() async throws {
+        let id = await mountNew()
+        let vm = ViewModelCache.shared.getOrCreate(for: id).vm
+        vm.browserTakeoverActive = true
+        let refused = try await run(#"{"action":"new_tab"}"#)
+        XCTAssertEqual(refused["success"] as? Bool, false)
+        XCTAssertTrue((refused["text"] as? String ?? "").contains("was not run"))
+        XCTAssertTrue(vm.browserTabPool.tabs.isEmpty)
+        vm.checkoutHold = true
+        let paying = try await run(#"{"action":"new_tab"}"#)
+        XCTAssertEqual(paying["success"] as? Bool, false)
+        XCTAssertEqual(paying["text"] as? String, CheckoutHold.notRun)
+        vm.checkoutHold = false
+        vm.resumeFromBrowserTakeover()
+        let allowed = try await run(#"{"action":"new_tab"}"#)
+        XCTAssertEqual(allowed["success"] as? Bool, true)
+    }
+
     func testPoolFailureTextIsPassedThrough() async throws {
         _ = await mountNew()
         let result = try await run(#"{"action":"close_tab","tab_id":99}"#)

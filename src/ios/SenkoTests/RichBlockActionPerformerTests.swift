@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class RichBlockActionPerformerTests: XCTestCase {
     private let mine = UUID(), foreign = UUID(), history = UUID()
-    private var sent: [String] = [], opened: [URL] = [], ran: [String] = [], notes: [String] = []
+    private var sent: [String] = [], opened: [URL] = [], browsed: [URL] = [], ran: [String] = [], notes: [String] = []
     private var processing = false
     private var permission: PermissionResult = .allowed
     private var hasURLHandler = true
@@ -18,6 +18,11 @@ final class RichBlockActionPerformerTests: XCTestCase {
             openURL: { url in
                 guard self.hasURLHandler else { return false }
                 self.opened.append(url)
+                return true
+            },
+            openInBrowser: { url in
+                guard self.hasURLHandler else { return false }
+                self.browsed.append(url)
                 return true
             },
             checkPermission: { _, _ async in self.permission },
@@ -51,11 +56,12 @@ final class RichBlockActionPerformerTests: XCTestCase {
 
     func testRejectsForeignMessage() async {
         for action: RichBlockAction in [.sendPrompt("x"), .openURL(URL(string: "https://senko.computer")!),
+                                        .openInBrowser(URL(string: "https://shop.example.com/c")!),
                                         .runCommand(command: "apple-reminders", args: ["complete"])] {
             let r = await performer().perform(request(action, message: foreign))
             guard case .rejected = r else { return XCTFail("\(action)") }
         }
-        XCTAssertTrue(sent.isEmpty && opened.isEmpty && ran.isEmpty)
+        XCTAssertTrue(sent.isEmpty && opened.isEmpty && browsed.isEmpty && ran.isEmpty)
     }
 
     func testOpenURL() async {
@@ -70,6 +76,21 @@ final class RichBlockActionPerformerTests: XCTestCase {
         let r = await performer().perform(request(.openURL(URL(string: "https://senko.computer")!)))
         XCTAssertEqual(r, .rejected("Open the chat to use this card."))
         XCTAssertTrue(opened.isEmpty)
+    }
+
+    func testOpenInBrowser() async {
+        let url = URL(string: "https://shop.example.com/c")!
+        let r = await performer().perform(request(.openInBrowser(url), message: history))
+        XCTAssertEqual(r, .opened)
+        XCTAssertEqual(browsed, [url])
+        XCTAssertTrue(opened.isEmpty, "never the link handler, which can leave the app")
+    }
+
+    func testOpenInBrowserWithoutHandlerRejected() async {
+        hasURLHandler = false
+        let r = await performer().perform(request(.openInBrowser(URL(string: "https://shop.example.com/c")!)))
+        XCTAssertEqual(r, .rejected("Open the chat to use this card."))
+        XCTAssertTrue(browsed.isEmpty)
     }
 
     func testAllowlistedButNotRegisteredOffloadRejected() async {

@@ -218,13 +218,13 @@ struct EditorChatComposer: View {
         if vm.tryExecuteInputAsSlashCommand() { return }
         vm.forceScrollToBottom.send()
         // send() consumes inputText; the voice transcript is cleared only after.
-        withChipLine { vm.send() }
+        withChipLine { vm.send(byPerson: true) }
         if voiceActive { voice.clearAndRearm() }
     }
 
     private func enqueue() {
         vm.forceScrollToBottom.send()
-        withChipLine { vm.enqueuePrompt() }
+        withChipLine { vm.enqueuePrompt(byPerson: true) }
         if voiceActive { voice.clearAndRearm() }
     }
 }

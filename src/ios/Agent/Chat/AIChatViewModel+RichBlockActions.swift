@@ -23,11 +23,12 @@ extension AIChatViewModel: RichBlockActionHandling {
                 let draftAttachments = attachments
                 attachments = []
                 inputText = text
-                send()
+                send(byPerson: true)
                 inputText = draft
                 attachments = draftAttachments
             },
             openURL: { [unowned self] url in richBlockOpenURL.map { $0(url); return true } ?? false },
+            openInBrowser: { [unowned self] url in richBlockOpenInBrowser?(url) ?? false },
             checkPermission: { [unowned self] command, line in
                 await OffloadPermissionManager.shared.checkPermission(for: command, sessionId: sessionId, fullCommand: line)
             },

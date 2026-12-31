@@ -414,7 +414,20 @@ extension AIChatViewModel {
 
     private func runInvocationBrowser(_ json: String, block: () -> AssistantBlock?) async throws -> InvocationResult {
         var response: BrowserActionResult
-        if let input = BrowserActionInput.parse(from: json) {
+        // A checkout page still open after the person wrote again is covered too.
+        let held = checkoutHold || browserTakeoverIsCheckout, taps = checkoutTaps
+        var ran = false
+        if browserTakeoverActive {
+            // Chosen before the person took over: it must not reach the page they are on.
+            let manual = await waitForMidActionTakeover()
+            response = BrowserTabPool.takenOver
+            response.base64Image = manual?.base64Image
+            response.imageFilePath = manual?.imageFilePath
+            response.pageURL = manual?.pageURL
+        } else if held {
+            response = BrowserActionResult(text: CheckoutHold.notRun, success: false)
+        } else if let input = BrowserActionInput.parse(from: json) {
+            ran = true
             let heldBefore = borrowedTabsInUse()
             do { response = try await browserTabPool.execute(action: input) }
             catch { response = .error(error.localizedDescription) }
@@ -423,6 +436,11 @@ extension AIChatViewModel {
         if browserTakeoverActive, let manual = await waitForMidActionTakeover() {
             response = BrowserActionResult(text: response.text + "\n[Browser takeover] User manually operated the browser. Screenshot updated.",
                 success: response.success, base64Image: manual.base64Image, imageFilePath: manual.imageFilePath, pageURL: manual.pageURL ?? response.pageURL)
+        }
+        if held || taps != checkoutTaps {
+            // Also what an action already running at the tap brought back: it can be of the page the person pays on.
+            if response.text == BrowserTabPool.takenOver.text { ran = false }
+            response = BrowserActionResult(text: ran ? CheckoutHold.leftOut : CheckoutHold.notRun, success: ran && response.success)
         }
         block()?.content = response.text
         block()?.imageFilePath = response.imageFilePath
@@ -449,9 +467,12 @@ extension AIChatViewModel {
            let path = persist(data, name: name), let url = linuxPathToSenkoURL(path) {
             result.text += "\nsenko_url: " + url
         }
+        // A download's name can name the person and the order: its report waits for the first action after the hold.
+        guard !held, taps == checkoutTaps else { return result }
         var report = BrowserDownloadCenter.shared.agentReport(for: session)
         if report == nil, browserTabPool.activeManager?.hasInflightDownloads == true {
             try? await Task.sleep(for: .milliseconds(500))
+            guard taps == checkoutTaps else { return result }
             report = BrowserDownloadCenter.shared.agentReport(for: session)
             if report == nil {
                 report = "[browser_downloads] This action triggered a native browser file download that is still starting (filename not yet resolved). It will be saved into /var/senko/workspace/ — do NOT re-download it with curl/wget; check the workspace or the next browser_use result instead."

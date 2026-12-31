@@ -91,6 +91,10 @@ final class BrowserTabPool: ObservableObject {
     /// one-shot "reclaimed" error.
     var preemptedTabIds: Set<Int> = []
     let serialGate = BrowserSerialGate()
+    /// How often the person took the browser over; an action that began before the latest one no longer starts.
+    private(set) var takeovers = 0
+    /// The action running on each tab now (its grace period not included).
+    var runningActions: [Int: BrowserAction] = [:]
     private var idleTimer: Timer?
     private var loadingSubscription: AnyCancellable?
 
@@ -364,6 +368,15 @@ final class BrowserTabPool: ObservableObject {
             tabs[i].lastActivity = Date()
         }
         persist()
+    }
+
+    /// The person takes the browser from the agent: no tab is in use, and actions still waiting on one are refused. An
+    /// action already running on its page ends there.
+    func takeOver() {
+        takeovers += 1
+        // An action really running on a page still drives it until it ends.
+        for tab in tabs where runningActions[tab.id] == nil { tab.manager.handOverFromAgent() }
+        releaseAllTabs()
     }
 
     /// A borrower is done with `ids` (C2): they stop being in use now, without waiting out the grace period.

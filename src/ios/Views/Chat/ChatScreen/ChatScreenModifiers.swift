@@ -153,6 +153,7 @@ struct ChatResourcesModifier: ViewModifier {
     let openLink: (URL) -> OpenURLAction.Result
     let onMarkdownImage: (Notification) -> Void
     let openRichBlockURL: (URL) -> Void
+    let openInChatBrowser: (URL) -> Bool
     let dismissCovers: () -> Void
     let routeBrokerURL: (SenkoOpenURLBroker.Offer) -> Void
 
@@ -188,7 +189,7 @@ struct ChatResourcesModifier: ViewModifier {
             }
             .fullScreenCover(item: $previews.gallery) { MessageImageGallery(items: $0.items, startIndex: $0.startIndex) }
             .onReceive(NotificationCenter.default.publisher(for: MarkdownImageTapRouter.tappedNotification), perform: onMarkdownImage)
-            .modifier(RichBlockActionBinding(vm: vm, openURL: openRichBlockURL))
+            .modifier(RichBlockActionBinding(vm: vm, openURL: openRichBlockURL, openInBrowser: openInChatBrowser))
             .modifier(DismissImmersiveCoversListener(onDismiss: dismissCovers))
             // Filled programmatically (e.g. a /skill tap): bring the keyboard up.
             .onReceive(vm.requestComposerFocusSignal) { inputFocused = true }
@@ -273,7 +274,8 @@ struct ChatToolSheetsModifier: ViewModifier {
                     sessionId: sid,
                     pool: vm.browserTabPool,
                     askTarget: BrowserAskModel.Target.forChat(vm),
-                    onTakeover: { [weak vm] in vm?.browserTakeoverActive = true }
+                    onTakeover: { [weak vm] in vm?.browserTakeoverActive = true },
+                    onTakeoverDone: { [weak vm] in vm?.resumeFromBrowserTakeover() }
                 )
                 openWindow(value: SenkoAppWindowRoute.chatBrowser(sessionId: sid))
             }
@@ -286,7 +288,8 @@ struct ChatToolSheetsModifier: ViewModifier {
                     FileBrowserView(rootPath: root, initialPath: root.appendingPathComponent("var/senko"), rootLabel: "/")
                 }
             }
-            .sheet(isPresented: $sheets.browser) {
+            // Closing it hands the browser back after "Take control" or a card's "Pay in browser".
+            .sheet(isPresented: $sheets.browser, onDismiss: { vm.resumeFromBrowserTakeover() }) {
                 // Ask Senko here lends the browser's tools to this chat (tools-only, spec 2026-11-25 §4.1). Not from an
                 // editor's panel: that chat is already the editor's.
                 BrowserSheetView(pool: vm.browserTabPool, isAgentBusy: vm.browserTabPool.isAgentBrowsing,

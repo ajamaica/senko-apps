@@ -79,6 +79,12 @@ final class SenkoWatchProjectionTests: XCTestCase {
     }
 
     func testCardFigures() throws {
+        let checkout = WatchCards.card(language: "checkout", body: #"{"url":"https://Shop.example.com/c","title":"Coffee order","total":51.5}"#)
+        XCTAssertEqual(checkout.title, "Coffee order")
+        XCTAssertEqual(checkout.detail, "\u{2066}shop.example.com\u{2069}")
+        XCTAssertEqual(checkout.note, "Pay on your iPhone.")
+        XCTAssertEqual(WatchCards.card(language: "checkout", body: #"{"url":"https://usesenko.com/c"}"#).note, WatchCards.onPhoneNote)
+
         let score = WatchCards.card(language: "score", body: try example("score"))
         XCTAssertEqual(score.value, "AME 2 – 1 CHI")
         XCTAssertEqual(score.title, "Liga MX")

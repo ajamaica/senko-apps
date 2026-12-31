@@ -86,20 +86,27 @@ enum ReceiptCardModel {
 
     /// Locale number format with the block's fraction digits, and its currency when present.
     static func moneyText(_ minor: Int64, block: ReceiptBlock, locale: Locale = .current) -> String {
+        moneyText(minor, currency: block.currency, locale: locale)
+    }
+
+    /// Locale number format with `currency`'s fraction digits, and its symbol when there is one.
+    static func moneyText(_ minor: Int64, currency: String?, locale: Locale = .current) -> String {
+        let decimals = ReceiptBlock.decimals(currency)
         let f = NumberFormatter()
         f.locale = locale
-        f.numberStyle = block.currency != nil ? .currency : .decimal
-        if let code = block.currency { f.currencyCode = code }
-        f.minimumFractionDigits = block.decimals
-        f.maximumFractionDigits = block.decimals
-        let value = NSDecimalNumber(mantissa: minor.magnitude, exponent: Int16(-block.decimals), isNegative: minor < 0)
+        f.numberStyle = currency != nil ? .currency : .decimal
+        if let code = currency { f.currencyCode = code }
+        f.minimumFractionDigits = decimals
+        f.maximumFractionDigits = decimals
+        let value = NSDecimalNumber(mantissa: minor.magnitude, exponent: Int16(-decimals), isNegative: minor < 0)
         return f.string(from: value) ?? "\(value)"
     }
 }
 
-private struct ReceiptItemRow: View {
+/// One item: name, quantity when it is not 1, line amount. Also the checkout card's row.
+struct ReceiptItemRow: View {
     let item: ReceiptItem
-    let block: ReceiptBlock
+    let currency: String?
 
     var body: some View {
         HStack(spacing: 6) {
@@ -107,7 +114,7 @@ private struct ReceiptItemRow: View {
             if let qty = ReceiptCardModel.qtyText(item.qtyMilli) {
                 Text(verbatim: "× \(qty)").foregroundStyle(SenkoColor.secondary)
             }
-            Text(ReceiptCardModel.moneyText(item.line, block: block)).monospacedDigit()
+            Text(ReceiptCardModel.moneyText(item.line, currency: currency)).monospacedDigit()
         }
         .senkoType(.footnote)
         .frame(height: ReceiptCardModel.itemHeight)
@@ -191,7 +198,7 @@ struct ReceiptCardView: View {
             }
             .frame(height: ReceiptCardModel.headerHeight)
             ForEach(Array(block.items.prefix(ReceiptCardModel.inlineItems).enumerated()), id: \.offset) { _, item in
-                ReceiptItemRow(item: item, block: block)
+                ReceiptItemRow(item: item, currency: block.currency)
             }
             if block.items.count > ReceiptCardModel.inlineItems {
                 Button(action: onOpen) {
@@ -235,7 +242,7 @@ struct ReceiptFullScreenView: View {
                     .accessibilityElement(children: .combine)
                     VStack(spacing: 0) {
                         ForEach(Array(block.items.enumerated()), id: \.offset) { _, item in
-                            ReceiptItemRow(item: item, block: block)
+                            ReceiptItemRow(item: item, currency: block.currency)
                         }
                         Divider().padding(.vertical, 4)
                         ReceiptSummary(state: state)

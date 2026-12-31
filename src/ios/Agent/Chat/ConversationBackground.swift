@@ -163,7 +163,13 @@ extension AIChatViewModel {
 
     func waitIfBrowserTakeover() async {
         guard browserTakeoverActive else { return }
+        let held = checkoutHold || browserTakeoverIsCheckout, taps = checkoutTaps
         await withCheckedContinuation { takeoverContinuation = $0 }
+        if held || taps != checkoutTaps {
+            // A Stop ends the wait too, and leaves nothing in the chat.
+            if !Task.isCancelled { agentHistory.append(AgentMessage(role: .user, parts: [.text(CheckoutHold.resumed)])) }
+            return
+        }
         guard let shot = await conversationTakeoverSnapshot(), let encoded = shot.base64Image,
               let data = Data(base64Encoded: encoded), let sessionId else { return }
         let name = "takeover_\(Int(Date().timeIntervalSince1970)).jpg"
@@ -178,21 +184,55 @@ extension AIChatViewModel {
         ]))
     }
 
+    /// A checkout card's "Pay in browser": the page in this chat's browser, with the person in control. A running turn
+    /// pauses as with "Take control" (closing the browser resumes it), and the agent leaves the browser alone until the
+    /// person's next message.
+    func showCheckout(_ url: URL) {
+        let pool = browserTabPool
+        checkoutHold = true
+        checkoutTaps += 1
+        // Without a turn there is nothing to pause: the flag would make the next one wait.
+        if isProcessing {
+            browserTakeoverActive = true
+            browserTakeoverIsCheckout = true
+        }
+        if isProcessing || pool.isAgentBrowsing {
+            releaseBorrowedTabs()
+            pool.takeOver()
+        }
+        pool.showCheckout(url)
+    }
+
+    /// The person's message goes out (its turn starts): the one place the hold ends, so a message that waits, is taken
+    /// back or returns to the composer leaves it. One written before the last tap says nothing about that payment.
+    func endCheckoutHold(personTaps: Int?) {
+        if personTaps == checkoutTaps { checkoutHold = false }
+    }
+
+    /// The page as the person left it; nil after a checkout, which the agent does not see.
     func waitForMidActionTakeover() async -> BrowserActionResult? {
+        let held = checkoutHold || browserTakeoverIsCheckout, taps = checkoutTaps
         await withCheckedContinuation { continuation in
+            guard midActionTakeoverContinuation == nil else { return otherTakeoverWaits.append(continuation) }
             midActionTakeoverContinuation = continuation
             takeoverTimeoutTask = Task { [weak self] in
                 do { try await Task.sleep(nanoseconds: 300_000_000_000) } catch { return }
                 guard let self else { return }
                 self.browserTakeoverActive = false
-                let waiting = self.midActionTakeoverContinuation
-                self.midActionTakeoverContinuation = nil
-                waiting?.resume()
+                self.resumeMidActionWaits()
             }
         }
         takeoverTimeoutTask?.cancel()
         takeoverTimeoutTask = nil
+        guard !held, taps == checkoutTaps else { return nil }
         return await conversationTakeoverSnapshot()
+    }
+
+    func resumeMidActionWaits() {
+        let waits = [midActionTakeoverContinuation].compactMap { $0 } + otherTakeoverWaits
+        midActionTakeoverContinuation = nil
+        otherTakeoverWaits = []
+        waits.forEach { $0.resume() }
     }
 
     private func conversationTakeoverSnapshot() async -> BrowserActionResult? {
@@ -204,11 +244,9 @@ extension AIChatViewModel {
         browserTakeoverActive = false
         takeoverTimeoutTask?.cancel()
         takeoverTimeoutTask = nil
-        let mid = midActionTakeoverContinuation
         let between = takeoverContinuation
-        midActionTakeoverContinuation = nil
         takeoverContinuation = nil
-        mid?.resume()
+        resumeMidActionWaits()
         between?.resume()
     }
 

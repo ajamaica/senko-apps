@@ -102,6 +102,12 @@ extension BrowserTabPool {
                + "Please retry — the page URL has been saved and will be restored.")
     }
 
+    /// For an action chosen before the person took the browser over.
+    static var takenOver: BrowserActionResult {
+        .error("[Browser takeover] The user took control of the browser before this action ran, so it was not run. "
+               + "Look at the page again before you act.")
+    }
+
     /// Consumes a pending "reclaimed" for `id`.
     private func takePreempted(_ id: Int) -> Bool {
         preemptedTabIds.remove(id) != nil
@@ -124,6 +130,7 @@ extension BrowserTabPool {
         default: break
         }
 
+        let control = takeovers
         // 2. Pick the target. A requested tab that isn't open may be one
         //    reclaimed under memory pressure: say so first.
         if input.tabId.flatMap(tab) == nil {
@@ -193,6 +200,7 @@ extension BrowserTabPool {
         // 8. The tab may have gone while waiting. Ids are reused, so one with this id can be another tab: the action
         //    was not meant for its page, and only `driven` is marked as Senko's.
         if takePreempted(target) { return Self.reclaimed(target) }
+        if control != takeovers { return Self.takenOver }
         guard let manager = tab(target)?.manager, manager === driven else {
             return .error("Browser tab \(target) was closed. Use list_tabs to see the open tabs.")
         }
@@ -205,10 +213,17 @@ extension BrowserTabPool {
             return result
         }
 
+        if control != takeovers { return Self.takenOver }
+
         // 10. Run against the dead ceiling.
+        runningActions[target] = input.action
         let outcome = await runBounded(input, on: manager)
+        runningActions[target] = nil
         let result: BrowserActionResult
         switch outcome {
+        case .dead where control != takeovers:
+            // The tab is the person's now: not closed under them.
+            return Self.takenOver
         case .dead(let seconds):
             return replaceDeadTab(target, manager: manager, action: input.action, seconds: seconds)
         case .threw(let error):

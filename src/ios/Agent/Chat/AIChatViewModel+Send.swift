@@ -10,7 +10,8 @@ extension AIChatViewModel {
     /// task) the chat is created if needed, files are saved and the user turn
     /// is built and stored before the agent loop runs. Near the context limit
     /// it first compacts or asks; editing a message replaces it and what follows.
-    func send() {
+    /// `byPerson`: the person sent it from this chat, which ends a checkout hold; an automation's message does not.
+    func send(byPerson: Bool = false) {
         // A Shortcuts run still saving its cancellation keeps the slot.
         guard intentRun?.cancellationRequested != true || intentRun?.progress == nil else { return }
         // A real send ends any retry origin, so it can't suppress the next focus.
@@ -24,7 +25,7 @@ extension AIChatViewModel {
         }
         if isAwaitingQueueResume, editingMessageIndex == nil {
             // Stopped with prompts queued: their turn starts in a moment, and this prompt joins them.
-            enqueuePrompt()
+            enqueuePrompt(byPerson: byPerson)
             return
         }
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -60,7 +61,7 @@ extension AIChatViewModel {
         pendingTurnSourceNote = nil
         // Held while the near-capacity question is open: compacting answers it after the edit, Cancel puts it back.
         heldQueuedPrompt = backToComposer
-        guard contextAllowsSend(text: text, files: files, sourceNote: sourceNote) else { return }
+        guard contextAllowsSend(text: text, files: files, sourceNote: sourceNote, byPerson: byPerson) else { return }
         heldQueuedPrompt = nil
 
         SenkoHaptics.play(.lightTap)
@@ -85,6 +86,7 @@ extension AIChatViewModel {
         let bubble = ChatMessage(role: .user, content: text)
         bubble.inputAttachments = files
         messages.append(bubble)
+        endCheckoutHold(personTaps: byPerson ? checkoutTaps : nil)
         clearAttachments()
         if let prompt = backToComposer {
             inputText = prompt.text
@@ -106,7 +108,7 @@ extension AIChatViewModel {
     /// Near capacity: compacts first (shortcut sessions and auto-compact can't
     /// or needn't ask) or asks. The message waits in the pending-send fields
     /// meanwhile. False when the send stops here.
-    private func contextAllowsSend(text: String, files: [InputAttachment], sourceNote: String?) -> Bool {
+    private func contextAllowsSend(text: String, files: [InputAttachment], sourceNote: String?, byPerson: Bool) -> Bool {
         if skipCompactCheck {
             skipCompactCheck = false
             return true
@@ -126,6 +128,7 @@ extension AIChatViewModel {
         pendingSendIsHandOff = false
         pendingSendAttachments = files
         pendingSendSourceNote = sourceNote
+        pendingSendPersonTaps = byPerson ? checkoutTaps : nil
         inputText = ""
         attachments = []
         // An on-device model's window fills every few turns and compacting it

@@ -32,7 +32,7 @@ enum RichBlockRegistry {
     }
 
     private static let today: [RichBlockRenderer.Type] = [MapBlockRenderer.self, ChoicesBlockRenderer.self, ChartBlockRenderer.self, WeatherBlockRenderer.self, AgendaBlockRenderer.self, ChecklistBlockRenderer.self, HealthBlockRenderer.self, TrackBlockRenderer.self, HomeBlockRenderer.self, DocumentBlockRenderer.self, SpreadsheetBlockRenderer.self, ImagesProjectRenderer.self, DeckProjectRenderer.self,
-                                                                         CountdownBlockRenderer.self, ContactBlockRenderer.self, TableBlockRenderer.self, RecipeBlockRenderer.self, ClockBlockRenderer.self, ArtifactBlockRenderer.self, ReceiptBlockRenderer.self, ScoreBlockRenderer.self, StockBlockRenderer.self, TripBlockRenderer.self, SenseBlockRenderer.self]
+                                                                         CountdownBlockRenderer.self, ContactBlockRenderer.self, TableBlockRenderer.self, RecipeBlockRenderer.self, ClockBlockRenderer.self, ArtifactBlockRenderer.self, ReceiptBlockRenderer.self, CheckoutBlockRenderer.self, ScoreBlockRenderer.self, StockBlockRenderer.self, TripBlockRenderer.self, SenseBlockRenderer.self]
 
     static func renderer(for language: String?) -> RichBlockRenderer.Type? {
         guard let lang = language?.lowercased(), !lang.isEmpty else { return nil }

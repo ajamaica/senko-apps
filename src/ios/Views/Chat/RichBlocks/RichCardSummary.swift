@@ -41,6 +41,7 @@ struct RichCardSummary: Equatable {
         case HealthBlockRenderer.language: return HealthBlock.parse(body).flatMap(health)
         case HomeBlockRenderer.language: return HomeBlock.parse(body).map(home)
         case ReceiptBlockRenderer.language: return ReceiptBlock.parse(body).map(receipt)
+        case CheckoutBlockRenderer.language: return CheckoutBlock.parse(body).map(checkout)
         case RecipeBlockRenderer.language: return RecipeBlock.parse(body).map(recipe)
         case SenseBlockRenderer.language: return SenseBlock.parse(body).flatMap(sense)
         case TableBlockRenderer.language: return TableBlock.parse(body).map(table)
@@ -129,6 +130,11 @@ struct RichCardSummary: Equatable {
         return RichCardSummary(subject: title, title: title, symbol: "receipt",
                                headline: ReceiptCardModel.moneyText(ReceiptMath.totals(block).total, block: block), caption: AppLocalized("Total"),
                                rows: block.items.map { Row(label: $0.name, value: ReceiptCardModel.moneyText($0.line, block: block)) })
+    }
+
+    private static func checkout(_ block: CheckoutBlock) -> RichCardSummary {
+        let title = CheckoutCardModel.heading(block)
+        return RichCardSummary(subject: title, title: title, symbol: "bag", headline: block.host)
     }
 
     private static func recipe(_ block: RecipeBlock) -> RichCardSummary {

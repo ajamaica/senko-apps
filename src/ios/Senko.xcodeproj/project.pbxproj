@@ -151,7 +151,9 @@
 		A11CE0000000000000000D32 /* ScoreCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000D31 /* ScoreCardView.swift */; };
 		A11CE0000000000000000D30 /* ScoreBlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000D29 /* ScoreBlock.swift */; };
 		A11CE0000000000000000D28 /* ReceiptCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000D27 /* ReceiptCardView.swift */; };
+		A11CE0000000000000000D54 /* CheckoutCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000D53 /* CheckoutCardView.swift */; };
 		A11CE0000000000000000D26 /* ReceiptBlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000D25 /* ReceiptBlock.swift */; };
+		A11CE0000000000000000D52 /* CheckoutBlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000D51 /* CheckoutBlock.swift */; };
 		A11CE0000000000000000D24 /* ArtifactCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000D23 /* ArtifactCardView.swift */; };
 		A11CE0000000000000000D22 /* ClockCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000D21 /* ClockCardView.swift */; };
 		A11CE0000000000000000D20 /* ArtifactBlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000D19 /* ArtifactBlock.swift */; };
@@ -891,7 +893,9 @@ C7AD00000000000000000007 = {isa = PBXContainerItemProxy; containerPortal = E5100
 		A11CE0000000000000000D31 /* ScoreCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreCardView.swift; sourceTree = "<group>"; };
 		A11CE0000000000000000D29 /* ScoreBlock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreBlock.swift; sourceTree = "<group>"; };
 		A11CE0000000000000000D27 /* ReceiptCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptCardView.swift; sourceTree = "<group>"; };
+		A11CE0000000000000000D53 /* CheckoutCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckoutCardView.swift; sourceTree = "<group>"; };
 		A11CE0000000000000000D25 /* ReceiptBlock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptBlock.swift; sourceTree = "<group>"; };
+		A11CE0000000000000000D51 /* CheckoutBlock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckoutBlock.swift; sourceTree = "<group>"; };
 		A11CE0000000000000000D23 /* ArtifactCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtifactCardView.swift; sourceTree = "<group>"; };
 		A11CE0000000000000000D21 /* ClockCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockCardView.swift; sourceTree = "<group>"; };
 		A11CE0000000000000000D19 /* ArtifactBlock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtifactBlock.swift; sourceTree = "<group>"; };
@@ -2131,6 +2135,7 @@ C7AD00000000000000000001,
 				A11CE0000000000000000D33 /* StockBlock.swift */,
 				A11CE0000000000000000D29 /* ScoreBlock.swift */,
 				A11CE0000000000000000D25 /* ReceiptBlock.swift */,
+				A11CE0000000000000000D51 /* CheckoutBlock.swift */,
 				A11CE0000000000000000D19 /* ArtifactBlock.swift */,
 				A11CE0000000000000000D17 /* ClockBlock.swift */,
 				A11CE0000000000000000D07 /* RecipeBlock.swift */,
@@ -2161,6 +2166,7 @@ C7AD00000000000000000001,
 				A11CE0000000000000000D37 /* StockCardView.swift */,
 				A11CE0000000000000000D31 /* ScoreCardView.swift */,
 				A11CE0000000000000000D27 /* ReceiptCardView.swift */,
+				A11CE0000000000000000D53 /* CheckoutCardView.swift */,
 				A11CE0000000000000000D23 /* ArtifactCardView.swift */,
 				A11CE0000000000000000D21 /* ClockCardView.swift */,
 				A11CE0000000000000000D15 /* RecipeCardView.swift */,
@@ -3336,7 +3342,9 @@ C7AD00000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147
 				A11CE0000000000000000D32 /* ScoreCardView.swift in Sources */,
 				A11CE0000000000000000D30 /* ScoreBlock.swift in Sources */,
 				A11CE0000000000000000D28 /* ReceiptCardView.swift in Sources */,
+				A11CE0000000000000000D54 /* CheckoutCardView.swift in Sources */,
 				A11CE0000000000000000D26 /* ReceiptBlock.swift in Sources */,
+				A11CE0000000000000000D52 /* CheckoutBlock.swift in Sources */,
 				A11CE0000000000000000D24 /* ArtifactCardView.swift in Sources */,
 				A11CE0000000000000000D22 /* ClockCardView.swift in Sources */,
 				A11CE0000000000000000D20 /* ArtifactBlock.swift in Sources */,

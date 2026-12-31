@@ -8,13 +8,13 @@ private let logger = AppLogger(category: "AIChatVM")
 extension AIChatViewModel {
     /// Sending while a turn runs: the prompt shows at once (dashed, with a
     /// withdraw button) and joins the queue the loop answers next.
-    func enqueuePrompt() {
+    func enqueuePrompt(byPerson: Bool = false) {
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         let files = attachments
         guard isProcessing || isAwaitingQueueResume, !(text.isEmpty && files.isEmpty) else { return }
         SenkoHaptics.play(.lightTap)
 
-        let prompt = QueuedPrompt(text: text, attachments: files)
+        let prompt = QueuedPrompt(text: text, attachments: files, personTaps: byPerson ? checkoutTaps : nil)
         promptQueue.append(prompt)
         let bubble = ChatMessage(role: .user, content: text, isQueued: true)
         bubble.queuedPromptId = prompt.id
@@ -68,7 +68,9 @@ extension AIChatViewModel {
             // One stored user message per prompt, in order, as their bubbles show; one reply answers them all.
             for prompt in prompts {
                 let parts = queuedParts([prompt])
-                if !parts.isEmpty { await appendStoredEntry(AgentMessage(role: .user, parts: parts)) }
+                guard !parts.isEmpty else { continue }
+                endCheckoutHold(personTaps: prompt.personTaps)
+                await appendStoredEntry(AgentMessage(role: .user, parts: parts))
             }
             do {
                 try await runAgentLoop()
@@ -103,6 +105,7 @@ extension AIChatViewModel {
             logger.warning("injectQueuedPromptsAsNewTurn: \(prompts.count) queued prompt(s) produced no content, skipping")
             return false
         }
+        prompts.forEach { endCheckoutHold(personTaps: $0.personTaps) }
         // Interrupting right after a tool result: without a reply in between,
         // the two user entries would merge and the prompt would read as the
         // tool's context. The bridge text must stay identical to
