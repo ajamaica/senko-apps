@@ -122,6 +122,60 @@ object VideoClipQuick {
     }
 
     /**
+     * Ripple delete's steps for the clips [removed] (ids): one `edit.clear`, then one `timeline.move` that brings the later
+     * clips of the tracks that held them earlier by what was removed before each, with the linked partners those clips
+     * have on other tracks. Only those tracks close up: a title or music beside the clip stays where it is (the engine's
+     * own ripple delete moves every track and refuses when a clip on another one spans the cut). Null when that cannot be
+     * done cleanly (a locked track is involved, a clip and its partner would move by different amounts, or a moved clip
+     * would land on one that stays): the caller falls back to the engine's `edit.rippleDelete`. iOS twin:
+     * `VideosModel.rippleDeleteSteps`.
+     */
+    fun rippleDeleteSteps(removed: List<Long>, sequence: JSONObject): List<Pair<String, JSONObject>>? {
+        val lanes = sequence.optJSONArray("video").objects() + sequence.optJSONArray("audio").objects()
+        val gone = removed.toSet()
+        val shifts = mutableMapOf<Long, Long>(); val linkShifts = mutableMapOf<Long, Long>()
+        fun JSONObject.link(): Long? = if (isNull("link") || !has("link")) null else optLong("link")
+        for (lane in lanes) {
+            val items = lane.optJSONArray("items").objects()
+            val cut = items.filter { it.optLong("clip") in gone }
+            if (cut.isEmpty()) continue
+            if (lane.optBoolean("locked")) return null
+            for (item in items.filter { it.optLong("clip") !in gone }) {
+                val shift = cut.filter { it.optLong("end") <= item.optLong("start") }.sumOf { it.optLong("end") - it.optLong("start") }
+                if (shift <= 0) continue
+                shifts[item.optLong("clip")] = shift
+                val link = item.link() ?: continue
+                if (linkShifts[link]?.let { it != shift } == true) return null
+                linkShifts[link] = shift
+            }
+        }
+        // Partners on tracks that lost nothing follow their clip; one on a track that did must move as its clip does.
+        for (lane in lanes) for (item in lane.optJSONArray("items").objects().filter { it.optLong("clip") !in gone }) {
+            val shift = item.link()?.let { linkShifts[it] } ?: continue
+            val own = shifts[item.optLong("clip")]
+            when {
+                own != null -> if (own != shift) return null
+                lane.optBoolean("locked") -> return null
+                else -> shifts[item.optLong("clip")] = shift
+            }
+        }
+        val moves = JSONArray()
+        for (lane in lanes) {
+            var end = Long.MIN_VALUE
+            val kept = lane.optJSONArray("items").objects().filter { it.optLong("clip") !in gone }
+                .map { it to it.optLong("start") - (shifts[it.optLong("clip")] ?: 0L) }.sortedBy { it.second }
+            for ((item, start) in kept) {
+                if (start < 0 || start < end) return null
+                end = start + (item.optLong("end") - item.optLong("start"))
+                if (item.optLong("clip") in shifts) moves.put(JSONObject().put("clip", item.optLong("clip")).put("track", lane.optLong("id")).put("time", start))
+            }
+        }
+        val steps = mutableListOf("edit.clear" to JSONObject().put("clips", JSONArray(removed)))
+        if (moves.length() > 0) steps += "timeline.move" to JSONObject().put("moves", moves).put("insert", false).put("copy", false).put("linked", false)
+        return steps
+    }
+
+    /**
      * The effects Add effect offers for [clip]: the command's [allowed] ones (all when empty) of the kind its track takes,
      * picture effects for a clip on a video track and sound effects for one on an audio track. The engine adds an effect
      * only to tracks of its kind, so the other kind would change nothing and say nothing. No clip: every allowed effect.

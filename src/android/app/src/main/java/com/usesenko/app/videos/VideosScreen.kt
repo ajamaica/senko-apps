@@ -1109,8 +1109,8 @@ private fun PlayButton(waiting: Double?, playing: Boolean, enabled: Boolean, lab
         }
         VideoFormSection {
             VideoActionRow(title("edit.clear"), icon("edit.clear"), idle, destructive = true) { model.runEdit("edit.clear") }
-            // Delete leaves the clip's place empty; this one moves the later clips up to close it.
-            VideoActionRow(stringResource(R.string.videos_history_ripple_delete), Icons.AutoMirrored.Outlined.Backspace, idle, Modifier.testTag("videos.clip.rippleDelete"), destructive = true) { model.runEdit("edit.rippleDelete") }
+            // Delete leaves the clip's place empty; this one brings the later clips of its tracks up to close it.
+            VideoActionRow(stringResource(R.string.videos_history_ripple_delete), Icons.AutoMirrored.Outlined.Backspace, idle, Modifier.testTag("videos.clip.rippleDelete"), destructive = true) { model.rippleDelete() }
         }
     }
 }

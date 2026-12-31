@@ -1001,6 +1001,15 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
         titles.afterSettling { started = runBatch(steps, label, onSuccess) }
         return started
     }
+    /** Deletes the selected clips and closes the gap they leave on their own tracks, as one History step
+     *  ([VideoClipQuick.rippleDeleteSteps]); when those tracks cannot close up cleanly, the engine's own ripple delete runs. */
+    fun rippleDelete() {
+        val removed = sequence.optJSONArray("selection").longs()
+        if (removed.isEmpty()) return
+        val steps = VideoClipQuick.rippleDeleteSteps(removed, sequence)
+        if (steps == null) { runEdit("edit.rippleDelete"); return }
+        titles.afterSettling { runBatch(steps, "Ripple Delete") } // l10n-ok: an engine History label; History translates it
+    }
     /** Runs [steps] as one all-or-nothing `batch` host op (action 17): one History step named [label], one revision and one
      *  save, then refreshes once. A failure leaves the project as it was (nothing half-applied) and shows the error. */
     fun runBatch(steps: List<Pair<String, JSONObject>>, label: String, onSuccess: (() -> Unit)? = null): Job? {

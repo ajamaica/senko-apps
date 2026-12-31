@@ -28,6 +28,42 @@ final class VideoInspectorRulesTests: XCTestCase {
         XCTAssertEqual(ids(picture, []), ["brightness", "blur"], "no list of choices: every effect of the kind")
     }
 
+    /// Ripple delete closes the gap on the tracks that held the clip: later clips there come earlier, with their linked
+    /// partners; a title or music on another track stays.
+    func testRippleDeleteClosesItsOwnTracks() {
+        func clip(_ id: Int64, _ start: Int64, _ end: Int64, link: Int64? = nil) -> VideoJSON {
+            .object(["clip": .integer(id), "start": .integer(start * frame), "end": .integer(end * frame), "link": link.map { .integer($0) } ?? .null])
+        }
+        func lane(_ id: Int64, _ items: [VideoJSON], locked: Bool = false) -> VideoJSON { .object(["id": .integer(id), "locked": .bool(locked), "items": .array(items)]) }
+        func moves(_ steps: [(id: String, params: [String: VideoJSON])]?) -> [[Int64]] {
+            (steps?.first { $0.id == "timeline.move" }?.params["moves"]?.array ?? []).map { [$0["clip"].int, $0["track"].int, $0["time"].int / frame] }
+        }
+        // V1: A (0–120), B (120–194); V2: a title across the cut; A1: their sound; A2: music under everything.
+        let sequence = VideoJSON.object([
+            "video": .array([lane(1, [clip(10, 0, 120, link: 1), clip(14, 120, 194, link: 2)]), lane(2, [clip(22, 19, 169)])]),
+            "audio": .array([lane(4, [clip(11, 0, 120, link: 1), clip(15, 120, 194, link: 2)]), lane(5, [clip(26, 0, 194)])])
+        ])
+        let steps = VideosModel.rippleDeleteSteps(removing: [10, 11], sequence: sequence)
+        XCTAssertEqual(steps?.map(\.id), ["edit.clear", "timeline.move"])
+        XCTAssertEqual(steps?.first?.params["clips"], .array([.integer(10), .integer(11)]))
+        XCTAssertEqual(moves(steps), [[14, 1, 0], [15, 4, 0]], "the title and the music stay")
+        XCTAssertEqual(steps?.last?.params["linked"], .bool(false), "every clip that moves is listed")
+        // Nothing after the clip: only the delete.
+        XCTAssertEqual(VideosModel.rippleDeleteSteps(removing: [14, 15], sequence: sequence)?.map(\.id), ["edit.clear"])
+        // The picture alone: its track closes, and B's sound follows B onto A's sound, which stays: not done this way.
+        XCTAssertNil(VideosModel.rippleDeleteSteps(removing: [10], sequence: sequence))
+        // A partner on a track that lost nothing follows its clip when the way is free.
+        let apart = VideoJSON.object([
+            "video": .array([lane(1, [clip(10, 0, 48), clip(14, 48, 96, link: 2), clip(16, 100, 120)])]),
+            "audio": .array([lane(4, [clip(15, 48, 96, link: 2)])])
+        ])
+        XCTAssertEqual(moves(VideosModel.rippleDeleteSteps(removing: [10], sequence: apart)), [[14, 1, 0], [16, 1, 52], [15, 4, 0]])
+        // A locked track that would have to move, or the clip's own track locked: not done this way.
+        let locked = VideoJSON.object(["video": .array([lane(1, [clip(10, 0, 48), clip(14, 48, 96, link: 2)])]), "audio": .array([lane(4, [clip(15, 48, 96, link: 2)], locked: true)])])
+        XCTAssertNil(VideosModel.rippleDeleteSteps(removing: [10], sequence: locked))
+        XCTAssertNil(VideosModel.rippleDeleteSteps(removing: [15], sequence: locked))
+    }
+
     /// A project with no clips, and nothing saved for it, opens on Media; one with clips on Properties.
     func testInitialTabIsMediaForEmptyProject() {
         XCTAssertEqual(R.initialTab(hasClips: false, saved: nil), .media)

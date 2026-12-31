@@ -364,4 +364,38 @@ class VideoInspectorRulesTest {
         assertEquals("a clip on no track is not narrowed", allowed.toList(), ids(JSONObject().put("clip", 9)))
         assertEquals("no list of choices: every effect of the kind", listOf("brightness", "blur"), ids(picture, emptySet()))
     }
+
+    /** Ripple delete closes the gap on the tracks that held the clip: later clips there come earlier, with their linked
+     *  partners; a title or music on another track stays. */
+    @Test fun rippleDeleteClosesItsOwnTracks() {
+        val frame = 10_584_000_000L
+        fun clip(id: Long, start: Long, end: Long, link: Long? = null) = JSONObject().put("clip", id).put("start", start * frame).put("end", end * frame).put("link", link ?: JSONObject.NULL)
+        fun lane(id: Long, vararg items: JSONObject, locked: Boolean = false) = JSONObject().put("id", id).put("locked", locked).put("items", JSONArray(items.toList()))
+        fun moves(steps: List<Pair<String, JSONObject>>?): List<List<Long>> {
+            val list = steps?.firstOrNull { it.first == "timeline.move" }?.second?.optJSONArray("moves") ?: JSONArray()
+            return (0 until list.length()).map { list.getJSONObject(it) }.map { listOf(it.getLong("clip"), it.getLong("track"), it.getLong("time") / frame) }
+        }
+        // V1: A (0–120), B (120–194); V2: a title across the cut; A1: their sound; A2: music under everything.
+        val sequence = JSONObject()
+            .put("video", JSONArray().put(lane(1, clip(10, 0, 120, 1), clip(14, 120, 194, 2))).put(lane(2, clip(22, 19, 169))))
+            .put("audio", JSONArray().put(lane(4, clip(11, 0, 120, 1), clip(15, 120, 194, 2))).put(lane(5, clip(26, 0, 194))))
+        val steps = VideoClipQuick.rippleDeleteSteps(listOf(10, 11), sequence)
+        assertEquals(listOf("edit.clear", "timeline.move"), steps?.map { it.first })
+        assertEquals("[10,11]", steps?.first()?.second?.getJSONArray("clips").toString())
+        assertEquals("the title and the music stay", listOf(listOf(14L, 1L, 0L), listOf(15L, 4L, 0L)), moves(steps))
+        assertFalse("every clip that moves is listed", steps!!.last().second.getBoolean("linked"))
+        // Nothing after the clip: only the delete.
+        assertEquals(listOf("edit.clear"), VideoClipQuick.rippleDeleteSteps(listOf(14, 15), sequence)?.map { it.first })
+        // The picture alone: its track closes, and B's sound follows B onto A's sound, which stays: not done this way.
+        assertNull(VideoClipQuick.rippleDeleteSteps(listOf(10), sequence))
+        // A partner on a track that lost nothing follows its clip when the way is free.
+        val apart = JSONObject().put("video", JSONArray().put(lane(1, clip(10, 0, 48), clip(14, 48, 96, 2), clip(16, 100, 120))))
+            .put("audio", JSONArray().put(lane(4, clip(15, 48, 96, 2))))
+        assertEquals(listOf(listOf(14L, 1L, 0L), listOf(16L, 1L, 52L), listOf(15L, 4L, 0L)), moves(VideoClipQuick.rippleDeleteSteps(listOf(10), apart)))
+        // A locked track that would have to move, or the clip's own track locked: not done this way.
+        val locked = JSONObject().put("video", JSONArray().put(lane(1, clip(10, 0, 48), clip(14, 48, 96, 2))))
+            .put("audio", JSONArray().put(lane(4, clip(15, 48, 96, 2), locked = true)))
+        assertNull(VideoClipQuick.rippleDeleteSteps(listOf(10), locked))
+        assertNull(VideoClipQuick.rippleDeleteSteps(listOf(15), locked))
+    }
 }

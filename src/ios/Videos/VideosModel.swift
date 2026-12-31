@@ -879,6 +879,18 @@ import SwiftUI
         }
         return started
     }
+    /// Deletes the selected clips and closes the gap they leave on their own tracks, as one History step
+    /// (`rippleDeleteSteps`); when those tracks cannot close up cleanly, the engine's own ripple delete runs instead.
+    func rippleDelete() {
+        let removed = snapshot["sequence"]["selection"].array.map(\.int)
+        guard !removed.isEmpty else { return }
+        guard let steps = VideosModel.rippleDeleteSteps(removing: removed, sequence: snapshot["sequence"]) else { return runEdit("edit.rippleDelete") }
+        afterSettlingTitle { [weak self] in
+            guard let self else { return }
+            if let calls = self.previewCalls { calls.run(steps); return }
+            self.runBatch(steps, label: "Ripple Delete") // l10n-ok: an engine History label; History translates it
+        }
+    }
     /// Runs `steps` as one all-or-nothing `batch` host op (action 17): one History step named `label`, one revision and one
     /// save, then refreshes once. A failure leaves the project as it was (nothing half-applied) and shows the error.
     @discardableResult

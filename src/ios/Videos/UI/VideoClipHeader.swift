@@ -145,6 +145,51 @@ extension VideosModel {
         guard item["link"] != .null else { return [] }
         return audio.filter { $0["link"] == item["link"] }.map { $0["clip"] }
     }
+    /// Ripple delete's steps for the clips `removed` (ids): one `edit.clear`, then one `timeline.move` that brings the later
+    /// clips of the tracks that held them earlier by what was removed before each, with the linked partners those clips
+    /// have on other tracks. Only those tracks close up: a title or music beside the clip stays where it is (the engine's
+    /// own ripple delete moves every track and refuses when a clip on another one spans the cut). Nil when that cannot be
+    /// done cleanly (a locked track is involved, a clip and its partner would move by different amounts, or a moved clip
+    /// would land on one that stays): the caller falls back to the engine's `edit.rippleDelete`.
+    static func rippleDeleteSteps(removing removed: [Int64], sequence: VideoJSON) -> [(id: String, params: [String: VideoJSON])]? {
+        let lanes = sequence["video"].array + sequence["audio"].array
+        let gone = Set(removed)
+        var shifts: [Int64: Int64] = [:], linkShifts: [Int64: Int64] = [:]
+        for lane in lanes {
+            let cut = lane["items"].array.filter { gone.contains($0["clip"].int) }
+            guard !cut.isEmpty else { continue }
+            guard !lane["locked"].flag else { return nil }
+            for item in lane["items"].array where !gone.contains(item["clip"].int) {
+                let shift = cut.filter { $0["end"].int <= item["start"].int }.reduce(Int64(0)) { $0 + ($1["end"].int - $1["start"].int) }
+                guard shift > 0 else { continue }
+                shifts[item["clip"].int] = shift
+                guard item["link"] != .null else { continue }
+                if let other = linkShifts[item["link"].int], other != shift { return nil }
+                linkShifts[item["link"].int] = shift
+            }
+        }
+        // Partners on tracks that lost nothing follow their clip; one on a track that did must move as its clip does.
+        for lane in lanes {
+            for item in lane["items"].array where !gone.contains(item["clip"].int) && item["link"] != .null {
+                guard let shift = linkShifts[item["link"].int] else { continue }
+                if let own = shifts[item["clip"].int] { if own != shift { return nil } } else if lane["locked"].flag { return nil } else { shifts[item["clip"].int] = shift }
+            }
+        }
+        var moves: [VideoJSON] = []
+        for lane in lanes {
+            var end = Int64.min
+            let kept = lane["items"].array.filter { !gone.contains($0["clip"].int) }
+                .map { (item: $0, start: $0["start"].int - (shifts[$0["clip"].int] ?? 0)) }.sorted { $0.start < $1.start }
+            for (item, start) in kept {
+                guard start >= 0, start >= end else { return nil }
+                end = start + (item["end"].int - item["start"].int)
+                if shifts[item["clip"].int] != nil { moves.append(.object(["clip": item["clip"], "track": lane["id"], "time": .integer(start)])) }
+            }
+        }
+        var steps: [(id: String, params: [String: VideoJSON])] = [("edit.clear", ["clips": .array(removed.map { .integer($0) })])]
+        if !moves.isEmpty { steps.append(("timeline.move", ["moves": .array(moves), "insert": .bool(false), "copy": .bool(false), "linked": .bool(false)])) }
+        return steps
+    }
     /// The effects Add effect offers for `clip`: the command's `allowed` ones (all when empty) of the kind its track takes,
     /// picture effects for a clip on a video track and sound effects for one on an audio track. The engine adds an effect
     /// only to tracks of its kind, so the other kind would change nothing and say nothing. No clip: every allowed effect.
