@@ -77,8 +77,9 @@ final class UserTapTracker: NSObject, UIGestureRecognizerDelegate {
     }
     @objc private func tapped() { lastTap = Date() }
     var isRecent: Bool { isRecent(within: Self.window) }
+    /// A tap from the future (the device clock moved back) is not recent: its age is unknown.
     func isRecent(within seconds: TimeInterval, now: Date = Date()) -> Bool {
-        lastTap.map { now.timeIntervalSince($0) <= seconds } ?? false
+        lastTap.map { (0...seconds).contains(now.timeIntervalSince($0)) } ?? false
     }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }

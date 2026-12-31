@@ -120,8 +120,8 @@ final class BrowserUseManager: NSObject, ObservableObject {
     private var observations: [NSKeyValueObservation] = []
     /// The person's last touch on the current web view; a rebuilt one starts without any.
     private(set) var taps = UserTapTracker()
-    /// The browser tool's actions on this tab, kept by its pool.
-    var agentWork = BrowserAgentWork()
+    /// What Senko's tools do on this tab (`beginAgentAction`).
+    private(set) var agentWork = BrowserAgentWork()
     /// The link behind the error shown when no app opened it.
     private var unopenedLink: URL?
     /// False for popups built on WebKit's configuration (shared with the opener).
@@ -289,6 +289,15 @@ final class BrowserUseManager: NSObject, ObservableObject {
         canGoBack = false
         canGoForward = false
         if let reloadURL { load(reloadURL, in: fresh) }
+    }
+
+    // MARK: - Agent actions
+
+    /// Marks an action of Senko's (`browser_use` or `senko_browser`) on this tab until the returned closure runs. Every
+    /// action that can load a page or send it events goes through here: `isAgentDriving` knows of no other.
+    func beginAgentAction() -> () -> Void {
+        agentWork.began()
+        return { self.agentWork.ended() }
     }
 
     // MARK: - User navigation (§3.9)

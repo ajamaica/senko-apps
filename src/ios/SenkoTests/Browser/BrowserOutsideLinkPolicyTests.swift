@@ -71,6 +71,8 @@ final class BrowserOutsideLinkPolicyTests: SenkoChatPageFixture {
         let tap = try XCTUnwrap(taps.lastTap)
         XCTAssertTrue(taps.isRecent(within: BrowserOutsideLinkPolicy.tapWindow, now: tap.addingTimeInterval(4)))
         XCTAssertFalse(taps.isRecent(within: BrowserOutsideLinkPolicy.tapWindow, now: tap.addingTimeInterval(6)))
+        XCTAssertFalse(taps.isRecent(within: BrowserOutsideLinkPolicy.tapWindow, now: tap.addingTimeInterval(-1)),
+                       "the device clock moved back")
         XCTAssertEqual(UserTapTracker.window, 1)
     }
 
@@ -140,10 +142,10 @@ final class BrowserOutsideLinkPolicyTests: SenkoChatPageFixture {
         defer { release() }
         XCTAssertTrue(tab.manager.isAgentDriving(), "the tool just opened it")
 
-        tab.manager.agentWork.began()
+        let end = tab.manager.beginAgentAction()
         tap(tab.manager)
         try await follow(in: tab.manager)
-        tab.manager.agentWork.ended()
+        end()
         try await follow(in: tab.manager)
         XCTAssertEqual(opened, [], "a touch from before the action ended does not count")
 
@@ -176,12 +178,127 @@ final class BrowserOutsideLinkPolicyTests: SenkoChatPageFixture {
         XCTAssertEqual(opened.map(\.absoluteString), ["alipays://x"], "the person's touch takes over at once")
     }
 
+    // MARK: Ask Senko's tool
+
+    /// `senko_browser` works on the tab the person sees, so they may just have touched it.
+    func testAnAddressAskSenkoOpensOpensNoApp() async throws {
+        let (pool, manager, ask, ui) = askSenko()
+        defer { ask.release(); _ = ui }
+        let release = try await showLink(in: manager)
+        defer { release() }
+        tap(manager)
+        // A documentation address (RFC 5737): it never answers, so the page stays for the scripted link.
+        let result = await ask.handle(name: BrowserAsk.toolName,
+                                      argumentsJSON: #"{"action":"open","url_or_query":"http://192.0.2.1/"}"#)
+        XCTAssertTrue(result.success, result.text)
+        try await follow(in: manager)
+        XCTAssertEqual(opened, [])
+        XCTAssertTrue(pool.activeManager === manager)
+    }
+
+    func testAFormAskSenkoFillsOpensNoApp() async throws {
+        let (pool, manager, ask, ui) = askSenko()
+        defer { ask.release(); _ = (pool, ui) }
+        let release = try await showLink(in: manager)
+        defer { release() }
+        tap(manager)
+        let result = await ask.handle(name: BrowserAsk.toolName, argumentsJSON:
+            #"{"action":"fill_form","fields":[{"field":"Email","value":"a@b.example"}]}"#)
+        XCTAssertTrue(result.success, result.text)
+        try await Task.sleep(for: .milliseconds(500))
+        let changes = await value(manager.webView, "String(window.changes)") { $0 != "0" }
+        XCTAssertNotEqual(changes, "0", "the page's handler ran and tried the link")
+        XCTAssertEqual(opened, [])
+    }
+
+    func testAskSenkosPageActionsCountAsDrivingAndItsListsDoNot() async throws {
+        let (pool, _, ask, ui) = askSenko()
+        defer { ask.release(); _ = ui; for tab in pool.tabs { _ = pool.closeTab(id: tab.id) } }
+        func drives(_ json: String) async throws -> Bool {
+            let before = try XCTUnwrap(pool.activeManager)
+            tap(before)
+            XCTAssertFalse(before.isAgentDriving(), json)
+            _ = await ask.handle(name: BrowserAsk.toolName, argumentsJSON: json)
+            return try XCTUnwrap(pool.activeManager).isAgentDriving()
+        }
+        for json in [#"{"action":"reload"}"#, #"{"action":"stop"}"#, #"{"action":"back"}"#, #"{"action":"forward"}"#,
+                     #"{"action":"zoom","percent":100}"#, #"{"action":"find","text":"x"}"#, #"{"action":"new_tab"}"#,
+                     #"{"action":"switch_tab","id":0}"#, #"{"action":"close_tab"}"#] {
+            let drove = try await drives(json)
+            XCTAssertTrue(drove, json)
+        }
+        for json in [#"{"action":"list_tabs"}"#, #"{"action":"list_favorites"}"#,
+                     #"{"action":"search_history","query":"x"}"#] {
+            let drove = try await drives(json)
+            XCTAssertFalse(drove, json)
+        }
+    }
+
+    // MARK: A tab replaced while an action waits for it
+
+    /// Tab ids are reused: the action was meant for the page that is gone, and only that tab was marked.
+    func testAWaitingActionDoesNotRunOnTheTabThatReplacedItsOwn() async throws {
+        let pool = BrowserTabPool()
+        pool.confirmer = FakeBrowserConfirmer(.allowed)
+        let old = pool.createTab(id: 0, inUse: false, restore: false).manager
+        guard case .acquired(let link) = await pool.serialGate.enter(0, waitingUpTo: 1) else { return XCTFail("gate") }
+        let click = try XCTUnwrap(BrowserActionInput.parse(from: ##"{"action":"click","selector":"#pay","tab_id":0}"##))
+        let waiting = Task { try await pool.execute(action: click) }
+        while old.agentWork.running == 0 { await Task.yield() }
+        _ = pool.closeTab(id: 0)
+        let fresh = pool.createTab(id: 0, inUse: false, restore: false).manager
+        let release = try await showLink(in: fresh)
+        defer { release() }
+        tap(fresh)
+        pool.serialGate.release(link, tabId: 0)
+        let result = try await waiting.value
+        XCTAssertFalse(result.success)
+        XCTAssertTrue(result.text.contains("was closed"), result.text)
+        let clicks = await value(fresh.webView, "String(window.clicks)") { $0 == "0" }
+        XCTAssertEqual(clicks, "0")
+        XCTAssertEqual(opened, [])
+    }
+
+    func testAWaitingFormFillDoesNotRunOnTheTabThatReplacedItsOwn() async throws {
+        let (pool, old, ask, ui) = askSenko()
+        defer { ask.release(); _ = ui }
+        guard case .acquired(let link) = await pool.serialGate.enter(0, waitingUpTo: 1) else { return XCTFail("gate") }
+        let waiting = Task {
+            await ask.handle(name: BrowserAsk.toolName, argumentsJSON:
+                #"{"action":"fill_form","fields":[{"field":"Email","value":"a@b.example"}]}"#)
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        _ = pool.closeTab(id: 0)
+        let fresh = pool.createTab(id: 0, inUse: false, restore: false).manager
+        XCTAssertFalse(fresh === old)
+        let release = try await showLink(in: fresh)
+        defer { release() }
+        tap(fresh)
+        pool.serialGate.release(link, tabId: 0)
+        let result = await waiting.value
+        XCTAssertFalse(result.success, result.text)
+        let changes = await value(fresh.webView, "String(window.changes)") { $0 == "0" }
+        XCTAssertEqual(changes, "0")
+        XCTAssertEqual(opened, [])
+    }
+
     // MARK: Helpers
+
+    /// Ask Senko's tool on a pool with one tab (0). The host holds the pool and `ui` weakly: the test keeps them.
+    private func askSenko() -> (BrowserTabPool, BrowserUseManager, BrowserEditorHost, FakeBrowserHostUI) {
+        let pool = BrowserTabPool()
+        pool.confirmer = FakeBrowserConfirmer(.allowed)
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        let ui = FakeBrowserHostUI()
+        return (pool, manager, BrowserEditorHost(pool: pool, ui: ui), ui)
+    }
 
     private func showLink(in manager: BrowserUseManager) async throws -> () -> Void {
         let release = try await host(manager.webView)
         manager.webView.loadHTMLString("""
-            <html><body><script>window.clicks = 0</script>
+            <html><body><script>window.clicks = 0; window.changes = 0</script>
+            <label for="email">Email</label>
+            <input id="email" name="email" onchange="window.changes++; location.href = 'alipays://form'">
             <a id="pay" href="alipays://x" onclick="window.clicks++">Pay</a></body></html>
             """, baseURL: URL(string: "https://shop.example/")!)
         let ready = await value(manager.webView, "document.getElementById('pay') ? document.readyState : ''") { $0 == "complete" }
