@@ -130,6 +130,8 @@ class BrowserFormScriptTest {
             Triple("<input type='text' name='expMM'", "12", "text val=(hidden)"),
             Triple("<input type='text' name='expiry'", "12/31", "text val=(hidden)"),
             Triple("<input type='text' name='exp_years'", "7", "text val=7"),
+            Triple("<input type='text' name='txtCcNum'", "4242", "text val=(hidden)"),
+            Triple("<input type='text' name='billingCCNumber'", "4242", "text val=(hidden)"),
         ))
         for (secret in listOf("hunter2", "4242", "482913")) assertFalse(secret, raw.contains(secret))
     }
@@ -140,10 +142,13 @@ class BrowserFormScriptTest {
             Triple("<input type='text' name='cc-exp'", "12/31", "text val=(hidden)"),
             Triple("<input type='text' name='ccexp'", "1231", "text val=(hidden)"),
             Triple("<input type='text' name='cc_month'", "12", "text val=(hidden)"),
+            Triple("<input type='text' name='inputCcExp'", "12/31", "text val=(hidden)"),
             Triple("<input type='text' name='verification_value'", "123", "text val=(hidden)"),
             Triple("<input type='text' name='expiry'", "12/31", "text val=12/31"),
             Triple("<input type='text' name='passport_expiry'", "2031-05-01", "text val=2031-05-01"),
             Triple("<input type='text' name='acc_number'", "99881", "text val=99881"),
+            Triple("<input type='text' name='accNumber'", "99882", "text val=99882"),
+            Triple("<input type='text' name='success_num'", "3", "text val=3"),
             Triple("<input type='radio' name='card_type'", "visa", "radio val=visa"),
         ))
         Unit

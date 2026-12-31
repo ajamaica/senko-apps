@@ -21,7 +21,8 @@ class BrowserFieldRulesTest {
 
     private fun hidden(type: String, autocomplete: String = "", name: String = "", id: String = "", cardPage: Boolean = false): Boolean {
         val tokens = autocomplete.lowercase().split(Regex("""\s+"""))
-        fun named(pattern: Regex) = pattern.containsMatchIn(name) || pattern.containsMatchIn(id)
+        val camelCc = Regex(Regex("""var CAMEL_CC = /(.+)/g;""").find(rules)!!.groupValues[1])
+        fun named(pattern: Regex) = listOf(name, id).any { pattern.containsMatchIn(it.replace(camelCc, "$1_$2")) }
         if (type in list("UNTYPED_TYPES")) return false
         return type == "password" || tokens.any { it in list("PASSWORD_TOKENS") || it.startsWith("cc-") } ||
             (type == "text" && named(pattern("PASSWORD_NAMES"))) ||
@@ -35,7 +36,8 @@ class BrowserFieldRulesTest {
         assertTrue(hidden("text", autocomplete = "one-time-code"))
         assertTrue(hidden("tel", autocomplete = "cc-number"))
         for (name in listOf("cardnumber", "creditCardNumber", "ccnum", "cc-num", "cvc", "cvv", "csc", "cc-exp", "ccexp", "cc_month",
-            "cc-year", "payment[cc_exp]", "card_expiry", "Security_Code", "securityCode", "security code", "verification_value")) {
+            "cc-year", "payment[cc_exp]", "txtCcNum", "billingCCNumber", "inputCcExp", "paymentCCMonth", "card_expiry",
+            "Security_Code", "securityCode", "security code", "verification_value")) {
             assertTrue(name, hidden("text", name = name))
             assertTrue(name, hidden("tel", id = name))
         }
@@ -58,8 +60,7 @@ class BrowserFieldRulesTest {
         assertFalse(hidden("email", name = "email", autocomplete = "email"))
         assertFalse(hidden("email", id = "forgot-password-email"))
         assertFalse(hidden("text", name = "experience"))
-        assertFalse(hidden("text", name = "acc_number"))
-        assertFalse(hidden("text", name = "accnumber"))
+        for (name in listOf("acc_number", "accnumber", "accNumber", "AccNumber", "success_num")) assertFalse(name, hidden("text", name = name))
         assertFalse("the page wrote a radio button's value", hidden("radio", name = "card_type"))
         assertFalse("a button's value is its label", hidden("submit", name = "pay-by-card"))
     }

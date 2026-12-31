@@ -146,6 +146,8 @@ final class BrowserPageScriptTests: XCTestCase {
         ("<input type='text' name='expMM'", "12", "text val=(hidden)"),
         ("<input type='text' name='expiry'", "12/31", "text val=(hidden)"),
         ("<input type='text' name='exp_years'", "7", "text val=7"),
+        ("<input type='text' name='txtCcNum'", "4242", "text val=(hidden)"),
+        ("<input type='text' name='billingCCNumber'", "4242", "text val=(hidden)"),
         ("<input type='submit' name='pay-by-card'", "Pay by card", "submit val=Pay by card"),
         ("<input type='password'", "", "password"),
         ("<input type='text' name='cardnumber'", "", "text"),
@@ -156,10 +158,13 @@ final class BrowserPageScriptTests: XCTestCase {
         ("<input type='text' name='cc-exp'", "12/31", "text val=(hidden)"),
         ("<input type='text' name='ccexp'", "1231", "text val=(hidden)"),
         ("<input type='text' name='cc_month'", "12", "text val=(hidden)"),
+        ("<input type='text' name='inputCcExp'", "12/31", "text val=(hidden)"),
         ("<input type='text' name='verification_value'", "123", "text val=(hidden)"),
         ("<input type='text' name='expiry'", "12/31", "text val=12/31"),
         ("<input type='text' name='passport_expiry'", "2031-05-01", "text val=2031-05-01"),
         ("<input type='text' name='acc_number'", "99881", "text val=99881"),
+        ("<input type='text' name='accNumber'", "99882", "text val=99882"),
+        ("<input type='text' name='success_num'", "3", "text val=3"),
         ("<input type='radio' name='card_type'", "visa", "radio val=visa"),
     ]
 
