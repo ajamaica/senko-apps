@@ -71,6 +71,15 @@ class RichBlockActionPerformerTest {
         assertTrue(browsed.isEmpty() && opened.isEmpty())
     }
 
+    /** The parser's rule, checked again for a card that didn't come through it. */
+    @Test fun openInBrowserOpensOnlyAShopsHttpsPage() = runTest {
+        for (url in listOf("http://shop.example.com/c", "https://senko.computer/pay", "https://a.usesenko.com/", "javascript:alert(1)", "")) {
+            assertEquals(url, RichBlockActionResult.Rejected("Open the chat to use this card."),
+                performer().perform(req(RichBlockAction.OpenInBrowser(url))))
+        }
+        assertTrue(browsed.isEmpty())
+    }
+
     @Test fun openInBrowserFromAnotherChatRejectedLikeOpenUrl() = runTest {
         val url = "https://shop.example.com/c"
         val rejected = performer().perform(req(RichBlockAction.OpenInBrowser(url), message = "other"))

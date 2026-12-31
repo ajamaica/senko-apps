@@ -113,11 +113,14 @@ class BrowserUseManager(
     val canGoForward: StateFlow<Boolean> = forward.asStateFlow()
     /** Whether Senko is using this tab. Until the tab's owner says, links are treated as the agent's. */
     var isAgentDriving: () -> Boolean = { true }
+    /** Whether the person is paying on a page of this tab's pool ([CheckoutHold]). */
+    var isHeld: () -> Boolean = { false }
     var onNewWindow: ((Message) -> Unit)? = null
     var onCloseWindow: (() -> Unit)? = null
     var onDownloadStart: ((url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) -> Unit)? = null
     var onBlobDownloadData: ((data: ByteArray, filename: String, mimeType: String?) -> Unit)? = null
     private val dialogs = InterceptedDialogQueue()
+    internal val agentScript = AgentScriptMark()
     private val replies = ConcurrentHashMap<String, CompletableDeferred<String>>()
     private val navigationWaiters = LinkedHashSet<CompletableDeferred<Unit>>()
     /** Whether the site answered the current `navigate` (WebView committed a page). */
@@ -139,11 +142,13 @@ class BrowserUseManager(
         webView.addJavascriptInterface(ReplyBridge(), "SenkoBrowserReply")
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                agentScript.pageStarted()
                 loading.value = true
                 back.value = view.canGoBack()
                 forward.value = view.canGoForward()
             }
             override fun onPageCommitVisible(view: WebView, url: String?) {
+                agentScript.pageCommitted()
                 // The error page of a load that was given up on is not an answer.
                 if (url != null && url == abandonedLoad) return
                 navigationAnswered = true
@@ -193,17 +198,17 @@ class BrowserUseManager(
             }
             override fun onCloseWindow(window: WebView) { onCloseWindow?.invoke() }
             override fun onJsAlert(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
-                dialogs.record("alert", message.orEmpty(), null, url, "(dismissed)")
+                recordDialog("alert", message.orEmpty(), null, url, "(dismissed)")
                 result.confirm()
                 return true
             }
             override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
-                dialogs.record("confirm", message.orEmpty(), null, url, "false")
+                recordDialog("confirm", message.orEmpty(), null, url, "false")
                 result.cancel()
                 return true
             }
             override fun onJsPrompt(view: WebView, url: String?, message: String?, defaultValue: String?, result: JsPromptResult): Boolean {
-                dialogs.record("prompt", message.orEmpty(), defaultValue, url, "null")
+                recordDialog("prompt", message.orEmpty(), defaultValue, url, "null")
                 result.cancel()
                 return true
             }
@@ -287,6 +292,13 @@ class BrowserUseManager(
             } catch (_: IllegalArgumentException) { }
         }
     }
+
+    /** Keeps a dialog for Senko's next result, unless the page is in the person's hands: then it is theirs alone. */
+    internal fun recordDialog(kind: String, message: String, defaultText: String?, pageURL: String?, defaultResponse: String) {
+        if (isAgentDriving() && !isHeld()) dialogs.record(kind, message, defaultText, pageURL, defaultResponse)
+    }
+
+    fun dropInterceptedDialogs() = dialogs.clear()
 
     fun drainInterceptedDialogReport(): String? = dialogs.drainReport()
 
@@ -419,6 +431,14 @@ class BrowserUseManager(
     }
 
     suspend fun reloadAndWait(): Unit = withContext(Dispatchers.Main) { waitForNavigation { webView.reload() } }
+
+    /** For a tab that was closed: its page ends and opens no window, and no action goes on waiting for its answer. Main thread. */
+    fun leavePage() {
+        onNewWindow = null
+        webView.loadUrl("about:blank")
+        replies.values.forEach { it.complete("null") }
+    }
+
     suspend fun loadBlankPage(): Unit = withContext(Dispatchers.Main) {
         waitForNavigation { loading.value = true; webView.loadUrl("about:blank") }
         // The blank page gets a mobile viewport too, so sizes read from it match later pages.
@@ -528,6 +548,7 @@ class BrowserUseManager(
             BrowserAction.GET_PAGE_INFO -> dom(BrowserUseJS.getPageInfo())
             BrowserAction.EXECUTE_JS -> {
                 val script = input.script ?: return BrowserActionResult.error("execute_js requires 'script'")
+                agentScript.scriptRan()
                 BrowserToolResultText.render(asyncScript(script, limitMs = 30_000))
             }
             BrowserAction.FIND_ELEMENTS -> dom(BrowserUseJS.findElements(input.selector ?: return BrowserActionResult.error("find_elements requires 'selector'")))
@@ -639,7 +660,9 @@ class BrowserUseManager(
             for (i in 0 until array.length()) values.add(array.optString(i))
         }
         sample()
-        repeat(count) {
+        for (scroll in 1..count) {
+            // The person pays on this page now; the pool withholds what was collected.
+            if (isHeld()) break
             // Collecting always walks down the page itself; the item selector says what to read.
             evaluate(BrowserUseJS.scroll(ScrollDirection.DOWN, input.amount ?: 500, null))
             delay(250)

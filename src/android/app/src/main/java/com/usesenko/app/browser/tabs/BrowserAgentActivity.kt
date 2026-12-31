@@ -35,6 +35,9 @@ class BrowserAgentActivity(private val now: () -> Long = SystemClock::elapsedRea
         touched = false
     }
 
+    /** This tab is a popup of the tab [opener] tells of (null: gone): opened by Senko, its links are Senko's too. */
+    fun openedFrom(opener: BrowserAgentActivity?) { if (isAgentDriven(opener)) acted() }
+
     @Synchronized fun personTouched() { touched = true }
 
     val driven: Boolean

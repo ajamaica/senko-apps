@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.chat.blocks
 
+import com.usesenko.app.ui.chat.blocks.checkout.CheckoutBlock
+
 /**
  * Checks and performs card actions. Dependencies are injected so the rules are testable without
  * a chat; ChatViewModel supplies the real ones. Contract: src/shared/blocks/README.md.
@@ -37,7 +39,7 @@ class RichBlockActionPerformer(
                 if (openUrl(action.url)) RichBlockActionResult.Opened
                 else RichBlockActionResult.Rejected("Open the chat to use this card.")
             is RichBlockAction.OpenInBrowser ->
-                if (openInBrowser(action.url)) RichBlockActionResult.Opened
+                if (CheckoutBlock.shopHost(action.url) != null && openInBrowser(action.url)) RichBlockActionResult.Opened
                 else RichBlockActionResult.Rejected("Open the chat to use this card.")
             is RichBlockAction.RunCommand -> {
                 if (!isLiveMessage(request.messageId) && !request.userEnabledActions) {

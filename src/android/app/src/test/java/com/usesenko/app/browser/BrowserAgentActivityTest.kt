@@ -24,6 +24,16 @@ class BrowserAgentActivityTest {
 
     @Test fun aTabThatIsGoneCountsAsTheAgents() = assertTrue(isAgentDriven(null))
 
+    @Test fun aPopupStartsAsItsOpenersIs() {
+        fun popup(opener: BrowserAgentActivity?) = BrowserAgentActivity { clock }.apply { openedFrom(opener) }
+        assertFalse(isAgentDriven(popup(activity)))
+        act()
+        assertTrue(isAgentDriven(popup(activity)))
+        assertTrue("the opener is gone", isAgentDriven(popup(null)))
+        activity.personTouched()
+        assertFalse(isAgentDriven(popup(activity)))
+    }
+
     @Test fun drivenWhileAnActionRunsEvenAfterATouch() {
         activity.started()
         activity.personTouched()

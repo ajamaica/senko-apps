@@ -790,6 +790,14 @@ class BrowserEditorHostTest {
         assertEquals(emptyList<String>(), tabs.tab(2).evaluated)
     }
 
+    /** A fill that was running at the tap was done: its result is withheld, not called "Not run". */
+    @Test fun aFillRunningAtTheTapSaysItsResultIsLeftOut() {
+        tabs.tab(2).scripts = { tabs.checkoutHold.set(); null }
+        assertEquals(EditorHostToolResult(CheckoutHold.LEFT_OUT, false),
+            call("action" to "fill_form", "fields" to "[{\"field\":\"Name\",\"value\":\"A\"}]"))
+        assertEquals(1, tabs.tab(2).evaluated.size)
+    }
+
     /** The other tabs stay when the person taps "Pay in browser" while the close card waits. */
     @Test fun closingOtherTabsStopsAtTheTap() {
         tabs.confirmer = BrowserActionConfirmer { tabs.checkoutHold.set(); BrowserConfirmationAnswer.ALLOWED }

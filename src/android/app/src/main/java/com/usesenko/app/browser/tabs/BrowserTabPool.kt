@@ -37,6 +37,9 @@ class BrowserTabPool(private val context: Context) {
         const val MAX_IDLE_TIMEOUT_MINUTES = 240
         const val PREF_GLOBAL_VIEWPORT_WIDTH = "browser_custom_viewport_width"
         const val PREF_GLOBAL_VIEWPORT_HEIGHT = "browser_custom_viewport_height"
+        /** The actions the pool does itself, on no tab's page. */
+        private val POOL_ACTIONS = setOf(BrowserAction.LIST_TABS, BrowserAction.CLOSE_TAB, BrowserAction.NEW_TAB, BrowserAction.SET_VIEWPORT)
+
         fun middleTruncated(name: String, head: Int = 22, tail: Int = 10): String =
             if (name.length <= head + tail + 1) name else name.take(head) + "…" + name.takeLast(tail)
 
@@ -70,7 +73,13 @@ class BrowserTabPool(private val context: Context) {
         var inUseGraceJob: Job? = null,
         /** In the constructor so the copy [releaseTabs] makes keeps the same one. */
         val activity: BrowserAgentActivity = BrowserAgentActivity(),
-    )
+    ) {
+        /** The person touched the page: it is theirs, and in use. */
+        fun personTouched() {
+            activity.personTouched()
+            lastActivityDate = Date()
+        }
+    }
     data class DownloadUiState(val filename: String, val progress: Float)
     enum class DownloadState { DOWNLOADING, COMPLETED, FAILED }
     data class DownloadEntry(
@@ -129,6 +138,9 @@ class BrowserTabPool(private val context: Context) {
     /** Reads a click's or Enter's submit intent on the tab's page; tests replace it. */
     internal var submitIntentReader: suspend (BrowserUseManager, BrowserActionInput) -> BrowserSubmitIntent? = { manager, input -> manager.submitIntent(input) }
 
+    /** A new tab's page; tests replace it. */
+    internal var newManager: () -> BrowserUseManager = { BrowserUseManager(WebView(context), profile.value, { session }, context.applicationContext) }
+
     init {
         // The browser preferences sheet saves these; new tabs must start with the user's choice.
         preferences.getString("user_agent_profile", null)
@@ -180,13 +192,14 @@ class BrowserTabPool(private val context: Context) {
     }
 
     private fun createTab(): Tab {
-        val manager = BrowserUseManager(WebView(context), profile.value, { session }, context.applicationContext)
+        val manager = newManager()
         if (profile.value == UserAgentProfile.CUSTOM && !customAgent.isNullOrEmpty()) manager.setUserAgent(profile.value, customAgent)
         val size = resolvedViewportSize()
         manager.applyViewport(size.first, size.second)
         val tab = Tab(nextId++, manager)
         manager.isAgentDriving = { isAgentDriven(tabState.value.find { it.id == tab.id }?.activity) }
-        manager.onNewWindow = { message -> openPopup(message) }
+        manager.isHeld = { checkoutHold.isSet }
+        manager.onNewWindow = { message -> openPopup(message, tab.id) }
         manager.onCloseWindow = { scope.launch { closeTabFromUI(tab.id) } }
         manager.onDownloadStart = { url, agent, disposition, mime, length -> startUrlDownload(url, agent, disposition, mime, length) }
         manager.onBlobDownloadData = { bytes, name, mime -> saveBlobDownload(bytes, name, mime) }
@@ -196,9 +209,10 @@ class BrowserTabPool(private val context: Context) {
         return tab
     }
 
-    private fun openPopup(message: Message) {
+    private fun openPopup(message: Message, openerId: Int) {
         if (tabState.value.size >= MAX_TABS) return
         val tab = createTab()
+        tab.activity.openedFrom(tabState.value.find { it.id == openerId }?.activity)
         tab.needsInitialBlankPage = false
         selection.value = tab.id
         (message.obj as? WebView.WebViewTransport)?.let { it.webView = tab.manager.webView; message.sendToTarget() }
@@ -267,8 +281,13 @@ class BrowserTabPool(private val context: Context) {
     fun showCheckout(url: String) {
         checkoutHold.set()
         releaseAllTabs()
+        // A script Senko ran goes on for as long as its page is open, and reaches a tab that page opened. An address that differs
+        // only after the # keeps the page open. So each tab with one is closed, and the card gets a fresh tab.
+        val scripted = tabState.value.filter { it.manager.agentScript.isSet }
+        scripted.forEach(::drop)
         val open = tabState.value
-        val choice = checkoutTab(
+        open.forEach { it.manager.dropInterceptedDialogs() }
+        val choice = if (scripted.isNotEmpty()) CheckoutTabChoice.OpenNew else checkoutTab(
             BrowserInputResolver.host(url).orEmpty(), selection.value.takeIf { id -> open.any { it.id == id } },
             open.map { it.id to it.manager.run { tabAddress(webView.url, lastRequestedURL, currentURL.value) } }, canOpenTab = open.size < MAX_TABS,
         )
@@ -286,6 +305,13 @@ class BrowserTabPool(private val context: Context) {
         tab.lastActivityDate = Date()
         selection.value = tab.id
         persist()
+    }
+
+    /** Closes [tab] and ends what runs on its page. The caller selects another tab and saves. */
+    private fun drop(tab: Tab) {
+        tabState.value = tabState.value.filterNot { it.id == tab.id }
+        savedURLs.remove(tab.id)
+        tab.manager.leavePage()
     }
 
     fun setUserAgentFromUI(profile: UserAgentProfile, customUA: String? = null) {
@@ -317,7 +343,9 @@ class BrowserTabPool(private val context: Context) {
         tabState.value = tabState.value.map { it.inUseGraceJob?.cancel(); it.copy(inUse = false, inUseGraceJob = null) }
     }
 
+    /** Drops the tabs idle past the user's limit. None while the person pays: the shop's page may wait behind a bank's popup. */
     fun evictIdleTabs() {
+        if (checkoutHold.isSet) return
         val cutoff = System.currentTimeMillis() - idleTimeoutMinutes * 60_000L
         val expired = tabState.value.filter { !it.inUse && it.lastActivityDate.time <= cutoff }
         expired.forEach { it.inUseGraceJob?.cancel() }
@@ -349,13 +377,23 @@ class BrowserTabPool(private val context: Context) {
         tabState.value.forEach { it.manager.applyViewport(width, height); it.manager.reloadAndWait() }
     }
 
-    /** Runs a Senko action, unless the person is paying on a page here ([checkoutHold]): then it answers [CheckoutHold.NOT_RUN]. */
-    suspend fun execute(input: BrowserActionInput, singleTab: Boolean = false): BrowserActionResult =
-        checkoutHold.guard(CheckoutHold.REFUSAL) { perform(input, singleTab) }
+    /**
+     * Runs a Senko action, unless the person is paying on a page here ([checkoutHold]): then it answers
+     * [CheckoutHold.NOT_RUN], or [CheckoutHold.LEFT_OUT] when it was already running at the tap.
+     */
+    suspend fun execute(input: BrowserActionInput, singleTab: Boolean = false): BrowserActionResult {
+        var ran = false
+        return checkoutHold.guard(
+            CheckoutHold.REFUSAL,
+            leftOut = { if (ran) BrowserActionResult(CheckoutHold.LEFT_OUT, it.success) else CheckoutHold.REFUSAL },
+        ) { perform(input, singleTab) { ran = true } }
+    }
 
-    private suspend fun perform(input: BrowserActionInput, singleTab: Boolean): BrowserActionResult {
+    /** [onRun] is called once the action itself starts, after every wait and question ahead of it. */
+    private suspend fun perform(input: BrowserActionInput, singleTab: Boolean, onRun: () -> Unit): BrowserActionResult {
         // Senko opens web pages only (R15): a javascript: address would run in the page, past the confirmations.
         BrowserActionGuard.schemeRefusal(input)?.let { return it }
+        if (input.action in POOL_ACTIONS) onRun()
         when (input.action) {
             BrowserAction.LIST_TABS -> return BrowserActionResult(if (tabs.value.isEmpty()) "No open tabs" else tabs.value.joinToString("\n") {
                 "${if (it.id == selection.value) "*" else " "} Tab ${it.id}: ${it.manager.pageTitle.value.ifEmpty { "(blank)" }} — ${it.manager.currentURL.value.ifEmpty { "about:blank" }}"
@@ -423,7 +461,12 @@ class BrowserTabPool(private val context: Context) {
                 else tab.inUse = false
             },
         ) {
-            val result = tab.manager.execute(input)
+            // Checked where showCheckout runs, so no action starts on the page after the tap.
+            val result = withContext(Dispatchers.Main) {
+                if (checkoutHold.isSet) return@withContext null
+                onRun()
+                tab.manager.execute(input)
+            } ?: return@run CheckoutHold.REFUSAL
             tab.lastActivityDate = Date()
             persist()
             val dialogs = tab.manager.drainInterceptedDialogReport().orEmpty()
