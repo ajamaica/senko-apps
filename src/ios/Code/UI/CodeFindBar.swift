@@ -36,14 +36,16 @@ struct CodeFindBar: View {
                                         onReturn: { _ in Task { await find.replaceOne() } }, onEscape: { find.close() },
                                         onFocus: { replaceFocused = $0 })
                     }
+                    // Only the two buttons wait for a match: the field takes the replacement at any time.
                     Button { Task { await find.replaceOne() } } label: { Label("Replace", systemImage: "arrow.2.squarepath") }
                         .accessibilityIdentifier("code.find.replaceOne")
+                        .disabled(!find.canReplace)
                     Button { Task { await find.replaceAll() } } label: { Label("All", systemImage: "text.badge.checkmark") }
                         .accessibilityLabel(Text("Replace all"))
                         .accessibilityIdentifier("code.find.replaceAll")
+                        .disabled(!find.canReplace)
                 }
                 .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false, bodyLabel: true))
-                .disabled(!find.canReplace)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {

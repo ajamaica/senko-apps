@@ -17,7 +17,19 @@ extension CodeTextView {
             clearMarked()
             return
         }
+        // The keyboard's Backspace: it selected the character before the caret a moment ago (`selectedTextRange`).
+        // The caret goes back first, so the engine's own rules hold: one indent stop, an empty pair together.
+        if let caret = keyboardBackspaceCaret, selections.count == 1, selections[0].head == caret, !selections[0].isCaret {
+            selections = [CodeSel(caret: caret)]
+        }
+        keyboardBackspaceCaret = nil
         commit(.deleteBackward, host: false)
+    }
+
+    /// Whether `from`...`to` (drawn positions) is the one character before a lone caret at `to`.
+    func isCharacterBeforeCaret(from: CodePos, to: CodePos) -> Bool {
+        guard selections.count == 1, let caret = selections.first, caret.isCaret, caret.head == engine(to) else { return false }
+        return text(from: from, to: to).count == 1
     }
 
     /// The keyboard replaced or emptied its own composition: the marked text goes, with no delegate calls (the
@@ -53,6 +65,11 @@ extension CodeTextView {
     func replace(_ range: UITextRange, withText text: String) {
         guard let range = range as? CodeTextRange else { return }
         if markedAt != nil { clearMarked() }
+        // Backspace as "replace the character before the caret with nothing" stays a Backspace at the caret.
+        if text.isEmpty, isCharacterBeforeCaret(from: range.from.pos, to: range.to.pos) {
+            commit(.deleteBackward, host: false)
+            return
+        }
         selections = [CodeSel(anchor: engine(range.from.pos), head: engine(range.to.pos))]
         if text.isEmpty {
             if !range.isEmpty { commit(.deleteBackward, host: false) }
@@ -84,6 +101,13 @@ extension CodeTextView {
                 discardMarkedText()
             }
             let anchor = engine(clampDrawn(range.from.pos)), head = engine(clampDrawn(range.to.pos))
+            // UIKit's Backspace selects the character before the caret, then calls `deleteBackward` in the same turn.
+            if isCharacterBeforeCaret(from: range.from.pos, to: range.to.pos) {
+                keyboardBackspaceCaret = head
+                DispatchQueue.main.async { [weak self] in self?.keyboardBackspaceCaret = nil }
+            } else {
+                keyboardBackspaceCaret = nil
+            }
             selections = [CodeSel(anchor: anchor, head: head)]
         }
     }

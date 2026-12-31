@@ -144,6 +144,9 @@ struct CodeSearchField: UIViewRepresentable {
         field.accessibilityLabel = placeholder
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        // One line tall, always: without this the field shares the editor's spare height (a find bar twice as tall
+        // whenever the keyboard is down).
+        field.setContentHuggingPriority(.required, for: .vertical)
         field.text = text
         return field
     }

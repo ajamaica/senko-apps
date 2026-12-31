@@ -559,6 +559,45 @@ final class CodeEditorTests: XCTestCase {
         try await coordinator.renameProject(recent.id, to: "renamed")
     }
 
+    /// Backspace in a line's indentation steps back one indent, and an empty pair goes together, however the keyboard
+    /// asks: `deleteBackward` at a caret; UIKit's own way (it selects the character before the caret, then calls
+    /// `deleteBackward`); or a replace of that character with nothing. A character the person selected is only itself.
+    func testBackspaceKeepsTheEnginesRulesHoweverTheKeyboardAsks() async throws {
+        let (model, view) = try await workspace(["a.py": Data("def f():\n            x\n".utf8)], open: "a.py")
+        let range = { (line: UInt32, from: UInt32, to: UInt32) in
+            try XCTUnwrap(view.textRange(from: CodeTextPosition(line: line, col: from), to: CodeTextPosition(line: line, col: to)))
+        }
+        caret(view, line: 1, col: 12)
+        view.deleteBackward()
+        XCTAssertEqual(try engineText(model), "def f():\n        x\n")
+
+        // UIKit: select the character before the caret, then deleteBackward, in one turn.
+        view.selectedTextRange = try range(1, 7, 8)
+        view.deleteBackward()
+        XCTAssertEqual(try engineText(model), "def f():\n    x\n")
+        XCTAssertEqual(view.selections, [CodeSel(caret: CodePos(line: 1, col: 4))])
+
+        view.replace(try range(1, 3, 4), withText: "")
+        XCTAssertEqual(try engineText(model), "def f():\nx\n")
+        XCTAssertEqual(view.selections, [CodeSel(caret: CodePos(line: 1, col: 0))])
+
+        caret(view, line: 1, col: 1)
+        view.insertText("(")
+        XCTAssertEqual(try engineText(model), "def f():\nx()\n")
+        view.selectedTextRange = try range(1, 1, 2)
+        view.deleteBackward()
+        XCTAssertEqual(try engineText(model), "def f():\nx\n")
+
+        // A selection the person made a while ago: Backspace removes what is selected, no more.
+        caret(view, line: 1, col: 0)
+        view.insertText("    ")
+        XCTAssertEqual(try engineText(model), "def f():\n    x\n")
+        view.selectedTextRange = try range(1, 3, 4)
+        try await Task.sleep(for: .milliseconds(50))
+        view.deleteBackward()
+        XCTAssertEqual(try engineText(model), "def f():\n   x\n")
+    }
+
     func testEmptyFileAndLastLineWithoutNewline() async throws {
         let (model, view) = try await workspace(["empty.txt": Data(), "tail.txt": Data("a\nb".utf8)], open: "empty.txt")
         XCTAssertEqual(view.cache?.lineCount, 1)

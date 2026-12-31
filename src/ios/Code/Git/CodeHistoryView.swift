@@ -36,7 +36,10 @@ struct CodeHistoryView: View {
             HStack(spacing: 6) {
                 Text(verbatim: String(commit.oid.prefix(7))).senkoMono(.caption)
                 Text(verbatim: CodeVisibleText.plain(commit.authorName)).lineLimit(1)
-                Text(Date(timeIntervalSince1970: TimeInterval(commit.time)), format: .relative(presentation: .named))
+                // Read again each minute: "1 second ago" would otherwise stay until the list next reloads.
+                TimelineView(.everyMinute) { _ in
+                    Text(Date(timeIntervalSince1970: TimeInterval(commit.time)), format: .relative(presentation: .named))
+                }
                 if commit.parents.count > 1 {
                     Label("Merge (Git pull)", systemImage: "arrow.triangle.merge").labelStyle(.titleAndIcon)
                 }

@@ -94,7 +94,8 @@ struct CodeDiffView: View {
         .font(.system(size: CodeEditorFont.base, design: .monospaced))
         .padding(.trailing, 10).padding(.vertical, 1)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(line.kind == "+" ? SenkoColor.sage : line.kind == "-" ? SenkoColor.peach : .clear)
+        // A plain rectangle, named: the tint runs edge to edge, row against row, with square ends.
+        .background(Rectangle().fill(line.kind == "+" ? SenkoColor.sage : line.kind == "-" ? SenkoColor.peach : .clear))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: (line.kind == "+" ? AppLocalized("Added") : line.kind == "-" ? AppLocalized("Removed")
                                             : AppLocalized("Unchanged")) + ": " + CodeVisibleText.plain(line.text)))

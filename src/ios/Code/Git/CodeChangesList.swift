@@ -86,7 +86,8 @@ struct CodeChangesList: View {
             .disabled(git.busy)
             .accessibilityIdentifier(id + (staged ? ".unstage" : ".stage"))
         }
-        .padding(.horizontal, 12)
+        // Room above and below, so one row's Stage button never touches the next row's.
+        .padding(.horizontal, 12).padding(.vertical, SenkoSpace.s4)
         .background(SenkoColor.surface)
         .overlay(alignment: .bottom) { Rectangle().fill(SenkoColor.line).frame(height: 0.5) }
     }

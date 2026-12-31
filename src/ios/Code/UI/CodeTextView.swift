@@ -144,6 +144,10 @@ final class CodeTextView: UIScrollView, UITextInput, UIGestureRecognizerDelegate
     var markedText = ""
     var markedSelection = NSRange(location: 0, length: 0)
 
+    /// Where the caret was when the keyboard selected the one character before it, on its way to `deleteBackward`
+    /// (engine coordinates); nil a turn later, or once anything else moves the selection.
+    var keyboardBackspaceCaret: CodePos?
+
     /// The pinch zoom (`CodeEditorFont`), saved per device when a pinch ends.
     private(set) var fontZoom = CodeEditorFont.savedZoom()
     /// The size a pinch started from.
