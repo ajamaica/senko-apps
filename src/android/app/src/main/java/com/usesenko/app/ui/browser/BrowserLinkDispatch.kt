@@ -16,7 +16,7 @@ object BrowserExternalSchemeHandler {
 
     private val webSchemes = setOf("http", "https", "about", "file")
     private val backgroundSchemes = setOf(
-        "tel", "mailto", "sms", "smsto", "mms", "mmsto", "geo", "market", "weixin", "whatsapp", "tg"
+        "tel", "mailto", "sms", "smsto", "mms", "mmsto", "geo", "market", "whatsapp", "tg"
     )
 
     internal fun route(scheme: String?, origin: Origin): Route {
@@ -28,6 +28,17 @@ object BrowserExternalSchemeHandler {
             else -> Route.BLOCK
         }
     }
+
+    /**
+     * Whether a link that ends at [scheme] may start an app. A web page without the person's tap is held to the everyday
+     * handlers, also when it wraps the link in `intent:`; an `intent:` with no data scheme names only an app or action.
+     */
+    internal fun mayStart(scheme: String?, origin: Origin, fromWebPage: Boolean): Boolean =
+        !fromWebPage || origin == Origin.USER_INITIATED || scheme?.lowercase(Locale.ROOT) in backgroundSchemes
+
+    /** Whether an `intent:` link's `browser_fallback_url` with this [scheme] may open: a web address, else as [mayStart]. */
+    internal fun mayFallBack(scheme: String?, origin: Origin, fromWebPage: Boolean): Boolean =
+        scheme?.lowercase(Locale.ROOT) in setOf("http", "https") || mayStart(scheme, origin, fromWebPage)
 
     fun shouldHandleExternally(url: String?): Boolean =
         url != null && route(Uri.parse(url).scheme, Origin.USER_INITIATED) != Route.LOAD_IN_WEBVIEW
@@ -49,14 +60,9 @@ object BrowserExternalSchemeHandler {
         }
         when (route(uri.scheme, origin)) {
             Route.LOAD_IN_WEBVIEW -> return false
-            Route.BLOCK -> {
-                val scheme = uri.scheme.orEmpty().lowercase(Locale.ROOT)
-                // style: exception (System alerts, menus and lists: a toast with no screen; this one context-only dispatcher also serves the agent's background browser and web view clients, which run with no screen, so every caller gets the same toast)
-                Toast.makeText(context, context.getString(R.string.external_link_blocked, scheme), Toast.LENGTH_SHORT).show()
-                AppLogger.warning("Browser", "Blocked background external-link scheme: $scheme")
-            }
+            Route.BLOCK -> block(context, uri.scheme)
             Route.VIEW_INTENT -> openView(context, uri)
-            Route.PARSE_URI -> openEncodedIntent(context, uri.toString())
+            Route.PARSE_URI -> openEncodedIntent(context, uri, origin, fromWebPage)
         }
         // Consuming a failed external dispatch prevents WebView from loading it.
         return true
@@ -100,7 +106,15 @@ object BrowserExternalSchemeHandler {
         }
     }
 
-    private fun openEncodedIntent(context: Context, address: String) {
+    private fun block(context: Context, scheme: String?) {
+        val name = scheme.orEmpty().lowercase(Locale.ROOT)
+        // style: exception (System alerts, menus and lists: a toast with no screen; this one context-only dispatcher also serves the agent's background browser and web view clients, which run with no screen, so every caller gets the same toast)
+        Toast.makeText(context, context.getString(R.string.external_link_blocked, name), Toast.LENGTH_SHORT).show()
+        AppLogger.warning("Browser", "Blocked background external-link scheme: $name")
+    }
+
+    private fun openEncodedIntent(context: Context, uri: Uri, origin: Origin, fromWebPage: Boolean) {
+        val address = uri.toString()
         val intent = try {
             Intent.parseUri(address, Intent.URI_INTENT_SCHEME or Intent.URI_ANDROID_APP_SCHEME).apply {
                 addCategory(Intent.CATEGORY_BROWSABLE)
@@ -111,16 +125,28 @@ object BrowserExternalSchemeHandler {
             warn(malformed)
             return
         }
+        val target = intent.data
+        if (!mayStart(target?.scheme, origin, fromWebPage)) {
+            block(context, target?.scheme ?: uri.scheme)
+            return
+        }
         try {
-            context.startActivity(intent)
+            // Without a tap the page chooses only the address, as for a direct link: never the app, screen or action.
+            val untapped = fromWebPage && origin == Origin.AGENT_BACKGROUND
+            context.startActivity(if (untapped && target != null) viewIntent(target) else intent)
             return
         } catch (failure: Exception) {
             warn(failure)
         }
         val fallback = intent.getStringExtra("browser_fallback_url")
         if (!fallback.isNullOrBlank()) {
+            val next = Uri.parse(fallback)
+            if (!mayFallBack(next.scheme, origin, fromWebPage)) {
+                block(context, next.scheme)
+                return
+            }
             try {
-                context.startActivity(viewIntent(Uri.parse(fallback)))
+                context.startActivity(viewIntent(next))
                 return
             } catch (failure: Exception) {
                 warn(failure)

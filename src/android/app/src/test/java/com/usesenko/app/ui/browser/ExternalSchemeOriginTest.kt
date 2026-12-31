@@ -32,6 +32,15 @@ class ExternalSchemeOriginTest {
     }
 
     @Test
+    fun `WeChat is a wallet, so only the person's tap opens it`() {
+        assertEquals(Route.VIEW_INTENT, byUser("weixin"))
+        assertEquals(Route.BLOCK, byAgent("weixin"))
+        // What intent://…#Intent;scheme=weixin;end resolves to, on a web page.
+        assertEquals(false, BrowserExternalSchemeHandler.mayStart("weixin", Origin.AGENT_BACKGROUND, fromWebPage = true))
+        assertEquals(true, BrowserExternalSchemeHandler.mayStart("weixin", Origin.USER_INITIATED, fromWebPage = true))
+    }
+
+    @Test
     fun `only the origin decides for the same scheme`() {
         assertEquals(Route.VIEW_INTENT, byUser("androidamap"))
         assertEquals(Route.BLOCK, byAgent("androidamap"))
@@ -39,7 +48,7 @@ class ExternalSchemeOriginTest {
 
     @Test
     fun `everyday handlers open from either origin`() {
-        val everyday = listOf("tel", "mailto", "sms", "geo", "market", "weixin")
+        val everyday = listOf("tel", "mailto", "sms", "geo", "market")
         assertRoutes(Route.VIEW_INTENT, everyday, ::byUser)
         assertRoutes(Route.VIEW_INTENT, everyday, ::byAgent)
     }
@@ -78,5 +87,42 @@ class ExternalSchemeOriginTest {
     fun `a custom user agent names Google Pay once`() {
         assertEquals("Mozilla/5.0 GOOGLE_PAY_SUPPORTED", BrowserUseManager.walletUserAgent("Mozilla/5.0"))
         assertEquals("Mozilla/5.0 GOOGLE_PAY_SUPPORTED", BrowserUseManager.walletUserAgent("Mozilla/5.0 GOOGLE_PAY_SUPPORTED"))
+    }
+
+    private fun pageMayStart(scheme: String?, origin: Origin) =
+        BrowserExternalSchemeHandler.mayStart(scheme, origin, fromWebPage = true)
+
+    @Test
+    fun `an agent-driven page cannot wrap a wallet in an intent link`() {
+        assertEquals(false, pageMayStart("alipays", Origin.AGENT_BACKGROUND))
+        assertEquals("an intent with no data scheme", false, pageMayStart(null, Origin.AGENT_BACKGROUND))
+        assertEquals("a web link wrapped in an intent", false, pageMayStart("https", Origin.AGENT_BACKGROUND))
+    }
+
+    @Test
+    fun `an agent-driven page keeps the everyday handlers in an intent link`() {
+        listOf("tel", "TEL", "mailto").forEach { assertEquals(it, true, pageMayStart(it, Origin.AGENT_BACKGROUND)) }
+    }
+
+    @Test
+    fun `an agent-driven page cannot reach a wallet through the fallback`() {
+        fun fallback(scheme: String?) =
+            BrowserExternalSchemeHandler.mayFallBack(scheme, Origin.AGENT_BACKGROUND, fromWebPage = true)
+        listOf("alipays", "intent", "file", null).forEach { assertEquals("fallback $it", false, fallback(it)) }
+        listOf("http", "HTTPS", "tel").forEach { assertEquals("fallback $it", true, fallback(it)) }
+    }
+
+    @Test
+    fun `the person's own tap starts any of them`() {
+        listOf("alipays", "tel", null).forEach {
+            assertEquals("intent $it", true, pageMayStart(it, Origin.USER_INITIATED))
+            assertEquals("fallback $it", true, BrowserExternalSchemeHandler.mayFallBack(it, Origin.USER_INITIATED, fromWebPage = true))
+        }
+    }
+
+    @Test
+    fun `the app's own links are not held to a page's rule`() {
+        assertEquals(true, BrowserExternalSchemeHandler.mayStart("alipays", Origin.AGENT_BACKGROUND, fromWebPage = false))
+        assertEquals(true, BrowserExternalSchemeHandler.mayFallBack("alipays", Origin.AGENT_BACKGROUND, fromWebPage = false))
     }
 }

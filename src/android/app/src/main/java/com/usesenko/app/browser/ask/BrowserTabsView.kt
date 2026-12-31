@@ -96,8 +96,10 @@ class PoolTabsView(private val pool: BrowserTabPool) : BrowserTabsView {
 
     override suspend fun inLane(id: Int, block: suspend () -> Unit): Boolean = pool.inLane(id, block)
 
-    override fun setSiteMode(desktop: Boolean) =
+    override fun setSiteMode(desktop: Boolean) {
+        pool.tabs.value.forEach { it.activity.acted() }
         pool.setUserAgentFromUI(if (desktop) UserAgentProfile.DESKTOP_CHROME else UserAgentProfile.MOBILE_CHROME)
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val frontAddress: Flow<String>
@@ -117,6 +119,7 @@ private class PoolTabView(private val tab: BrowserTabPool.Tab) : BrowserTabView 
     override fun load(url: String) {
         tab.lastActivityDate = Date()
         tab.needsInitialBlankPage = false
+        tab.activity.acted()
         manager.loadURL(url)
     }
 
@@ -130,9 +133,9 @@ private class PoolTabView(private val tab: BrowserTabPool.Tab) : BrowserTabView 
 
     override fun backItem() = item(-1)
     override fun forwardItem() = item(1)
-    override fun goBack() = manager.goBack()
-    override fun goForward() = manager.goForward()
-    override fun reload() = manager.reload()
+    override fun goBack() { tab.activity.acted(); manager.goBack() }
+    override fun goForward() { tab.activity.acted(); manager.goForward() }
+    override fun reload() { tab.activity.acted(); manager.reload() }
     override fun stopLoading() = manager.stopLoading()
 
     override suspend fun evaluate(script: String, timeoutMs: Long): String? = withContext(Dispatchers.Main) {
