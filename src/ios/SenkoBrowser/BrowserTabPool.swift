@@ -222,6 +222,9 @@ final class BrowserTabPool: ObservableObject {
             guard let self, let manager else { return nil }
             return self.tabs.first { $0.manager === manager }?.id
         }
+        manager.isAgentDriving = { [weak self, weak manager] in
+            self?.tabs.first { $0.manager === manager }?.inUse ?? true
+        }
     }
 
     /// The saved entry stays until the tab is closed or evicted again, so a

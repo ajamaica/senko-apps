@@ -48,7 +48,9 @@ final class BrowserUseManager: NSObject, ObservableObject {
     static let fullPageHeightCap = 32_768
     /// Schemes a web view may navigate to; anything else is cancelled (§3.7).
     /// `senko` is not among them: see `allowsSenkoNavigation`.
-    static let allowedSchemes: Set<String> = ["http", "https", "about", "blob"]
+    nonisolated static let allowedSchemes: Set<String> = ["http", "https", "about", "blob"]
+    /// Opens another app's link (tests record).
+    static var systemOpen: (URL) -> Void = { UIApplication.shared.open($0) }
 
     /// A `senko://` navigation is allowed only when the app starts it (the
     /// navigate tool, a reload: the URL `load` was just given, in the main
@@ -90,6 +92,9 @@ final class BrowserUseManager: NSObject, ObservableObject {
     var newWindowHandler: ((WKWebViewConfiguration, URL?) -> WKWebView?)?
     /// Called when the page runs `window.close()`.
     var closeHandler: ((WKWebView) -> Void)?
+    /// Whether the browser tool is working in this tab; links then never open another app
+    /// (`BrowserOutsideLinkPolicy`). True until a pool says otherwise.
+    var isAgentDriving: () -> Bool = { true }
 
     // MARK: Internal state
 
@@ -111,6 +116,8 @@ final class BrowserUseManager: NSObject, ObservableObject {
     /// Downloads WebKit handed to this tab, until they finish or fail.
     var downloads: [ObjectIdentifier: TrackedDownload] = [:]
     private var observations: [NSKeyValueObservation] = []
+    /// The person's last touch on the current web view; a rebuilt one starts without any.
+    private(set) var taps = UserTapTracker()
     /// False for popups built on WebKit's configuration (shared with the opener).
     private var ownsConfiguration: Bool
 
@@ -211,6 +218,8 @@ final class BrowserUseManager: NSObject, ObservableObject {
     private func wire(_ webView: WKWebView) {
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        taps = UserTapTracker()
+        taps.attach(to: webView)
         if ownsConfiguration {
             let controller = webView.configuration.userContentController
             controller.removeScriptMessageHandler(forName: Self.printMessageHandlerName)
@@ -444,8 +453,14 @@ extension BrowserUseManager: WKNavigationDelegate {
             decisionHandler(.cancel, preferences)
             let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
             if webView === self.webView, mainFrame {
-                failPendingNavigation(Self.navigationError(
-                    -3002, "Unsupported URL: the page tried to open a '\(scheme):' link, which the browser cannot load."))
+                if let url = navigationAction.request.url,
+                   BrowserOutsideLinkPolicy.opensApp(scheme: scheme, isMainFrame: mainFrame, recentTap: taps.isRecent,
+                                                     agentDriving: isAgentDriving()) {
+                    Self.systemOpen(url)
+                } else {
+                    failPendingNavigation(Self.navigationError(
+                        -3002, "Unsupported URL: the page tried to open a '\(scheme):' link, which the browser cannot load."))
+                }
                 refreshPageState(from: webView)
                 isLoading = false
             }
