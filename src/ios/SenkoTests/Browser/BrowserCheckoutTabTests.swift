@@ -437,6 +437,169 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         XCTAssertTrue(told(after).contains("shop.example.com"), "the same action runs now")
     }
 
+    /// A page paid on often downloads an invoice named after the person: a refused action does not report it. The news
+    /// is kept for the first action after the hold.
+    func testADownloadIsReportedOnlyAfterTheHold() async throws {
+        _ = try await addShopPage()
+        h.vm.kernelStatus = .booted
+        h.vm.showCheckout(checkout)
+        let center = BrowserDownloadCenter.shared
+        let id = center.began(sessionId: h.sid, filename: "Invoice-s3cret.pdf", progress: Progress(totalUnitCount: 0))
+        defer { center.dismiss(id: id) }
+        func answer(_ parts: [AgentContentPart]) -> String? {
+            parts.lazy.compactMap { if case .toolResult(_, _, let content, _, _, _, _, _) = $0 { content } else { nil } }.first
+        }
+        let loading = await run("scheduled check", byPerson: false)
+        XCTAssertEqual(answer(loading), CheckoutHold.notRun)
+        center.finished(id: id, sizeText: "12 KB")
+        let saved = await run("scheduled check", byPerson: false)
+        XCTAssertEqual(answer(saved), CheckoutHold.notRun)
+
+        let after = await run("yes, I paid", byPerson: true)
+        XCTAssertTrue(answer(after)?.contains("Invoice-s3cret.pdf: download COMPLETED") == true, told(after))
+    }
+
+    // MARK: The hold ends when the person's message goes out, not before
+
+    /// The person's message stops at the "compact first?" question.
+    private func parkAMessage() {
+        let overhead = h.vm.requestOverheadTokens
+        h.vm.requestOverheadTokens = 100_000_000
+        h.vm.inputText = "yes, I paid"
+        h.vm.send(byPerson: true)
+        h.vm.requestOverheadTokens = overhead
+    }
+
+    private func withAutoCompact(_ on: Bool, _ body: () async -> Void) async {
+        let before = h.vm.autoCompactEnabled
+        h.vm.autoCompactEnabled = on
+        await body()
+        h.vm.autoCompactEnabled = before
+    }
+
+    func testAMessageCancelledAtTheCompactQuestionKeepsTheHold() async {
+        await withAutoCompact(false) {
+            h.vm.showCheckout(checkout)
+            parkAMessage()
+            XCTAssertTrue(h.vm.showCompactBeforeSendPrompt)
+            XCTAssertTrue(h.vm.checkoutHold, "nothing was sent yet")
+            h.vm.cancelCompactBeforeSend()
+            XCTAssertEqual(h.vm.inputText, "yes, I paid")
+            XCTAssertTrue(h.vm.checkoutHold)
+        }
+    }
+
+    /// With too little to compact it is sent at once; else it waits in the queue for the compaction.
+    func testAMessageConfirmedAtTheCompactQuestionEndsTheHoldWhenSent() async {
+        await withAutoCompact(false) {
+            for earlier in [0, 2] {
+                h.vm.agentHistory = []
+                h.vm.messages = (0..<earlier).map { ChatMessage(role: $0 == 0 ? .user : .assistant, content: "earlier") }
+                h.vm.showCheckout(checkout)
+                parkAMessage()
+                XCTAssertTrue(h.vm.showCompactBeforeSendPrompt)
+                h.provider.script(.reply(S.text("done") + [S.endTurn]))
+                h.vm.compactAndSend()
+                XCTAssertEqual(h.vm.checkoutHold, earlier > 0, "queued behind the compaction, it is not sent yet")
+                let sent = await h.waitUntil(timeout: 20) { !self.h.vm.checkoutHold }
+                XCTAssertTrue(sent)
+                let finished = await h.waitUntil(timeout: 20) { !self.h.vm.isProcessing && self.h.vm.promptQueue.isEmpty }
+                XCTAssertTrue(finished)
+            }
+        }
+    }
+
+    func testStopDuringTheCompactionKeepsTheHold() async {
+        await withAutoCompact(true) {
+            h.vm.messages = [ChatMessage(role: .user, content: "earlier"), ChatMessage(role: .assistant, content: "earlier")]
+            h.vm.showCheckout(checkout)
+            parkAMessage()
+            XCTAssertEqual(h.vm.promptQueue.map(\.text), ["yes, I paid"])
+            h.vm.isCompacting = true
+            h.vm.cancel()
+            h.vm.isCompacting = false
+            XCTAssertEqual(h.vm.inputText, "yes, I paid", "back in the composer")
+            XCTAssertTrue(h.vm.promptQueue.isEmpty)
+            XCTAssertTrue(h.vm.checkoutHold)
+        }
+    }
+
+    private func queue(_ text: String, byPerson: Bool) {
+        h.vm.isProcessing = true
+        h.vm.inputText = text
+        h.vm.enqueuePrompt(byPerson: byPerson)
+    }
+
+    func testAQueuedMessageTakenBackKeepsTheHold() throws {
+        h.vm.showCheckout(checkout)
+        queue("yes, I paid", byPerson: true)
+        XCTAssertTrue(h.vm.checkoutHold)
+        h.vm.withdrawQueuedMessage(try XCTUnwrap(h.vm.messages.last?.id))
+        XCTAssertTrue(h.vm.promptQueue.isEmpty)
+        XCTAssertTrue(h.vm.checkoutHold)
+    }
+
+    func testAQueuedMessageEndsTheHoldWhenItsTurnStarts() async {
+        h.vm.showCheckout(checkout)
+        for (byPerson, holds) in [(false, true), (true, false)] {
+            queue("go on", byPerson: byPerson)
+            XCTAssertTrue(h.vm.checkoutHold)
+            h.provider.script(.reply(S.text("done") + [S.endTurn]))
+            await h.vm.drainQueuedPrompts()
+            XCTAssertEqual(h.vm.checkoutHold, holds)
+        }
+    }
+
+    /// Written before the tap, it says nothing about the payment.
+    func testAMessageQueuedBeforeTheTapKeepsTheHold() async {
+        queue("and find a case for it", byPerson: true)
+        h.vm.showCheckout(checkout)
+        h.vm.resumeFromBrowserTakeover()
+        h.provider.script(.reply(S.text("done") + [S.endTurn]))
+        await h.vm.drainQueuedPrompts()
+        XCTAssertTrue(h.vm.promptQueue.isEmpty)
+        XCTAssertTrue(h.vm.checkoutHold)
+    }
+
+    /// The person writes while the shop's page is still open: the hold is over, but the page is still theirs, so
+    /// neither kind of wait ends with its picture.
+    func testAWaitThatStartsDuringACheckoutTakeoverGivesNoPicture() async throws {
+        _ = try await addShopPage()
+        h.vm.kernelStatus = .booted
+        h.provider.script(.stall(S.text("looking") + [S.endTurn]),
+                          .reply(S.tool("b1", "browser_use", ["action": "screenshot"]) + [S.toolUse]),
+                          .reply(S.text("done") + [S.endTurn]))
+        h.vm.inputText = "buy it"
+        h.vm.send()
+        let thinking = await h.waitUntil(timeout: 20) { self.h.provider.requests.count == 1 && self.h.vm.isProcessing }
+        XCTAssertTrue(thinking)
+        h.vm.showCheckout(checkout)
+        h.vm.inputText = "yes, I paid"
+        h.vm.enqueuePrompt(byPerson: true)
+        h.provider.releaseStalls()
+        let parked = await h.waitUntil(timeout: 20) { self.h.vm.midActionTakeoverContinuation != nil }
+        XCTAssertTrue(parked)
+        XCTAssertFalse(h.vm.checkoutHold)
+        XCTAssertTrue(h.vm.browserTakeoverIsCheckout)
+        h.vm.resumeFromBrowserTakeover()
+        let finished = await h.waitUntil(timeout: 30) { self.h.provider.requests.count == 3 && !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+        let parts = h.provider.requests.last?.messages.last?.parts ?? []
+        XCTAssertTrue(told(parts).contains(CheckoutHold.notRun))
+        assertNothingOfThePage(parts)
+
+        h.vm.isProcessing = true
+        h.vm.showCheckout(checkout)
+        h.vm.checkoutHold = false
+        let wait = Task { await self.h.vm.waitIfBrowserTakeover() }
+        let between = await h.waitUntil { self.h.vm.takeoverContinuation != nil }
+        XCTAssertTrue(between)
+        h.vm.resumeFromBrowserTakeover()
+        await wait.value
+        XCTAssertTrue(told(h.vm.agentHistory.last?.parts ?? []).contains(CheckoutHold.resumed))
+        assertNothingOfThePage(h.vm.agentHistory.last?.parts ?? [])
+    }
+
     /// Ask Senko in the Browser: its own tool and its note about the front tab are held too.
     func testTheBrowserChatsToolAndNoteAreHeld() async throws {
         let pool = try await addShopPage()

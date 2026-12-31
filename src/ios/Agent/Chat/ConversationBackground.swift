@@ -163,7 +163,7 @@ extension AIChatViewModel {
 
     func waitIfBrowserTakeover() async {
         guard browserTakeoverActive else { return }
-        let held = checkoutHold, taps = checkoutTaps
+        let held = checkoutHold || browserTakeoverIsCheckout, taps = checkoutTaps
         await withCheckedContinuation { takeoverContinuation = $0 }
         if held || taps != checkoutTaps {
             // A Stop ends the wait too, and leaves nothing in the chat.
@@ -203,9 +203,15 @@ extension AIChatViewModel {
         pool.showCheckout(url)
     }
 
+    /// The person's message goes out (its turn starts): the one place the hold ends, so a message that waits, is taken
+    /// back or returns to the composer leaves it. One written before the last tap says nothing about that payment.
+    func endCheckoutHold(personTaps: Int?) {
+        if personTaps == checkoutTaps { checkoutHold = false }
+    }
+
     /// The page as the person left it; nil after a checkout, which the agent does not see.
     func waitForMidActionTakeover() async -> BrowserActionResult? {
-        let held = checkoutHold, taps = checkoutTaps
+        let held = checkoutHold || browserTakeoverIsCheckout, taps = checkoutTaps
         await withCheckedContinuation { continuation in
             guard midActionTakeoverContinuation == nil else { return otherTakeoverWaits.append(continuation) }
             midActionTakeoverContinuation = continuation

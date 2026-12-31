@@ -414,7 +414,8 @@ extension AIChatViewModel {
 
     private func runInvocationBrowser(_ json: String, block: () -> AssistantBlock?) async throws -> InvocationResult {
         var response: BrowserActionResult
-        let held = checkoutHold, taps = checkoutTaps
+        // A checkout page still open after the person wrote again is covered too.
+        let held = checkoutHold || browserTakeoverIsCheckout, taps = checkoutTaps
         var ran = false
         if browserTakeoverActive {
             // Chosen before the person took over: it must not reach the page they are on.
@@ -466,9 +467,12 @@ extension AIChatViewModel {
            let path = persist(data, name: name), let url = linuxPathToSenkoURL(path) {
             result.text += "\nsenko_url: " + url
         }
+        // A download's name can name the person and the order: its report waits for the first action after the hold.
+        guard !held, taps == checkoutTaps else { return result }
         var report = BrowserDownloadCenter.shared.agentReport(for: session)
         if report == nil, browserTabPool.activeManager?.hasInflightDownloads == true {
             try? await Task.sleep(for: .milliseconds(500))
+            guard taps == checkoutTaps else { return result }
             report = BrowserDownloadCenter.shared.agentReport(for: session)
             if report == nil {
                 report = "[browser_downloads] This action triggered a native browser file download that is still starting (filename not yet resolved). It will be saved into /var/senko/workspace/ — do NOT re-download it with curl/wget; check the workspace or the next browser_use result instead."

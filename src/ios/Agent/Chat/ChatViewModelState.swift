@@ -121,6 +121,8 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     var pendingSendIsHandOff = false
     var pendingSendAttachments: [InputAttachment] = []
     var pendingSendSourceNote: String?
+    /// The parked send's `QueuedPrompt.personTaps`.
+    var pendingSendPersonTaps: Int?
     var skipCompactCheck = false
     @Published var memoryEnabled = true
 
@@ -153,8 +155,8 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     @Published var browserTakeoverActive = false { didSet { if !browserTakeoverActive { browserTakeoverIsCheckout = false } } }
     /// The takeover running now came from a checkout card; it ends with the turn, as nothing else shows it.
     var browserTakeoverIsCheckout = false
-    /// From a "Pay in browser" tap until the person's next message: the agent neither uses nor sees this chat's browser
-    /// (`CheckoutHold`).
+    /// From a "Pay in browser" tap until the person's next message goes out: the agent neither uses nor sees this chat's
+    /// browser (`CheckoutHold`). Ended only by `endCheckoutHold`.
     var checkoutHold = false
     /// "Pay in browser" taps so far, so an action or a wait can tell that one came while it ran.
     var checkoutTaps = 0
