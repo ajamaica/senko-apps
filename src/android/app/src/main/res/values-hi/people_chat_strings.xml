@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">नई ग्रुप चैट</string>
     <string name="people_chat_title_fallback">ग्रुप चैट</string>
-    <string name="people_chat_intro">ज़्यादा से ज़्यादा 8 लोगों के साथ चैट करें। हर किसी को सिर्फ़ इस चैट के लिए बिल्ली वाला नाम और तस्वीर मिलती है, और कोई भी Senko से पूछ सकता है।</string>
+    <string name="people_chat_how">यह कैसे काम करता है</string>
+    <string name="people_chat_how_link">लिंक से आमंत्रित करें</string>
+    <string name="people_chat_how_link_detail">24 घंटे तक चलने वाला लिंक शेयर करें। एक चैट में ज़्यादा से ज़्यादा 8 लोग हो सकते हैं।</string>
+    <string name="people_chat_how_cat">हर कोई बिल्ली है</string>
+    <string name="people_chat_how_cat_detail">हर किसी को बिल्ली वाला नाम और तस्वीर मिलती है। आपका खाता कोई नहीं देखता।</string>
+    <string name="people_chat_how_senko">साथ मिलकर Senko से पूछें</string>
+    <string name="people_chat_how_senko_detail">\@senko लिखें और उसका जवाब चैट में सबको मिलता है।</string>
     <string name="people_chat_invitation_link">आमंत्रण लिंक</string>
     <string name="people_chat_not_a_link">यह Senko का आमंत्रण लिंक नहीं है।</string>
     <string name="people_chat_name">नाम</string>

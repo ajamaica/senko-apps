@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Nieuwe groepschat</string>
     <string name="people_chat_title_fallback">Groepschat</string>
-    <string name="people_chat_intro">Chat met maximaal 8 mensen. Iedereen krijgt speciaal voor deze chat een kattennaam en een kattenplaatje, en iedereen kan Senko iets vragen.</string>
+    <string name="people_chat_how">Zo werkt het</string>
+    <string name="people_chat_how_link">Nodig uit met een link</string>
+    <string name="people_chat_how_link_detail">Deel een link die 24 uur werkt. In een chat passen maximaal 8 mensen.</string>
+    <string name="people_chat_how_cat">Iedereen is een kat</string>
+    <string name="people_chat_how_cat_detail">Iedereen krijgt een kattennaam en kattenplaatje. Niemand ziet je account.</string>
+    <string name="people_chat_how_senko">Vraag Senko samen</string>
+    <string name="people_chat_how_senko_detail">Typ @senko en het antwoord gaat naar iedereen in de chat.</string>
     <string name="people_chat_invitation_link">Uitnodigingslink</string>
     <string name="people_chat_not_a_link">Dit is geen uitnodigingslink van Senko.</string>
     <string name="people_chat_name">Naam</string>

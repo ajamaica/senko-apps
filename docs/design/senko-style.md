@@ -954,6 +954,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   **Android:** `SenkoSheetScaffold(title, closeTag, onDismiss, footer) { … }`, a full-height
   `ModalBottomSheet`, radius 28, title with heading semantics, footer above the keyboard; with no `footer` the
   bottom takes no space. Pin a full-width action with `SenkoActionButton(…, fillWidth = true)`.
+  `fitsContent = true` (Android) makes the sheet as tall as its body and footer need (the new group chat sheet, a
+  short form); it still rises over the keyboard, as every Material sheet does.
 - **Not for:** quick edits, editor tool sheets or the Ask Senko panel. **Replaces:** `CodeSheetScaffold` on
   both; MCP form sheets and raw `ModalBottomSheet` forms.
 

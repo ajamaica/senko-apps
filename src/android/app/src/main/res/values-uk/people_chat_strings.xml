@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Новий груповий чат</string>
     <string name="people_chat_title_fallback">Груповий чат</string>
-    <string name="people_chat_intro">Спілкуйтеся в чаті до 8 людей. Кожен отримує котяче ім’я та картинку лише для цього чату, і будь-хто може запитати Senko.</string>
+    <string name="people_chat_how">Як це працює</string>
+    <string name="people_chat_how_link">Запросіть за посиланням</string>
+    <string name="people_chat_how_link_detail">Поділіться посиланням, яке діє 24 години. У чаті вміщується до 8 людей.</string>
+    <string name="people_chat_how_cat">Усі тут коти</string>
+    <string name="people_chat_how_cat_detail">Кожен отримує котяче ім’я й картинку. Ніхто не бачить ваш обліковий запис.</string>
+    <string name="people_chat_how_senko">Запитуйте Senko разом</string>
+    <string name="people_chat_how_senko_detail">Напишіть @senko, і його відповідь побачать усі учасники чату.</string>
     <string name="people_chat_invitation_link">Посилання-запрошення</string>
     <string name="people_chat_not_a_link">Це не посилання-запрошення Senko.</string>
     <string name="people_chat_name">Назва</string>

@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Nhóm trò chuyện mới</string>
     <string name="people_chat_title_fallback">Nhóm trò chuyện</string>
-    <string name="people_chat_intro">Trò chuyện với tối đa 8 người. Mỗi người có một tên mèo và ảnh mèo dành riêng cho nhóm này, và ai cũng có thể hỏi Senko.</string>
+    <string name="people_chat_how">Cách hoạt động</string>
+    <string name="people_chat_how_link">Mời bằng liên kết</string>
+    <string name="people_chat_how_link_detail">Chia sẻ liên kết có hiệu lực trong 24 giờ. Một nhóm chứa tối đa 8 người.</string>
+    <string name="people_chat_how_cat">Ai cũng là mèo</string>
+    <string name="people_chat_how_cat_detail">Mỗi người có một tên mèo và ảnh mèo. Không ai thấy tài khoản của bạn.</string>
+    <string name="people_chat_how_senko">Cùng hỏi Senko</string>
+    <string name="people_chat_how_senko_detail">Gõ @senko và câu trả lời được gửi cho mọi người trong nhóm.</string>
     <string name="people_chat_invitation_link">Liên kết mời</string>
     <string name="people_chat_not_a_link">Đây không phải là liên kết mời của Senko.</string>
     <string name="people_chat_name">Tên</string>

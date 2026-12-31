@@ -32,6 +32,8 @@ import com.usesenko.app.ui.theme.SenkoType
 /**
  * Senko Style 1.0 task sheet: a full-height sheet (radius 28) with a leading title and the ✕ circle, the body on the paper,
  * and an optional pinned [footer] action above the keyboard (no footer, no space). The title is a heading.
+ * [fitsContent] makes the sheet only as tall as its body and footer need (a short form); the sheet still rises over the
+ * keyboard, as every Material sheet does.
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -40,6 +42,7 @@ fun SenkoSheetScaffold(
     closeTag: String,
     onDismiss: () -> Unit,
     footer: (@Composable () -> Unit)? = null,
+    fitsContent: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -48,13 +51,16 @@ fun SenkoSheetScaffold(
         containerColor = MaterialTheme.colorScheme.background,
     ) {
         // A sheet is a window of its own: its test tags are resource ids there too.
-        Column(Modifier.fillMaxSize().imePadding().semantics { testTagsAsResourceId = true }) {
+        Column(
+            (if (fitsContent) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).imePadding()
+                .semantics { testTagsAsResourceId = true },
+        ) {
             Row(Modifier.fillMaxWidth().padding(start = SenkoSpace.s20, end = SenkoSpace.s8), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f).semantics { heading() }, style = SenkoType.title, color = MaterialTheme.colorScheme.onSurface)
                 SenkoCloseButton(onDismiss, Modifier.testTag(closeTag))
             }
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                Modifier.weight(1f, fill = !fitsContent).fillMaxWidth().verticalScroll(rememberScrollState())
                     .padding(horizontal = SenkoSpace.s20, vertical = SenkoSpace.s8)
                     .align(Alignment.CenterHorizontally).widthIn(max = SenkoSheetContentMaxWidth),
                 verticalArrangement = Arrangement.spacedBy(SenkoSpace.s16), content = content,

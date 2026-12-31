@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Chat de grup nou</string>
     <string name="people_chat_title_fallback">Chat de grup</string>
-    <string name="people_chat_intro">Vorbește cu până la 8 persoane. Fiecare primește un nume și o poză de pisică doar pentru acest chat și oricine îl poate întreba pe Senko.</string>
+    <string name="people_chat_how">Cum funcționează</string>
+    <string name="people_chat_how_link">Invită cu un link</string>
+    <string name="people_chat_how_link_detail">Partajează un link care funcționează 24 de ore. Într-un chat încap până la 8 persoane.</string>
+    <string name="people_chat_how_cat">Toată lumea e pisică</string>
+    <string name="people_chat_how_cat_detail">Fiecare primește un nume și o poză de pisică. Nimeni nu îți vede contul.</string>
+    <string name="people_chat_how_senko">Întrebați-l împreună pe Senko</string>
+    <string name="people_chat_how_senko_detail">Scrie @senko și răspunsul lui ajunge la toți cei din chat.</string>
     <string name="people_chat_invitation_link">Link de invitație</string>
     <string name="people_chat_not_a_link">Acesta nu este un link de invitație Senko.</string>
     <string name="people_chat_name">Nume</string>

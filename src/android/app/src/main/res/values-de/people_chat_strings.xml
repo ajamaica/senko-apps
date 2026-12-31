@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Neuer Gruppenchat</string>
     <string name="people_chat_title_fallback">Gruppenchat</string>
-    <string name="people_chat_intro">Chatte mit bis zu 8 Personen. Alle bekommen nur für diesen Chat einen Katzennamen und ein Katzenbild, und jeder kann Senko fragen.</string>
+    <string name="people_chat_how">So funktioniert es</string>
+    <string name="people_chat_how_link">Per Link einladen</string>
+    <string name="people_chat_how_link_detail">Teile einen Link, der 24 Stunden gilt. In einen Chat passen bis zu 8 Personen.</string>
+    <string name="people_chat_how_cat">Alle sind Katzen</string>
+    <string name="people_chat_how_cat_detail">Alle bekommen einen Katzennamen und ein Katzenbild. Niemand sieht dein Konto.</string>
+    <string name="people_chat_how_senko">Senko gemeinsam fragen</string>
+    <string name="people_chat_how_senko_detail">Schreib @senko, und die Antwort geht an alle im Chat.</string>
     <string name="people_chat_invitation_link">Einladungslink</string>
     <string name="people_chat_not_a_link">Das ist kein Einladungslink von Senko.</string>
     <string name="people_chat_name">Name</string>

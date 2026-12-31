@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Nuova chat di gruppo</string>
     <string name="people_chat_title_fallback">Chat di gruppo</string>
-    <string name="people_chat_intro">Chatta con un massimo di 8 persone. Ognuno riceve un nome e un’immagine da gatto solo per questa chat, e chiunque può chiedere a Senko.</string>
+    <string name="people_chat_how">Come funziona</string>
+    <string name="people_chat_how_link">Invita con un link</string>
+    <string name="people_chat_how_link_detail">Condividi un link che funziona per 24 ore. In una chat entrano fino a 8 persone.</string>
+    <string name="people_chat_how_cat">Tutti sono gatti</string>
+    <string name="people_chat_how_cat_detail">Ognuno riceve un nome e un’immagine da gatto. Nessuno vede il tuo account.</string>
+    <string name="people_chat_how_senko">Chiedete insieme a Senko</string>
+    <string name="people_chat_how_senko_detail">Scrivi @senko e la sua risposta arriva a tutti nella chat.</string>
     <string name="people_chat_invitation_link">Link di invito</string>
     <string name="people_chat_not_a_link">Questo non è un link di invito di Senko.</string>
     <string name="people_chat_name">Nome</string>

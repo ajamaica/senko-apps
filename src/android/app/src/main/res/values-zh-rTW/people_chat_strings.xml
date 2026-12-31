@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">新增群組聊天</string>
     <string name="people_chat_title_fallback">群組聊天</string>
-    <string name="people_chat_intro">最多可與 8 個人聊天。每個人都會獲得僅用於此聊天的貓咪名字和頭像，任何人都可以向 Senko 提問。</string>
+    <string name="people_chat_how">使用方式</string>
+    <string name="people_chat_how_link">用連結邀請</string>
+    <string name="people_chat_how_link_detail">分享一個 24 小時內有效的連結。一個聊天最多容納 8 人。</string>
+    <string name="people_chat_how_cat">人人都是貓咪</string>
+    <string name="people_chat_how_cat_detail">每個人都會得到貓咪名字和頭像。沒有人能看到你的帳號。</string>
+    <string name="people_chat_how_senko">一起問 Senko</string>
+    <string name="people_chat_how_senko_detail">輸入 @senko，它的回答會發給聊天中的所有人。</string>
     <string name="people_chat_invitation_link">邀請連結</string>
     <string name="people_chat_not_a_link">這不是 Senko 邀請連結。</string>
     <string name="people_chat_name">名稱</string>

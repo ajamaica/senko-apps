@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Sembang kumpulan baharu</string>
     <string name="people_chat_title_fallback">Sembang kumpulan</string>
-    <string name="people_chat_intro">Bersembang dengan sehingga 8 orang. Setiap orang mendapat nama dan gambar kucing khas untuk sembang ini, dan sesiapa sahaja boleh bertanya kepada Senko.</string>
+    <string name="people_chat_how">Cara ia berfungsi</string>
+    <string name="people_chat_how_link">Jemput dengan pautan</string>
+    <string name="people_chat_how_link_detail">Kongsi pautan yang sah selama 24 jam. Satu sembang memuatkan sehingga 8 orang.</string>
+    <string name="people_chat_how_cat">Semua orang ialah kucing</string>
+    <string name="people_chat_how_cat_detail">Setiap orang mendapat nama dan gambar kucing. Tiada sesiapa melihat akaun anda.</string>
+    <string name="people_chat_how_senko">Tanya Senko bersama-sama</string>
+    <string name="people_chat_how_senko_detail">Taip @senko dan jawapannya dihantar kepada semua orang dalam sembang.</string>
     <string name="people_chat_invitation_link">Pautan jemputan</string>
     <string name="people_chat_not_a_link">Ini bukan pautan jemputan Senko.</string>
     <string name="people_chat_name">Nama</string>

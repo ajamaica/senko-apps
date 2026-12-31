@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">แชตกลุ่มใหม่</string>
     <string name="people_chat_title_fallback">แชตกลุ่ม</string>
-    <string name="people_chat_intro">แชตกับคนอื่นได้สูงสุด 8 คน ทุกคนจะได้ชื่อแมวและรูปแมวสำหรับแชตนี้โดยเฉพาะ และใครก็ถาม Senko ได้</string>
+    <string name="people_chat_how">วิธีการทำงาน</string>
+    <string name="people_chat_how_link">เชิญด้วยลิงก์</string>
+    <string name="people_chat_how_link_detail">แชร์ลิงก์ที่ใช้ได้ 24 ชั่วโมง แชตหนึ่งรองรับได้สูงสุด 8 คน</string>
+    <string name="people_chat_how_cat">ทุกคนเป็นแมว</string>
+    <string name="people_chat_how_cat_detail">แต่ละคนจะได้ชื่อแมวและรูปแมว ไม่มีใครเห็นบัญชีของคุณ</string>
+    <string name="people_chat_how_senko">ถาม Senko ด้วยกัน</string>
+    <string name="people_chat_how_senko_detail">พิมพ์ @senko แล้วคำตอบจะส่งถึงทุกคนในแชต</string>
     <string name="people_chat_invitation_link">ลิงก์คำเชิญ</string>
     <string name="people_chat_not_a_link">นี่ไม่ใช่ลิงก์คำเชิญของ Senko</string>
     <string name="people_chat_name">ชื่อ</string>

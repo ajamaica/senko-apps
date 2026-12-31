@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">새 그룹 채팅</string>
     <string name="people_chat_title_fallback">그룹 채팅</string>
-    <string name="people_chat_intro">최대 8명과 채팅하세요. 모두 이 채팅에서만 쓰는 고양이 이름과 사진을 받고, 누구나 Senko에게 물어볼 수 있습니다.</string>
+    <string name="people_chat_how">이용 방법</string>
+    <string name="people_chat_how_link">링크로 초대</string>
+    <string name="people_chat_how_link_detail">24시간 동안 유효한 링크를 공유하세요. 채팅 하나에 최대 8명까지 들어올 수 있습니다.</string>
+    <string name="people_chat_how_cat">모두가 고양이</string>
+    <string name="people_chat_how_cat_detail">각자 고양이 이름과 사진을 받습니다. 내 계정은 아무에게도 보이지 않습니다.</string>
+    <string name="people_chat_how_senko">함께 Senko에게 묻기</string>
+    <string name="people_chat_how_senko_detail">\@senko를 입력하면 답변이 채팅의 모든 사람에게 전달됩니다.</string>
     <string name="people_chat_invitation_link">초대 링크</string>
     <string name="people_chat_not_a_link">Senko 초대 링크가 아닙니다.</string>
     <string name="people_chat_name">이름</string>

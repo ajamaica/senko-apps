@@ -194,6 +194,7 @@ internal class GalleryState {
     var menuOpen by mutableStateOf(false)
     var galleryToggle by mutableStateOf(true)
     var sheetOpen by mutableStateOf(false)
+    var fittedSheetOpen by mutableStateOf(false)
     var dialogOpen by mutableStateOf(false)
     val note = SenkoPassingNoteState()
 }
@@ -488,6 +489,8 @@ internal val componentSections: Map<String, @Composable GalleryState.() -> Unit>
     },
     section("SenkoSheetScaffold") {
         SenkoActionButton("Open sheet", Icons.Outlined.Info, { sheetOpen = true }, kind = SenkoActionKind.Secondary)
+        // fitsContent: only as tall as its body and action.
+        SenkoActionButton("Open fitted sheet", Icons.Outlined.Info, { fittedSheetOpen = true }, kind = SenkoActionKind.Secondary)
     },
     section("SenkoDialog") {
         SenkoActionButton("Open dialog", Icons.Outlined.Info, { dialogOpen = true }, kind = SenkoActionKind.Secondary)
@@ -686,6 +689,18 @@ internal fun ComponentSections() {
     if (gallery.sheetOpen) {
         SenkoSheetScaffold(title = "Sheet", closeTag = "style-sheet-close", onDismiss = { gallery.sheetOpen = false }) {
             Text("Sheet content", Modifier.padding(SenkoSpace.s20), style = SenkoType.body, color = colors.onSurface)
+        }
+    }
+    if (gallery.fittedSheetOpen) {
+        var name by remember { mutableStateOf("") }
+        SenkoSheetScaffold(
+            title = "Short sheet", closeTag = "style-fitted-sheet-close", onDismiss = { gallery.fittedSheetOpen = false },
+            footer = { SenkoActionButton("Done", Icons.Outlined.Info, { gallery.fittedSheetOpen = false }, fillWidth = true) },
+            fitsContent = true,
+        ) {
+            SenkoField("Name", name, { name = it })
+            Text("The sheet is as tall as this body and its action.",
+                style = SenkoType.body, color = colors.onSurfaceVariant)
         }
     }
     if (gallery.dialogOpen) {
