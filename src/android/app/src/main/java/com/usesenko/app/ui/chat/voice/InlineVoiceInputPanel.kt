@@ -148,6 +148,8 @@ fun InlineVoiceInputPanel(
     assistantError: String? = null,
     /** The chat's browser is over this panel: the conversation pauses and the microphone stays off. */
     covered: Boolean = false,
+    /** [covered] at this moment: a result can come before the panel hears that the browser opened. */
+    isCovered: () -> Boolean = { covered },
     onConversationSend: (String) -> Unit = {},
     conversationContextProvider: () -> com.usesenko.app.speech.correction.ConversationContext = {
         com.usesenko.app.speech.correction.ConversationContext.EMPTY
@@ -166,7 +168,7 @@ fun InlineVoiceInputPanel(
     val turnGate = remember { com.usesenko.app.speech.VoiceTurnGate() }
     val latestSend by rememberUpdatedState(onConversationSend)
     val latestBusy by rememberUpdatedState(assistantBusy)
-    val latestCovered by rememberUpdatedState(covered)
+    val latestCovered by rememberUpdatedState(isCovered)
     val speaking by com.usesenko.app.speech.VoiceOutputState.isSpeaking.collectAsState()
     val synthesizing by com.usesenko.app.speech.VoiceOutputState.isSynthesizing.collectAsState()
     var liveHypothesis by remember { mutableStateOf("") }
@@ -266,7 +268,7 @@ fun InlineVoiceInputPanel(
     }
 
     fun startCapture() {
-        if (latestCovered) return
+        if (latestCovered()) return
         // A session someone else owns must keep its turn, and startRecording would ignore this one.
         if (SpeechRecognitionManager.state.value != RecognitionState.IDLE) return
         SpeechRecognitionManager.conversationalCapture = conversational
@@ -295,7 +297,7 @@ fun InlineVoiceInputPanel(
                     return@startRecording
                 }
                 liveHypothesis = ""
-                if (!turnGate.acceptFinal(captureToken, text)) return@startRecording
+                if (!turnGate.acceptFinal(captureToken, text, covered = latestCovered())) return@startRecording
                 val joined = joinCapturedText(captureBase, text)
                 captureBase = joined
                 setTranscript(joined)

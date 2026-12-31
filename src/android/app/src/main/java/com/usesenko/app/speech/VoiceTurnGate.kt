@@ -18,9 +18,10 @@ class VoiceTurnGate {
 
     fun isCurrent(token: Long): Boolean = token == generation
 
-    fun acceptFinal(token: Long, text: String): Boolean {
+    /** Words heard while the chat's browser is over the microphone ([covered]) end the turn and are dropped. */
+    fun acceptFinal(token: Long, text: String, covered: Boolean = false): Boolean {
         if (!accepting || token != generation || text.isBlank()) return false
         accepting = false
-        return true
+        return !covered
     }
 }

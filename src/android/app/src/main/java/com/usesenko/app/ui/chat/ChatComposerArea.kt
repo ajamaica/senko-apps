@@ -252,6 +252,7 @@ private fun ComposerCard(
                 val inBrowser = LocalCardBrowserOpener.current != null
                 InlineVoiceInputPanel(
                     covered = browserShown && !inBrowser,
+                    isCovered = { viewModel.showBrowserSheet.value && !inBrowser },
                     providerRepository = providerRepository,
                     inputText = text,
                     onInputTextChange = {

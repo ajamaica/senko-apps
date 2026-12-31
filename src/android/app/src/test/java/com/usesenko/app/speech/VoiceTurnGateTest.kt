@@ -21,6 +21,14 @@ class VoiceTurnGateTest {
         assertFalse(gate.acceptFinal(old, "Still late"))
         assertTrue(gate.acceptFinal(current, "Yes"))
     }
+    /** Refused words are not taken at all: once in the draft, they would go out with the next message. */
+    @Test fun wordsHeardWhileTheBrowserCoversTheChatAreDropped() {
+        val gate = VoiceTurnGate()
+        val token = gate.begin()
+        assertFalse(gate.acceptFinal(token, "ok", covered = true))
+        assertFalse("nor when it is heard again", gate.acceptFinal(token, "ok"))
+        assertTrue(gate.acceptFinal(gate.begin(), "I paid"))
+    }
     @Test fun silenceDoesNotConsumeTheTurn() {
         val gate = VoiceTurnGate()
         val token = gate.begin()
