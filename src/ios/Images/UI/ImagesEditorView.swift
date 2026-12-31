@@ -170,7 +170,7 @@ struct ImagesEditorView: View {
         }
         // A command's settings are Properties' in the wide inspector.
         .onChange(of: model.selectedCommand?.id) { _, command in if command != nil { panelTab = .properties } }
-        .alert("Images", isPresented: Binding(get: { menuGone && alertWanted },
+        .alert("Photos", isPresented: Binding(get: { menuGone && alertWanted },
                                               set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }

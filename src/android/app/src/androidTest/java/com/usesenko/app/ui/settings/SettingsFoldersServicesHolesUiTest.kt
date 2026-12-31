@@ -1103,7 +1103,7 @@ class SettingsFoldersServicesHolesUiTest {
             "notification" to R.string.tasks_notification_access,
             OffloadPermissionManager.BROWSER_SCRIPT_TOOL to R.string.perm_tool_browser_script,
             // Titled by their apps' names since the fix (quirk 17).
-            "images" to R.string.home_images_title, "documents" to R.string.office_documents_title,
+            "images" to R.string.perm_tool_images, "documents" to R.string.office_documents_title,
             "slides" to R.string.office_tab_slides, "sheets" to R.string.office_tab_sheets,
         )
         val listed = OffloadPermissionManager.toolRegistry

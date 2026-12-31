@@ -1,5 +1,6 @@
 <resources>
-    <string name="home_images_title">Images</string>
+    <string name="home_images_title">Photos</string>
+    <string name="perm_tool_images">Images</string>
     <string name="home_images_subtitle">Edit photos and layered images on this device</string>
     <string name="images_size_range">Width and height must be 1–16384 pixels.</string>
     <string name="images_undo">Undo</string>
@@ -962,5 +963,6 @@
     <string name="images_adjust_all_effects">All effects</string>
     <string name="images_adjust_back">Back</string>
     <string name="images_adjust_ineligible">Select a photo or pixel layer to adjust it.</string>
-    <string name="images_still_working">Images is still working. Try again in a moment.</string>
+    <string name="images_erase_needs_pixels">Select a pixel layer to erase.</string>
+    <string name="images_still_working">Photos is still working. Try again in a moment.</string>
 </resources>

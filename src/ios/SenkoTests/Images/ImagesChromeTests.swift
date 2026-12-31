@@ -829,4 +829,30 @@ final class ImagesChromeTests: XCTestCase {
         XCTAssertEqual(ImagesChrome.exportNotes([flattened], format: "tiff"), [flattened], "a TIFF could have kept them")
         XCTAssertEqual(ImagesChrome.exportFormats.first, ImagesChrome.shareFormat)
     }
+
+    /// Crop offers the portrait ratios a phone photo is cut to, after the landscape ones, and a pick names its ratio on
+    /// the canvas it is made on.
+    @MainActor
+    func testCropRatiosIncludePortrait() {
+        XCTAssertEqual(ImagesEditorModel.cropAspects.map(\.key), ["free", "original", "1x1", "4x3", "3x2", "16x9", "3x4", "2x3", "9x16"])
+        let canvas = CGSize(width: 3024, height: 4032)
+        XCTAssertNil(ImagesEditorModel.cropRatio(key: "free", canvas: canvas))
+        XCTAssertNil(ImagesEditorModel.cropRatio(key: "5x7", canvas: canvas))
+        XCTAssertEqual(ImagesEditorModel.cropRatio(key: "original", canvas: canvas), 0.75)
+        XCTAssertEqual(ImagesEditorModel.cropRatio(key: "9x16", canvas: canvas), 9.0 / 16)
+        XCTAssertEqual(ImagesEditorModel.cropRatio(key: "3x4", canvas: canvas), 0.75)
+    }
+
+    /// Every picture from Photos arrives as "Photo": the second one is "Photo 2", and a number never pushes a title past
+    /// the limit.
+    func testImportedTitlesAreToldApart() {
+        XCTAssertEqual(ImagesStore.uniqueTitle("Photo", taken: []), "Photo")
+        XCTAssertEqual(ImagesStore.uniqueTitle("Photo", taken: ["Beach"]), "Photo")
+        XCTAssertEqual(ImagesStore.uniqueTitle("Photo", taken: ["Photo"]), "Photo 2")
+        XCTAssertEqual(ImagesStore.uniqueTitle("Photo", taken: ["Photo", "Photo 2", "Photo 4"]), "Photo 3")
+        let long = String(repeating: "a", count: 120)
+        let numbered = ImagesStore.uniqueTitle(long, taken: [long])
+        XCTAssertEqual(numbered.count, 120)
+        XCTAssertTrue(numbered.hasSuffix("a 2"))
+    }
 }

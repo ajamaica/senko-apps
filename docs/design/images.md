@@ -244,11 +244,17 @@ foreground and background colour pair stays at its foot, refitted to 60.
 - **The brush** starts at a fortieth of the image's short side, between 24 and 500 px.
 - **A paint stroke on a layer with no pixels to paint** (an added photo, text, a shape) lands on a new layer above
   it, as one History step with the stroke. A pixel layer, a layer with a mask and a channel take the paint
-  themselves. The eraser is not redirected.
-- **After a crop** the view goes back to Fit (iOS).
+  themselves. The eraser is not redirected: it says "Select a pixel layer to erase."
+- **After a crop** the view goes back to Fit, and the ratio that was picked stays picked for the next crop. Opening
+  the tool, ✕ and a revision from elsewhere go back to Free.
+- **Crop ratios**: Free, Original, 1:1, 4:3, 3:2, 16:9, then the portrait 3:4, 2:3 and 9:16.
 - **Export** lists every format, PNG first; Share sends PNG. A note after an export is shown only when it is news:
   a flat format merging the layers, and JPG or WEBP compressing, are not.
 - **The exported file** is named after the image on both platforms.
+- **An imported picture** takes its file's name; one from the iOS Photos picker, which gives none, is "Photo". A name
+  the library already has is numbered: "Photo 2", "Photo 3".
+- **The app is called Photos** in the Production tab, its library title, its alerts and its messages. Ids, folders and
+  the tool's row in Permissions keep "images" ("Photos" there is the device's photo library).
 
 ## Engine adapter
 

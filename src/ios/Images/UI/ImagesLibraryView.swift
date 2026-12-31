@@ -31,7 +31,7 @@ struct ImagesShareSheet: View {
             VStack(spacing: 24) {
                 Image(systemName: "photo").senkoIcon(SenkoIconSize.display).foregroundStyle(SenkoColor.ember)
                 Text("Export \(item.format.uppercased())").senkoType(.title, emphasis: true)
-                Text("Share this image or save a copy to Files. Your editable project stays in Images.")
+                Text("Share this image or save a copy to Files. Your editable project stays in Photos.")
                     .senkoType(.headline, plain: true)
                     .foregroundStyle(SenkoColor.secondary).multilineTextAlignment(.center)
                 ForEach(item.warnings, id:\.self) { Text($0).senkoType(.footnote).foregroundStyle(SenkoColor.secondary) }
@@ -128,7 +128,7 @@ struct ImagesLibraryView: View {
                         .senkoType(.footnote).padding(SenkoSpace.s16).frame(maxWidth: .infinity).background(SenkoColor.surface)
                 }
             }
-            .senkoNavigationTitle(Text("Images"))
+            .senkoNavigationTitle(Text("Photos"))
             .toolbar {
                 // An X like Voice, Camera and Files: every screen Home opens closes the same way.
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
@@ -212,7 +212,7 @@ struct ImagesLibraryView: View {
             Button("Delete", role: .destructive) { run { try await coordinator.delete(project.id); await refresh() }; deleting = nil }
             Button("Cancel", role: .cancel) { deleting = nil }
         } message: { project in Text("“\(project.title)” will be permanently deleted. The source file is unchanged.") }
-        .alert("Images", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .alert("Photos", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(error ?? "") }
     }

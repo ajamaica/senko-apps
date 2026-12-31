@@ -653,7 +653,7 @@ final class ImagesUITests: XCTestCase {
     private func openImages(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let production = app.buttons["home.production"]
         XCTAssertTrue(production.waitForExistence(timeout: 30), file: file, line: line); production.tap()
-        let images = app.descendants(matching: .any).matching(identifier: "production.kind").firstMatch.buttons["Images"]
+        let images = app.descendants(matching: .any).matching(identifier: "production.kind").firstMatch.buttons["Photos"]
         XCTAssertTrue(images.waitForExistence(timeout: 10), file: file, line: line); images.tap()
     }
 

@@ -367,8 +367,9 @@ private fun toolTitleRes(toolName: String): Int = when (toolName) {
     "sensors" -> R.string.perm_tool_sensors
     "nfc" -> R.string.perm_tool_nfc
     "shizuku_cli" -> R.string.perm_tool_shizuku_cli
-    // The office and image tools are named after their apps, in the app's language.
-    "images" -> R.string.home_images_title
+    // The office tools are named after their apps, in the app's language. The image tool keeps "Images": "Photos" is
+    // the device's photo library two rows away.
+    "images" -> R.string.perm_tool_images
     "documents" -> R.string.office_documents_title
     "slides" -> R.string.office_tab_slides
     "sheets" -> R.string.office_tab_sheets

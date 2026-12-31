@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_images_title">इमेज</string>
+    <string name="home_images_title">फ़ोटो</string>
+    <string name="perm_tool_images">इमेज</string>
     <string name="home_images_subtitle">इस डिवाइस पर फ़ोटो और लेयर वाली इमेज एडिट करें</string>
     <string name="images_size_range">चौड़ाई और ऊँचाई 1–16384 पिक्सेल के बीच होनी चाहिए।</string>
     <string name="images_undo">पहले जैसा करें</string>
@@ -943,7 +944,8 @@
     <string name="images_adjust_all_effects">सभी इफ़ेक्ट</string>
     <string name="images_adjust_back">वापस</string>
     <string name="images_adjust_ineligible">एडजस्ट करने के लिए कोई फ़ोटो या पिक्सेल लेयर चुनें।</string>
-    <string name="images_still_working">Images अभी काम कर रहा है। थोड़ी देर बाद फिर से कोशिश करें।</string>
+    <string name="images_erase_needs_pixels">मिटाने के लिए कोई पिक्सेल लेयर चुनें।</string>
+    <string name="images_still_working">फ़ोटो अभी काम कर रहा है। थोड़ी देर बाद फिर से कोशिश करें।</string>
     <string name="images_import_image">इमेज इंपोर्ट करें</string>
     <string name="images_new_image">नई इमेज</string>
     <string name="images_create">बनाएँ</string>

@@ -32,7 +32,7 @@ struct ImagesProjectScreen: View {
         .interactiveDismissDisabled()
         .task { openInbox() }
         .onChange(of: inbox) { _, _ in openInbox() }
-        .alert("Images", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .alert("Photos", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             // Nothing opened: there is no screen to stay on.
             Button("OK", role: .cancel) { if editor == nil { onClose() } }
         } message: { Text(error ?? "") }

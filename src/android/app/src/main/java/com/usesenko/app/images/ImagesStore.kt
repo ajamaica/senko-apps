@@ -29,6 +29,17 @@ class ImagesStore(private val root: File, private val openFolder: (() -> DocsFol
             require(clean != "." && clean != "..") { "Choose a different title." }
             return clean
         }
+        /** A title no project in [taken] has: [base], else "base 2", "base 3"… The base gives way to the number at the limit. */
+        fun uniqueTitle(base: String, taken: Collection<String>): String {
+            val used = taken.toSet()
+            var title = base; var number = 1
+            while (title in used) {
+                number += 1
+                val suffix = " $number"
+                title = base.take(80 - suffix.length).trimEnd() + suffix
+            }
+            return title
+        }
         fun readBounded(input: InputStream): ByteArray {
             val output = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(65536)

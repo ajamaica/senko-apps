@@ -760,4 +760,33 @@ class ImagesChromeTest {
         assertEquals("Image.png", ImagesExportRules.fileName("///", "png"))
         assertEquals("Image.png", ImagesExportRules.fileName(null, "png"))
     }
+
+    /** Crop offers the portrait ratios a phone photo is cut to, and ✓ keeps the pick on the new canvas. */
+    @Test fun cropRatiosIncludePortraitAndAPickIsKept() {
+        assertEquals(listOf("free", "original", "1x1", "4x3", "3x2", "16x9", "3x4", "2x3", "9x16"), ImagesCrop.aspects.map { it.key })
+        assertNull(ImagesCrop.ratio("free", 3024, 4032))
+        assertNull(ImagesCrop.ratio("5x7", 3024, 4032))
+        assertEquals(0.75, ImagesCrop.ratio("original", 3024, 4032)!!, 0.0)
+        assertEquals(9.0 / 16, ImagesCrop.ratio("9x16", 3024, 4032)!!, 0.0)
+        // 3,428 × 1,928 is a pixel off 16:9: the frame is still the whole canvas, with nothing to apply.
+        val kept = ImagesCrop.fresh(3428, 1928, "16x9")
+        assertEquals("16x9", kept.aspectKey)
+        assertEquals(16.0 / 9, kept.aspect!!, 0.0)
+        assertEquals(ImagesRect(0.0, 0.0, 3428.0, 1928.0), kept.rect)
+        assertFalse(ImagesCrop.canApply(kept, 3428, 1928))
+        val unknown = ImagesCrop.fresh(100, 100, "5x7")
+        assertEquals("free", unknown.aspectKey)
+        assertNull(unknown.aspect)
+    }
+
+    /** A second import of one name is numbered, inside the title limit. */
+    @Test fun importedTitlesAreToldApart() {
+        assertEquals("Photo", ImagesStore.uniqueTitle("Photo", emptyList()))
+        assertEquals("Photo 2", ImagesStore.uniqueTitle("Photo", listOf("Photo")))
+        assertEquals("Photo 3", ImagesStore.uniqueTitle("Photo", listOf("Photo", "Photo 2", "Photo 4")))
+        val long = "a".repeat(80)
+        val numbered = ImagesStore.uniqueTitle(long, listOf(long))
+        assertEquals(80, numbered.length)
+        assertTrue(numbered.endsWith("a 2"))
+    }
 }

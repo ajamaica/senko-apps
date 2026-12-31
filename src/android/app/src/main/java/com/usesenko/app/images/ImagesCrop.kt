@@ -32,10 +32,22 @@ object ImagesCrop {
     const val MARGIN = 1.0
     data class Aspect(val key: String, val ratio: Double?)
     /** The aspect menu, in order; `original` is the canvas's own ratio. Ids: `images.crop.aspect.<key>`. */
-    val aspects = listOf(Aspect("free", null), Aspect("original", null), Aspect("1x1", 1.0), Aspect("4x3", 4.0 / 3), Aspect("3x2", 3.0 / 2), Aspect("16x9", 16.0 / 9))
+    val aspects = listOf(Aspect("free", null), Aspect("original", null), Aspect("1x1", 1.0), Aspect("4x3", 4.0 / 3), Aspect("3x2", 3.0 / 2), Aspect("16x9", 16.0 / 9),
+        Aspect("3x4", 3.0 / 4), Aspect("2x3", 2.0 / 3), Aspect("9x16", 9.0 / 16))
 
-    /** The frame on the whole canvas, free aspect, 0° (opening the tool, ✕, and after ✓). */
-    fun fresh(width: Int, height: Int): ImagesCropDraft = ImagesCropDraft(ImagesRect(0.0, 0.0, width.toDouble(), height.toDouble()))
+    /** The width ÷ height [key] fixes on a canvas: null for Free (and an unknown key), the canvas's own for Original. */
+    fun ratio(key: String, width: Int, height: Int): Double? =
+        if (key == "original") width.toDouble() / max(height, 1) else aspects.firstOrNull { it.key == key }?.ratio
+
+    /**
+     * The frame on the whole canvas at 0°, free aspect (opening the tool, ✕, a revision from elsewhere). After ✓ the pick is
+     * kept ([key]), so the next crop of a set stays on the ratio. The frame is the whole canvas even when rounding left it a
+     * pixel off the ratio: nothing to apply until a handle moves.
+     */
+    fun fresh(width: Int, height: Int, key: String = "free"): ImagesCropDraft {
+        val ratio = ratio(key, width, height)
+        return ImagesCropDraft(ImagesRect(0.0, 0.0, width.toDouble(), height.toDouble()), aspect = ratio, aspectKey = if (ratio == null) "free" else key)
+    }
 
     /** The frame differs from the whole canvas at 0°: there is something to apply (or cancel). */
     fun dirty(draft: ImagesCropDraft, width: Int, height: Int): Boolean = draft.angle != 0.0 || abs(draft.rect.x) > 0.5 || abs(draft.rect.y) > 0.5 ||
@@ -59,7 +71,7 @@ object ImagesCrop {
 
     /** An aspect preset by key (`original` is the canvas's ratio; an unknown key is free). */
     fun setAspect(draft: ImagesCropDraft, key: String, width: Int, height: Int): ImagesCropDraft {
-        val ratio = if (key == "original") width.toDouble() / max(height, 1) else aspects.firstOrNull { it.key == key }?.ratio
+        val ratio = ratio(key, width, height)
         val fitted = ImagesCanvasGeometry.crop(draft.rect, width.toDouble(), height.toDouble(), ratio, draft.angle)
         return draft.copy(aspect = ratio, aspectKey = if (aspects.any { it.key == key }) key else "free", rect = fitted, base = fitted)
     }

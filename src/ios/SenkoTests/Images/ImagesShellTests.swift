@@ -176,7 +176,7 @@ final class ImagesShellTests: XCTestCase {
         model.busy = false
     }
 
-    private static let stillWorking = "Images is still working. Try again in a moment."
+    private static let stillWorking = "Photos is still working. Try again in a moment."
 
     // MARK: The bar
 

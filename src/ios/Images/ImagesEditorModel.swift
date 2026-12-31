@@ -58,7 +58,7 @@ final class ImagesEditorModel: Identifiable {
     @ObservationIgnored private(set) var adjustLayer: UInt64?
     /// The Adjust commit in flight: a second Done, or a tool switch racing it, waits for it instead of committing again.
     @ObservationIgnored var adjustCommit: Task<Bool, Never>?
-    /// Crop's open frame (nil outside the tool); `cropAspectKey` is the aspect menu's pick (free, original, 1x1, 4x3, 3x2, 16x9).
+    /// Crop's open frame (nil outside the tool); `cropAspectKey` is the aspect menu's pick (free, original, 1x1, 4x3, 3x2, 16x9, 3x4, 2x3, 9x16).
     var crop: ImagesCropDraft?
     var cropAspectKey = "free"
     @ObservationIgnored private var cropRevisionChanged = false
@@ -409,10 +409,11 @@ final class ImagesEditorModel: Identifiable {
             params["brush"] = .object(["shapeDynamics": .object(["enabled": .bool(true), "brushProjection": .bool(true)])])
         }
         // A photo that was added, text, a shape and a group hold no pixels to paint: the stroke gets a layer of its own
-        // above, as one step. The eraser has nothing to bring, so it is left to the engine, which says why not.
+        // above, as one step. The eraser has nothing to bring or to erase there, and says which layer it wants.
         let document = snapshot.document
-        if !erasing, ImagesPaintRules.needsOwnLayer(kind: document?.active?.kind, hasMask: document?.active?.hasMask ?? false,
+        if ImagesPaintRules.needsOwnLayer(kind: document?.active?.kind, hasMask: document?.active?.hasMask ?? false,
                 editsChannel: ImagesPaintRules.editsChannel(quickMask: document?.quickMask, target: document?.channels?.target.kind)) {
+            if erasing { error = String(localized: "Select a pixel layer to erase."); return }
             await run("layer.new.layer", expected: expected, then: [.init(id: "paint.stroke", params: params)],
                       as: ImagesPaintRules.historyLabel) // l10n-ok: an engine History label; History translates it
             return
@@ -585,7 +586,7 @@ final class ImagesEditorModel: Identifiable {
         // A confirmed delete must not be dropped because an (auto)save is running: wait for it.
         autosaveTask?.cancel()
         await waitUntilIdle()
-        guard !busy else { error = String(localized: "Images is still working. Try deleting again in a moment."); return false }
+        guard !busy else { error = String(localized: "Photos is still working. Try deleting again in a moment."); return false }
         busy = true
         defer { finishWork() }
         do {
@@ -746,7 +747,7 @@ final class ImagesEditorModel: Identifiable {
         while busy, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
     }
     /// The work outlasted `waitUntilIdle`: what waited on it says so rather than vanish.
-    func sayStillWorking() { error = String(localized: "Images is still working. Try again in a moment.") }
+    func sayStillWorking() { error = String(localized: "Photos is still working. Try again in a moment.") }
     /// Opens or updates the pending transform (nil closes it; `cancelPending`/`commitPending` say how).
     /// `keepFrame` leaves the staged frame up until the committed snapshot replaces it (no flash of the old pixels).
     func setPending(_ value: ImagesPendingTransform?, keepFrame: Bool = false) {

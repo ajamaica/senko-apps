@@ -490,7 +490,9 @@ class ImagesModel(internal val application: Application, private val storageRoot
             val pickedName = image.first
             val imported = PhotoCraftSession.importFile(bytes, pickedName ?: "image.png")
             native = imported
-            val name = runCatching { ImagesStore.title(pickedName?.substringBeforeLast('.') ?: "Imported image") }.getOrDefault("Imported image")
+            val picked = runCatching { ImagesStore.title(pickedName?.substringBeforeLast('.') ?: "Imported image") }.getOrDefault("Imported image")
+            // Two rows with one name tell nothing apart: a second "Imported photo" is "Imported photo 2".
+            val name = ImagesStore.uniqueTitle(picked, runCatching { store.list().map { it.title } }.getOrDefault(emptyList()))
             val savedBytes = imported.saveNative().bytes
             val project = store.create(savedBytes, name)
             publish(project, imported, true)
@@ -636,12 +638,18 @@ class ImagesModel(internal val application: Application, private val storageRoot
             .put("hardness",brushHardness.toDouble()).put("opacity",brushOpacity.toDouble()).put("flow",brushFlow.toDouble())
             .put("spacing",brushSpacing.toDouble()).put("smoothing",brushSmoothing.toDouble()).put("mode",brushBlend)
         // A photo that was added, text, a shape and a group hold no pixels to paint: the stroke gets a layer of its own
-        // above, as one step. The eraser has nothing to bring, so it is left to the engine, which says why not.
+        // above, as one step. The eraser has nothing to bring or to erase there, and says which layer it wants.
         val document = mutable.value.document
         val active = com.usesenko.app.images.ui.activeLayerJson(document)
         val editsChannel = ImagesPaintRules.editsChannel(document?.optBoolean("quickMask") == true,
             document?.optJSONObject("channels")?.optJSONObject("target")?.optString("kind"))
-        if (!erase && ImagesPaintRules.needsOwnLayer(active?.optString("kind")?.takeIf { it.isNotEmpty() }, active?.optBoolean("hasMask") == true, editsChannel)) {
+        if (ImagesPaintRules.needsOwnLayer(active?.optString("kind")?.takeIf { it.isNotEmpty() }, active?.optBoolean("hasMask") == true, editsChannel)) {
+            if (erase) {
+                error(runCatching { com.usesenko.app.i18n.LocaleWrap.localized(application).getString(com.usesenko.app.R.string.images_erase_needs_pixels) }
+                    .getOrDefault("Select a pixel layer to erase."))
+                done?.invoke(null)
+                return
+            }
             work(done) {
                 commitStepsNow(ImagesPaintRules.HISTORY_LABEL, listOf(JSONObject().put("id", "layer.new.layer").put("params", JSONObject()),
                     JSONObject().put("id", "paint.stroke").put("params", params)), commitFirst(draft))
@@ -1046,14 +1054,24 @@ class ImagesModel(internal val application: Application, private val storageRoot
     }
     /**
      * ✓: `image.crop` with the frame, deleting the pixels outside it, as one undo step. [draft] is the identity the frame was
-     * drawn on; a newer revision refuses it. The published revision resets the frame to the new canvas.
+     * drawn on; a newer revision refuses it. The published revision resets the frame to the new canvas; the aspect pick is
+     * then put back, and the view fitted: the one that framed the old image (a pan toward a corner, a zoom) would leave the
+     * result partly off the canvas.
      */
     fun applyCrop(draft: ImageIdentity?, done: ((ImageIdentity?) -> Unit)? = null) {
         val state = mutable.value
         val frame = state.crop?.let { d -> state.cropCanvas()?.let { (w, h) -> ImagesCrop.frame(d, w, h) } }
         if (frame == null || state.inspector != ImagesTools.Inspector.CROP) { done?.invoke(null); return }
-        run("image.crop", JSONObject().put("x", frame.x).put("y", frame.y).put("width", frame.width).put("height", frame.height)
-            .put("angle", frame.angle).put("deleteCroppedPixels", true), draft = draft, done = done)
+        val picked = state.crop?.aspectKey ?: "free"
+        work(done) {
+            runNow("image.crop", JSONObject().put("x", frame.x).put("y", frame.y).put("width", frame.width).put("height", frame.height)
+                .put("angle", frame.angle).put("deleteCroppedPixels", true), commitFirst(draft))
+            mutable.update { s ->
+                val canvas = s.cropCanvas()
+                if (s.inspector != ImagesTools.Inspector.CROP || canvas == null) s else s.copy(crop = ImagesCrop.fresh(canvas.first, canvas.second, picked))
+            }
+            canvasZoom = 1f; canvasPanX = 0f; canvasPanY = 0f
+        }
     }
     /** Resizes the canvas. `draft` is the identity the Image Size dialog was opened on; a newer revision rejects it. */
     fun resize(width: Int, height: Int, draft: ImageIdentity?) {
@@ -1461,7 +1479,7 @@ class ImagesModel(internal val application: Application, private val storageRoot
 
     private fun stillWorking(): String =
         runCatching { com.usesenko.app.i18n.LocaleWrap.localized(application).getString(com.usesenko.app.R.string.images_still_working) }
-            .getOrDefault("Images is still working. Try again in a moment.")
+            .getOrDefault("Photos is still working. Try again in a moment.")
 
     /**
      * Tests only: [json] runs on the engine behind the model's back, so the model's revision goes stale; with [show] it is

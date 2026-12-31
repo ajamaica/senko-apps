@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Crop54
 import androidx.compose.material.icons.outlined.Crop169
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.CropOriginal
+import androidx.compose.material.icons.outlined.CropPortrait
 import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material.icons.outlined.IndeterminateCheckBox
 import androidx.compose.material.icons.outlined.PanoramaFishEye
@@ -335,7 +336,8 @@ private fun Move(model: ImagesModel, labels: Boolean) {
 }
 
 private val cropIcons = mapOf("free" to Icons.Outlined.CropFree, "original" to Icons.Outlined.CropOriginal, "1x1" to Icons.Outlined.CropSquare,
-    "4x3" to Icons.Outlined.Crop54, "3x2" to Icons.Outlined.Crop32, "16x9" to Icons.Outlined.Crop169)
+    "4x3" to Icons.Outlined.Crop54, "3x2" to Icons.Outlined.Crop32, "16x9" to Icons.Outlined.Crop169,
+    "3x4" to Icons.Outlined.CropPortrait, "2x3" to Icons.Outlined.CropPortrait, "9x16" to Icons.Outlined.CropPortrait)
 
 /** The aspect option's title: Free, Original, or the ratio ("4:3"). */
 @Composable
@@ -345,7 +347,7 @@ private fun cropAspectTitle(key: String): String = when (key) {
     else -> key.split("x").let { stringResource(R.string.images_crop_ratio, it[0].toInt(), it[1].toInt()) }
 }
 
-/** Crop's options: the aspect menu (Free / Original / 1:1 / 4:3 / 3:2 / 16:9), then the frame's size in pixels. */
+/** Crop's options: the aspect menu (Free / Original / 1:1 / 4:3 / 3:2 / 16:9 / 3:4 / 2:3 / 9:16), then the frame's size in pixels. */
 @Composable
 private fun CropOptions(state: ImagesState, model: ImagesModel) {
     val draft = state.crop ?: return
