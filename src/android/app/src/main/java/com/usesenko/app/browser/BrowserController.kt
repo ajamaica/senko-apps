@@ -652,7 +652,9 @@ class BrowserUseManager(
             for (i in 0 until array.length()) values.add(array.optString(i))
         }
         sample()
-        repeat(count) {
+        for (scroll in 1..count) {
+            // The person pays on this page now; the pool withholds what was collected.
+            if (isHeld()) break
             // Collecting always walks down the page itself; the item selector says what to read.
             evaluate(BrowserUseJS.scroll(ScrollDirection.DOWN, input.amount ?: 500, null))
             delay(250)

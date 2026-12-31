@@ -162,6 +162,18 @@ class CheckoutHoldTest {
         assertFalse(mark.isSet)
     }
 
+    @Test fun aLongScrollStopsAtTheTap() {
+        val pool = shopPool()
+        var scrolls = 0
+        pool.page.onScript = { script ->
+            if (!script.contains("querySelectorAll(\".item\")") && ++scrolls == 2) pool.showCheckout("https://shop.example.com/pay")
+            "\"[]\""
+        }
+        val result = runBlocking { pool.execute(BrowserActionInput(BrowserAction.SCROLL_AND_COLLECT, itemSelector = ".item", scrollCount = 6)) }
+        assertEquals(CheckoutHold.LEFT_OUT, result.text)
+        assertEquals(2, scrolls)
+    }
+
     /** Refused or still waiting for the tab at the tap, an action leaves no mark: the page's links stay the person's. */
     @Test fun aRefusedActionDoesNotMarkTheTabAsDrivenBySenko() = runBlocking {
         val pool = shopPool()
