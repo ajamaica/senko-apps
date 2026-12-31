@@ -1,6 +1,9 @@
 package com.usesenko.app.browser
 
-/** A page-world layout summary, independent of native browser lifecycle. */
+/**
+ * A page-world layout summary, independent of native browser lifecycle. A card or password field shows `val=(hidden)`,
+ * never its value (`BrowserUseJS.FIELD_RULES`).
+ */
 internal object BrowserSnapshot {
     fun script(maxDepth: Int): String = """
         (function() {
@@ -9,6 +12,8 @@ internal object BrowserSnapshot {
             var controls = ['INPUT','TEXTAREA','BUTTON','SELECT'];
             var media = ['VIDEO','CANVAS','IFRAME'];
             var semantic = controls.concat(media, ['IMG','SVG','A']);
+            ${BrowserUseJS.FORM_RULES}
+            ${BrowserUseJS.FIELD_RULES}
             function visible(element) {
                 var style = getComputedStyle(element), box = element.getBoundingClientRect();
                 return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0' && box.width >= 8 && box.height >= 8;
@@ -110,7 +115,8 @@ internal object BrowserSnapshot {
                 if (content.tagName === 'IMG') result.img = content.naturalWidth + 'x' + content.naturalHeight + ' ' + content.src.slice(0, 120);
                 if (['INPUT','TEXTAREA','SELECT'].indexOf(element.tagName) >= 0) {
                     result.input = element.type || element.tagName.toLowerCase();
-                    if (element.value) result.input += ' val=' + element.value.slice(0, 60);
+                    var value = readableValue(element);
+                    if (value) result.input += ' val=' + value;
                     if (element.placeholder) result.input += ' ph=' + element.placeholder.slice(0, 60);
                 }
                 result.rect = Math.round(box.x) + ',' + Math.round(box.y) + ' ' + Math.round(box.width) + 'x' + Math.round(box.height);

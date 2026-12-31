@@ -6,10 +6,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The submit-intent, form, fill and Enter JavaScript is the same on both platforms (final review I3). Android's runs only
+ * The submit-intent, form, field, fill and Enter JavaScript is the same on both platforms (final review I3). Android's runs only
  * in instrumented tests, which CI compiles but doesn't run, so this JVM test pins it to iOS's, whose
  * BrowserFormScriptTests do run the fixture cases (src/shared/browser/fixtures/submit-intent-cases.json) in CI. It reads
- * the four `Shared` blocks from src/ios/SenkoBrowser/BrowserPageScripts.swift as Swift builds them: the closing `"""`
+ * the five `Shared` blocks from src/ios/SenkoBrowser/BrowserPageScripts.swift as Swift builds them: the closing `"""`
  * line's indentation stripped from every line, and the Swift `\\` escape read as `\`.
  */
 class BrowserScriptsParityTest {
@@ -43,6 +43,8 @@ class BrowserScriptsParityTest {
         assertEquals("BrowserUseJS.$name must match iOS's Shared.$name; change both together", swiftBlock(name), kotlinBlock(kotlin))
 
     @Test fun formRulesMatchIos() = same("formRules", BrowserUseJS.FORM_RULES)
+
+    @Test fun fieldRulesMatchIos() = same("fieldRules", BrowserUseJS.FIELD_RULES)
 
     @Test fun fillRulesMatchIos() = same("fillRules", BrowserUseJS.FILL_RULES)
 
