@@ -797,7 +797,7 @@
   "route-21": {
     "scheme": "weixin",
     "user": "VIEW_INTENT",
-    "agent": "VIEW_INTENT"
+    "agent": "BLOCK"
   },
   "route-22": {
     "scheme": "wechat",

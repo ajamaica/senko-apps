@@ -111,10 +111,15 @@ extension BrowserTabPool {
         // 1. Tab actions.
         switch input.action {
         case .newTab:
+            let end = beginFrontAgentAction()
+            defer { end() }
             if let refused = Self.newTabSchemeRefusal(input.url) { return refused }
             if Self.isBlankPage(input.url) { return newTab(url: nil, forAgent: true, restoreSaved: false) }
             return newTab(url: input.url)
-        case .closeTab: return closeTab(id: input.tabId ?? selectedTabId)
+        case .closeTab:
+            let end = beginFrontAgentAction()
+            defer { end() }
+            return closeTab(id: input.tabId ?? selectedTabId)
         case .listTabs: return listTabs()
         default: break
         }
@@ -142,7 +147,11 @@ extension BrowserTabPool {
         tabs[i].graceTask = nil
         tabs[i].lastActivity = Date()
         if selectedTabId != target { selectedTabId = target }
+        // Held, not looked up again at the end: a dead tab is replaced meanwhile.
+        let driven = tabs[i].manager
+        let endAgentAction = driven.beginAgentAction()
         defer {
+            endAgentAction()
             touch(target)
             armGrace(target)
         }
@@ -181,9 +190,10 @@ extension BrowserTabPool {
         }
         defer { serialGate.release(link, tabId: target) }
 
-        // 8. The tab may have gone while waiting.
+        // 8. The tab may have gone while waiting. Ids are reused, so one with this id can be another tab: the action
+        //    was not meant for its page, and only `driven` is marked as Senko's.
         if takePreempted(target) { return Self.reclaimed(target) }
-        guard let manager = tab(target)?.manager else {
+        guard let manager = tab(target)?.manager, manager === driven else {
             return .error("Browser tab \(target) was closed. Use list_tabs to see the open tabs.")
         }
 

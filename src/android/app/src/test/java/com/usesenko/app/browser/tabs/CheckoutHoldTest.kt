@@ -50,6 +50,30 @@ class CheckoutHoldTest {
         assertEquals(before, pool.run(BrowserAction.LIST_TABS))
     }
 
+    /** Refused or still waiting for the tab at the tap, an action leaves no mark: the page's links stay the person's. */
+    @Test fun aRefusedActionDoesNotMarkTheTabAsDrivenBySenko() = runBlocking {
+        val pool = shopPool()
+        val lanes = BrowserTabLanes(60_000)
+        ChatVmHarness.set(pool, "lanes", lanes)
+        ChatVmHarness.set(pool, "confirmer", FakeBrowserConfirmer())
+        val gate = CompletableDeferred<Unit>()
+        val ahead = async { lanes.hold(0) { gate.await() } }
+        yield()
+        val action = async { pool.execute(BrowserActionInput(BrowserAction.SCREENSHOT)) }
+        var filled = false
+        val fill = async { pool.inLane(0) { filled = true } }
+        yield()
+        pool.showCheckout("https://shop.example.com/pay")
+        gate.complete(Unit)
+        ahead.await()
+        assertEquals(held, action.await())
+        fill.await()
+        assertFalse("the fill never ran", filled)
+        for (next in BrowserAction.entries) pool.execute(BrowserActionInput(next))
+        assertFalse(pool.tabs.value.single().activity.driven)
+        assertFalse(pool.isAgentBusy)
+    }
+
     /** The result of an action under way at the tap may show the page, also when the person has written again since. */
     @Test fun anActionUnderWayAtTheTapAnswersTheHold() = runBlocking {
         for (answered in listOf(false, true)) {
