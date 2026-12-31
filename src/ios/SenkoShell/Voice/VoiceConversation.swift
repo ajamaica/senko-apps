@@ -29,6 +29,8 @@ final class VoiceConversation: ObservableObject {
         var assistantBusy = false
         var assistantError: String?
         var sceneActive = true
+        /// The chat's browser covers the chat: what is said there is not for Senko.
+        var browserOpen = false
         var inputIsEmpty = true
         var outputIdle = true
         /// The `voice.conversational` setting.
@@ -84,6 +86,7 @@ final class VoiceConversation: ObservableObject {
         let old = context
         context = new
         if isRunning, new.conversationSetting != old.conversationSetting || !new.hostCanSend { pause() }
+        if isRunning, new.browserOpen { pause() }
         if new.assistantBusy, isWaitingForReply {
             replyStarted = true
             cancelReplyWatchdog()
@@ -273,7 +276,7 @@ final class VoiceConversation: ObservableObject {
 
     // MARK: Listening again
 
-    private var canStart: Bool { !context.assistantBusy && context.outputIdle && context.sceneActive }
+    private var canStart: Bool { !context.assistantBusy && context.outputIdle && context.sceneActive && !context.browserOpen }
 
     private func startCapture() {
         guard canStart else { return }

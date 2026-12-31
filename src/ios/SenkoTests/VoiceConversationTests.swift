@@ -124,6 +124,22 @@ final class VoiceConversationTests: XCTestCase {
         XCTAssertFalse(vm.conversationalCapture)
     }
 
+    func testOpeningTheBrowserPausesAndKeepsTheMicOff() async {
+        await listen()
+        var covered = chat()
+        covered.browserOpen = true
+        conversation.update(covered)
+        XCTAssertFalse(conversation.isRunning)
+        XCTAssertFalse(h.engine.isRunning)
+        XCTAssertEqual(output.mutes, 0, "replies still speak later")
+        await listen()
+        XCTAssertFalse(conversation.isRunning, "nothing starts it behind the page")
+        conversation.update(chat())
+        XCTAssertFalse(conversation.isRunning, "the person starts it again")
+        await listen()
+        XCTAssertTrue(conversation.isRunning)
+    }
+
     // MARK: Turns
 
     func testAFinalUtteranceStopsListeningAndSendsTheTrimmedText() async {

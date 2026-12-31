@@ -620,6 +620,38 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         model.close()
     }
 
+    /// A voice conversation listens on after the reply that shows the card. What it hears while the shop's page is open
+    /// was said to someone else: it starts no turn and does not end the hold.
+    func testSpeechOverheardWhileThePageIsOpenIsNotSent() async {
+        let language = SavedVoiceLanguage()
+        defer { language.restore() }
+        let voice = VoiceHarness()
+        let conversation = VoiceConversation(input: voice.viewModel, output: RecordingOutput())
+        var context = VoiceConversation.Context(hostCanSend: true)
+        conversation.update(context)
+        conversation.voiceTap()
+        await voiceTestYield()
+        XCTAssertTrue(conversation.isRunning)
+        h.vm.showCheckout(checkout)
+        // The words land before the panel has seen the browser open.
+        voice.viewModel.setTranscript("yes, go ahead")
+        conversation.utteranceFinished(setInput: { _ in }, send: { text in
+            self.h.vm.sendSpoken(text, browserOpen: true) { self.h.vm.send(byPerson: true) }
+        })
+        XCTAssertTrue(h.vm.checkoutHold)
+        XCTAssertFalse(h.vm.isProcessing)
+        XCTAssertTrue(h.vm.messages.isEmpty)
+        XCTAssertFalse(conversation.isRunning)
+
+        context.browserOpen = false
+        conversation.update(context)
+        h.provider.script(.reply(S.text("done") + [S.endTurn]))
+        XCTAssertTrue(h.vm.sendSpoken("yes, I paid", browserOpen: false) { self.h.vm.send(byPerson: true) })
+        XCTAssertFalse(h.vm.checkoutHold)
+        let finished = await h.waitUntil(timeout: 20) { !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+    }
+
     func testStopEndsACheckoutTakeoverWithoutANote() async throws {
         h.vm.isProcessing = true
         h.vm.showCheckout(checkout)

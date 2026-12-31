@@ -11,6 +11,7 @@ struct InlineVoiceInputView: View {
     private let conversationContext: (() -> ConversationContext)?
     private let assistantBusy: Bool
     private let assistantError: String?
+    private let browserOpen: Bool
     private let onConversationSend: ((String) -> Bool)?
 
     @StateObject private var conversation: VoiceConversation
@@ -36,7 +37,8 @@ struct InlineVoiceInputView: View {
 
     init(viewModel: VoiceInputViewModel, inputText: Binding<String>, onPasteImage: ((UIImage) -> Void)? = nil,
          onPasteFile: ((URL) -> Void)? = nil, conversationContext: (() -> ConversationContext)? = nil,
-         assistantBusy: Bool = false, assistantError: String? = nil, onConversationSend: ((String) -> Bool)? = nil) {
+         assistantBusy: Bool = false, assistantError: String? = nil, browserOpen: Bool = false,
+         onConversationSend: ((String) -> Bool)? = nil) {
         self.viewModel = viewModel
         _inputText = inputText
         self.onPasteImage = onPasteImage
@@ -44,6 +46,7 @@ struct InlineVoiceInputView: View {
         self.conversationContext = conversationContext
         self.assistantBusy = assistantBusy
         self.assistantError = assistantError
+        self.browserOpen = browserOpen
         self.onConversationSend = onConversationSend
         _conversation = StateObject(wrappedValue: VoiceConversation(input: viewModel))
     }
@@ -57,7 +60,7 @@ struct InlineVoiceInputView: View {
     private var context: VoiceConversation.Context {
         VoiceConversation.Context(
             assistantBusy: assistantBusy, assistantError: assistantError, sceneActive: scenePhase == .active,
-            inputIsEmpty: inputText.isEmpty,
+            browserOpen: browserOpen, inputIsEmpty: inputText.isEmpty,
             outputIdle: !output.isReadingAloud && !player.isPlaying && !player.isSynthesizing,
             conversationSetting: conversationSetting, hostCanSend: onConversationSend != nil)
     }
