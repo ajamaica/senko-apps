@@ -74,7 +74,8 @@ class CheckoutLooksTest {
         val cut = texts.filter { node ->
             val layout = mutableListOf<TextLayoutResult>()
             node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
-            layout.single().didOverflowHeight || node.boundsInRoot.height < layout.single().multiParagraph.height - 1
+            // Not didOverflowHeight, which is also true for a name that ends in an ellipsis.
+            node.boundsInRoot.height < layout.single().multiParagraph.height - 1
         }.map { it.config.getOrNull(SemanticsProperties.Text).toString() }
         assertEquals(emptyList<String>(), cut)
         assertTrue("the prices are among them", texts.any { "500" in it.config.getOrNull(SemanticsProperties.Text).toString() })
