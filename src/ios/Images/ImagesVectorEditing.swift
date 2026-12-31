@@ -249,7 +249,7 @@ extension ImagesEditorModel {
 extension ImagesEditorModel {
     static let cropAspects: [(key: String, ratio: Double?, symbol: String)] = [
         ("free", nil, "crop"), ("original", nil, "photo"), ("1x1", 1, "square"),
-        ("4x3", 4.0 / 3, "rectangle.ratio.4.to.3"), ("3x2", 3.0 / 2, "rectangle.landscape"), ("16x9", 16.0 / 9, "rectangle.ratio.16.to.9"),
+        ("4x3", 4.0 / 3, "rectangle.ratio.4.to.3"), ("3x2", 3.0 / 2, "rectangle"), ("16x9", 16.0 / 9, "rectangle.ratio.16.to.9"),
         ("3x4", 3.0 / 4, "rectangle.ratio.3.to.4"), ("2x3", 2.0 / 3, "rectangle.portrait"), ("9x16", 9.0 / 16, "rectangle.ratio.9.to.16")]
 
     /// The width ÷ height an aspect pick fixes on a canvas: nil for Free (and an unknown key), the canvas's own for Original.
