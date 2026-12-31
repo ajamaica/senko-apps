@@ -111,6 +111,7 @@ import com.usesenko.app.browser.BrowserTabPool
 import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.ui.chat.sendPersonMessage
 import com.usesenko.app.ui.chat.dismissBrowserSheet
+import com.usesenko.app.ui.chat.sendSpoken
 import org.junit.Assert.assertFalse
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -2113,5 +2114,22 @@ class ChatSendContractTest {
         settle(vm)
         assertFalse(home.checkoutHold.isSet)
         assertTrue(own.checkoutHold.isSet)
+    }
+
+    /** "OK" heard under the pay page is not the person's answer. */
+    @Test fun `CH7 the voice conversation sends nothing while the browser covers the chat`() {
+        val provider = FakeProvider()
+        val vm = vm(provider)
+        val hold = heldPool(vm).checkoutHold
+        main.onMain { vm.sendSpoken("ok", browserCovers = true, vm::sendPersonMessage) }
+        settle(vm)
+        assertTrue(hold.isSet)
+        assertTrue(provider.requests.isEmpty())
+        assertTrue(vm._messages.value.isEmpty())
+
+        main.onMain { vm.sendSpoken("I paid", browserCovers = false, vm::sendPersonMessage) }
+        settle(vm)
+        assertFalse(hold.isSet)
+        assertEquals("I paid", provider.requests.single().lastUserText)
     }
 }

@@ -247,7 +247,11 @@ private fun ComposerCard(
             VoiceModePrefs.isVoiceActive -> key(sessionId) {
                 val error by viewModel.error.collectAsState()
                 val messages by viewModel.uiMessages.collectAsState()
+                val browserShown by viewModel.showBrowserSheet.collectAsState()
+                // The browser's own Ask panel is over the page, so its composer is not covered.
+                val inBrowser = LocalCardBrowserOpener.current != null
                 InlineVoiceInputPanel(
+                    covered = browserShown && !inBrowser,
                     providerRepository = providerRepository,
                     inputText = text,
                     onInputTextChange = {
@@ -257,7 +261,7 @@ private fun ComposerCard(
                     ensureMicPermission = hooks.ensureMicPermission,
                     assistantBusy = streaming,
                     assistantError = ChatRows.voiceError(error, messages),
-                    onConversationSend = { spoken -> if (!viewModel.isStreaming.value && spoken.isNotBlank()) hooks.performSendOrEnqueue(spoken) },
+                    onConversationSend = { viewModel.sendSpoken(it, browserCovers = viewModel.showBrowserSheet.value && !inBrowser, hooks.performSendOrEnqueue) },
                     // Correction grounding reads the full history, not the loaded window.
                     conversationContextProvider = { VoiceCorrection.buildConversationContext(context, viewModel.messages.value) },
                 )

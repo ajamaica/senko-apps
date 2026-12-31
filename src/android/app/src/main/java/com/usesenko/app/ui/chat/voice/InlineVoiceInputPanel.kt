@@ -146,6 +146,8 @@ fun InlineVoiceInputPanel(
     modifier: Modifier = Modifier,
     assistantBusy: Boolean = false,
     assistantError: String? = null,
+    /** The chat's browser is over this panel: the conversation pauses and the microphone stays off. */
+    covered: Boolean = false,
     onConversationSend: (String) -> Unit = {},
     conversationContextProvider: () -> com.usesenko.app.speech.correction.ConversationContext = {
         com.usesenko.app.speech.correction.ConversationContext.EMPTY
@@ -164,6 +166,7 @@ fun InlineVoiceInputPanel(
     val turnGate = remember { com.usesenko.app.speech.VoiceTurnGate() }
     val latestSend by rememberUpdatedState(onConversationSend)
     val latestBusy by rememberUpdatedState(assistantBusy)
+    val latestCovered by rememberUpdatedState(covered)
     val speaking by com.usesenko.app.speech.VoiceOutputState.isSpeaking.collectAsState()
     val synthesizing by com.usesenko.app.speech.VoiceOutputState.isSynthesizing.collectAsState()
     var liveHypothesis by remember { mutableStateOf("") }
@@ -263,6 +266,7 @@ fun InlineVoiceInputPanel(
     }
 
     fun startCapture() {
+        if (latestCovered) return
         // A session someone else owns must keep its turn, and startRecording would ignore this one.
         if (SpeechRecognitionManager.state.value != RecognitionState.IDLE) return
         SpeechRecognitionManager.conversationalCapture = conversational
@@ -370,6 +374,7 @@ fun InlineVoiceInputPanel(
         val autoStart = conversational && enteredVoiceExplicitly && inputText.isBlank() && !latestBusy
         if (autoStart) startCaptureWithPermission()
     }
+    LaunchedEffect(covered) { if (covered) pauseConversation() }
     LaunchedEffect(assistantBusy) {
         if (waitingForReply && assistantBusy) replyStarted = true
     }

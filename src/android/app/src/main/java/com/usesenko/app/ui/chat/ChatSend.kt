@@ -46,6 +46,15 @@ fun ChatViewModel.sendPersonMessage(text: String) =
     // The own pool only if it exists: a message alone doesn't create the chat's browser.
     sendComposed(text, (borrowedBrowserTabPool ?: _browserTabPoolRef)?.checkoutHold?.tap)
 
+/**
+ * What the hands-free voice conversation heard, handed to [send]. Dropped while the chat's browser covers the composer
+ * ([browserCovers]): nobody sees it listening there, and a word overheard would end the checkout hold.
+ */
+internal fun ChatViewModel.sendSpoken(spoken: String, browserCovers: Boolean, send: (String) -> Unit) {
+    if (browserCovers || _isStreaming.value || spoken.isBlank()) return
+    send(spoken)
+}
+
 private fun ChatViewModel.sendComposed(text: String, checkoutTap: CheckoutHold.Tap?) {
     var outgoing = text
     if (!_isStreaming.value && text.isNotBlank() && pendingCardActionNotes.isNotEmpty()) {
