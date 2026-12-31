@@ -70,7 +70,13 @@ class BrowserTabPool(private val context: Context) {
         var inUseGraceJob: Job? = null,
         /** In the constructor so the copy [releaseTabs] makes keeps the same one. */
         val activity: BrowserAgentActivity = BrowserAgentActivity(),
-    )
+    ) {
+        /** The person touched the page: it is theirs, and in use. */
+        fun personTouched() {
+            activity.personTouched()
+            lastActivityDate = Date()
+        }
+    }
     data class DownloadUiState(val filename: String, val progress: Float)
     enum class DownloadState { DOWNLOADING, COMPLETED, FAILED }
     data class DownloadEntry(
@@ -319,9 +325,11 @@ class BrowserTabPool(private val context: Context) {
         tabState.value = tabState.value.map { it.inUseGraceJob?.cancel(); it.copy(inUse = false, inUseGraceJob = null) }
     }
 
+    /** Drops the tabs idle past the user's limit, never the one the person is paying on. */
     fun evictIdleTabs() {
+        val paying = selection.value.takeIf { checkoutHold.isSet }
         val cutoff = System.currentTimeMillis() - idleTimeoutMinutes * 60_000L
-        val expired = tabState.value.filter { !it.inUse && it.lastActivityDate.time <= cutoff }
+        val expired = tabState.value.filter { !it.inUse && it.id != paying && it.lastActivityDate.time <= cutoff }
         expired.forEach { it.inUseGraceJob?.cancel() }
         tabState.value = tabState.value - expired.toSet()
         persist()

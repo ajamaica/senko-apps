@@ -3,6 +3,7 @@ package com.usesenko.app.browser
 import android.content.Context
 import android.webkit.ValueCallback
 import android.webkit.WebView
+import com.usesenko.app.testing.MemoryPreferences
 import com.usesenko.app.ui.chat.ChatVmHarness
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.Date
 
 /** Between "Pay in browser" and the person's next message Senko doesn't act on, or see, the pool's pages. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,6 +61,7 @@ class CheckoutHoldTest {
         ChatVmHarness.set(pool, "checkoutHold", CheckoutHold())
         ChatVmHarness.set(pool, "lanes", BrowserTabLanes(60_000))
         ChatVmHarness.set(pool, "confirmer", FakeBrowserConfirmer())
+        ChatVmHarness.set(pool, "preferences", MemoryPreferences())
         // As createTab wires them.
         manager.isAgentDriving = { isAgentDriven(tab.activity) }
         manager.isHeld = { pool.checkoutHold.isSet }
@@ -102,6 +105,24 @@ class CheckoutHoldTest {
             "\"page text\""
         }
         assertTrue(pool.run(BrowserAction.GET_TEXT).text.contains("Empty the cart?"))
+    }
+
+    @Test fun theIdleSweepKeepsTheTabThePersonIsPayingOn() {
+        val pool = shopPool()
+        fun idle() { pool.tab.lastActivityDate = Date(0) }
+        pool.showCheckout("https://shop.example.com/pay")
+        idle()
+        pool.evictIdleTabs()
+        assertEquals(1, pool.tabs.value.size)
+
+        pool.checkoutHold.tap?.end()
+        idle()
+        pool.tab.personTouched()
+        pool.evictIdleTabs()
+        assertEquals("the person is using it", 1, pool.tabs.value.size)
+        idle()
+        pool.evictIdleTabs()
+        assertEquals("idle, with no hold", 0, pool.tabs.value.size)
     }
 
     /** Refused or still waiting for the tab at the tap, an action leaves no mark: the page's links stay the person's. */
