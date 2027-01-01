@@ -26,19 +26,16 @@ import kotlinx.coroutines.launch
 class SlidesFlowTest {
     @get:Rule val rule = createAndroidComposeRule<DeckActivity>()
 
-    private val model get() = DeckModel.get(rule.activity.application)
+    // From the app, not the rule's activity: a test that deletes its deck finishes that, and may have destroyed it by cleanup.
+    private val model get() = DeckModel.get(InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as android.app.Application)
     private val created = mutableListOf<DeckModel.Project>()
 
     private fun settle() = rule.waitUntil(20_000) { !model.busy }
 
     /** DeckModel is a process singleton: every test starts with nothing open and nothing in flight. */
     private fun closeOpenDeck() {
-        // Not the rule's waits: they ask for its activity, which a test that deleted its deck may have destroyed by now.
-        fun until(what: String, condition: () -> Boolean) {
-            org.junit.Assert.assertNotNull("timed out waiting for $what", com.usesenko.app.office.editor.waitFor(20_000) { if (condition()) true else null })
-        }
-        until("the model to settle") { !model.busy }
-        if (model.opened) { InstrumentationRegistry.getInstrumentation().runOnMainSync { model.back() }; until("the deck to close") { !model.busy && !model.opened } }
+        settle()
+        if (model.opened) { rule.runOnUiThread { model.back() }; rule.waitUntil(20_000) { !model.busy && !model.opened } }
     }
 
     @Before fun fresh() = closeOpenDeck()
