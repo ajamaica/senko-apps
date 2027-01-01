@@ -132,8 +132,10 @@ waveforms, file stacks and restrained line icons. Give each example a believable
 result and a small story: a brief becomes slides, a project budget adds up,
 a studio idea becomes a website.
 
-The website’s eight examples are authored illustrations, not evidence of a live
-app execution. Preserve that distinction when reusing them. For store campaigns,
+The eight examples are pictured as photographs of paper models: all eight on the
+website, and six (Sheets, Docs, Photos, Slides, Websites, Organize) in the apps’
+onboarding. They are made pictures, not evidence of a live app execution, and
+contain no text. Preserve that distinction when reusing them. For store campaigns,
 use actual native captures to demonstrate the app, with graphic composition around
 them. Any fabricated example data should be identified in campaign source notes.
 Do not draw fictional controls into a captured app screen.
@@ -141,6 +143,7 @@ Do not draw fictional controls into a captured app screen.
 Avoid lifestyle-photo hero sections, stock imagery, generic robot graphics,
 repeated sparkle symbols, and vague claims that Senko can do everything. Photos
 inside a genuine photo-editing task or a user’s document can still be content.
+The paper-model photographs are made for Senko and are not stock imagery.
 For integrations and device features, check platform scope in
 [FEATURE_MAP.md](../../FEATURE_MAP.md). In particular, keep iCloud Apple-specific, qualify local models by device compatibility,
 and preserve the distinction between Android scheduled tasks and iPhone Shortcuts.
@@ -155,7 +158,8 @@ comparison scrubber, or decorative countdown.
 The approved web demos use passes up to 5.2 seconds, followed by 1.6 seconds at
 rest. They repeat only while visible, provide Stop/Replay, stop when the tab is
 hidden, and pause on user edits. Reduced motion presents static, complete content.
-These timings describe marketing previews; native task progress must follow real
+A photograph of a paper model stays still; in onboarding only the card around it
+enters. These timings describe marketing previews; native task progress must follow real
 state and never loop to imply work that is not happening.
 
 Choose the motion implementation appropriate to the existing platform. The
