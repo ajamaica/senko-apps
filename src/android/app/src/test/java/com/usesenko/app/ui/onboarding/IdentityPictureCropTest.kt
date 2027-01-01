@@ -32,6 +32,15 @@ class IdentityPictureCropTest {
     }
 
     @Test
+    fun `the picture box takes the room it is offered between its widest and tallest shape`() {
+        // 300 wide: 150 tall at the widest shape, 200 at the tallest.
+        assertEquals(150, identityPictureHeight(300, null))
+        assertEquals(150, identityPictureHeight(300, 90))
+        assertEquals(180, identityPictureHeight(300, 180))
+        assertEquals(200, identityPictureHeight(300, 400))
+    }
+
+    @Test
     fun `each of the six pictures has a focus inside it`() {
         assertEquals(6, IdentityPictureFocus.size)
         assertTrue(IdentityPictureFocus.all { it > 0f && it < 1f })

@@ -1502,6 +1502,8 @@ struct SenkoIntroduction: View {
                         .buttonStyle(.senko(.secondary, size: .compact)).fixedSize(horizontal: true, vertical: false)
                 }
             }.padding(.horizontal, 28).frame(maxWidth: 600)
+            // The page is at least as tall as the window, so its two cards know how much room they have.
+            GeometryReader { window in
             ScrollView {
                 VStack(spacing: 24) {
                     VStack(alignment: .leading, spacing: 12) {
@@ -1514,6 +1516,8 @@ struct SenkoIntroduction: View {
                     IdentityIntroductionScene(page: step, paired: Self.pairsExamples(sideRail: sideRail, at: dynamicTypeSize))
                 }.padding(.horizontal, 28).padding(.vertical, 20)
                     .frame(maxWidth: 600).frame(maxWidth: .infinity)
+                    .frame(minHeight: window.size.height, alignment: .top)
+            }
             }
             .id(step)
             .transition(reduceMotion ? .identity : .opacity)
@@ -1605,7 +1609,7 @@ private struct IdentityExample: View {
                 }
                 // The shorter card of a pair grows here, which keeps both pictures on one line.
                 Spacer(minLength: SenkoSpace.s12)
-                picture(shape: IdentityPictureCrop.pairedShape)
+                picture(shapes: IdentityPictureCrop.pairedShape...IdentityPictureCrop.pairedShape)
             }
             .padding(SenkoSpace.s16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
@@ -1616,7 +1620,7 @@ private struct IdentityExample: View {
                     Spacer(minLength: SenkoSpace.s12)
                     example
                 }
-                picture(shape: IdentityPictureCrop.shape)
+                picture(shapes: IdentityPictureCrop.tallShape...IdentityPictureCrop.shape)
             }
             .padding(22).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1627,26 +1631,26 @@ private struct IdentityExample: View {
             .foregroundStyle(SenkoColor.ink.opacity(0.7))
     }
 
-    private func picture(shape: CGFloat) -> some View {
-        IdentityPicture(kind: kind, shape: shape)
+    private func picture(shapes: ClosedRange<CGFloat>) -> some View {
+        IdentityPicture(kind: kind, shapes: shapes)
             .clipShape(RoundedRectangle(cornerRadius: SenkoRadius.sm))
             .accessibilityHidden(true)
     }
 }
 
 /// A photograph of a paper model, the one the website shows for the same example. It is a still: only the card
-/// around it enters. Both pictures of a page share one shape, so the cards match at any width.
+/// around it enters. Both pictures of a page get the same box, so the cards match at any width.
 private struct IdentityPicture: View {
     let kind: Int
-    /// Width over height of the box.
-    let shape: CGFloat
+    /// Width over height of the box, from its tallest to its widest.
+    let shapes: ClosedRange<CGFloat>
     @Environment(\.colorScheme) private var colorScheme
     private var name: String {
         ["OnboardingSheets", "OnboardingDocs", "OnboardingPhotos", "OnboardingSlides", "OnboardingWebsites", "OnboardingOrganize"][kind]
     }
 
     var body: some View {
-        Color.clear.aspectRatio(shape, contentMode: .fit)
+        IdentityPictureBox(shapes: shapes) { Color.clear }
             .overlay {
                 GeometryReader { box in
                     if let picture = UIImage(named: name) {
@@ -1663,16 +1667,44 @@ private struct IdentityPicture: View {
     }
 }
 
+/// A picture's box: as wide as it is given, and as tall as it is offered between its widest and its tallest shape.
+/// Stacked cards share the height the window has left, so the pictures grow where there is room and the page
+/// scrolls at the widest shape where there is none.
+private struct IdentityPictureBox: Layout {
+    let shapes: ClosedRange<CGFloat>
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        guard width.isFinite else { return CGSize(width: width, height: width) }
+        return CGSize(width: width, height: IdentityPictureCrop.height(forWidth: width, offered: proposal.height, shapes: shapes))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
 /// Where an onboarding picture sits in its box: it covers the box and is cropped around the paper model, not around
 /// the middle of the file.
 enum IdentityPictureCrop {
-    /// Width over height of the picture box when the examples are stacked.
+    /// Width over height of the picture box at its widest, when the examples are stacked and the page is short of
+    /// room. Matches the approved mock.
     static let shape: CGFloat = 2
+    /// The same at its tallest, where the page has room: at this shape every model shows whole.
+    static let tallShape: CGFloat = 1.5
     /// The same when they sit side by side: a square, which holds every model whole.
     static let pairedShape: CGFloat = 1
     /// The model's vertical centre in each picture, as a share of the picture's height from the top, in the order
     /// Sheets, Docs, Photos, Slides, Websites, Organize. Every model is centred across the width.
     static let focus: [CGFloat] = [624, 577, 593, 624, 672, 687].map { $0 / 1250 }
+
+    /// The box's height for its width: what it is `offered`, kept between the widest and the tallest of `shapes`
+    /// (width over height). Offered nothing in particular, it takes the widest.
+    static func height(forWidth width: CGFloat, offered: CGFloat?, shapes: ClosedRange<CGFloat>) -> CGFloat {
+        let shortest = width / shapes.upperBound
+        let tallest = width / shapes.lowerBound
+        return min(max(offered ?? shortest, shortest), tallest)
+    }
 
     /// The picture's frame in the box's coordinates: scaled to cover the box, with `focus` as near the box's middle
     /// as the picture's own top and bottom allow.
