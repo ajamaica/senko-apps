@@ -51,4 +51,6 @@
     <string name="editor_chat_half">Jumătate de înălțime</string>
     <string name="editor_chat_full">Înălțime completă</string>
     <string name="editor_chat_close">Închide „Întreabă-l pe Senko”</string>
+    <string name="shell_document_menu">Meniul documentului</string>
+    <string name="shell_project_menu">Meniul proiectului</string>
 </resources>

@@ -3,6 +3,7 @@ package com.usesenko.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -67,11 +68,12 @@ fun SenkoIconButton(
     toggle: Boolean = false,
     iconSize: Dp = SenkoIconSize.control,
     confirmation: SenkoConfirmationState? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     require(!toggle || selected != null) { "The toggle form of SenkoIconButton needs a checked state" }
     SenkoIconSize.requireToken(iconSize)
     val word = confirmation?.takeIf { it.showing }?.word
-    SenkoIconButtonFrame(contentDescription, onClick, selected, enabled, fillSlot, modifier, toggle, word) {
+    SenkoIconButtonFrame(contentDescription, onClick, selected, enabled, fillSlot, modifier, toggle, word, onLongClick) {
         val tint = tone.color()
         val draw: @Composable (ImageVector) -> Unit = { Icon(it, null, Modifier.size(iconSize).testTag("senko-icon-glyph"), tint = tint) }
         val resting: @Composable () -> Unit = {
@@ -132,6 +134,7 @@ private fun SenkoIconButtonFrame(
     modifier: Modifier,
     toggle: Boolean = false,
     announcement: String? = null,
+    onLongClick: (() -> Unit)? = null,
     glyph: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -149,7 +152,8 @@ private fun SenkoIconButtonFrame(
         // glyph's semantics are cleared here; the caller's own semantics (state, tag) sit before this and stay.
         // The toggle form's role and checked state come from toggleable; the name is set here as for the button.
         (if (toggle) target.toggleable(selected == true, enabled = enabled, role = Role.Checkbox) { onClick() }
-        else target.clickable(enabled = enabled, role = Role.Button, onClick = onClick))
+        else if (onLongClick == null) target.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        else target.combinedClickable(enabled = enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick))
             .clearAndSetSemantics {
                 this.contentDescription = contentDescription
                 if (selected != null && !toggle) this.selected = selected

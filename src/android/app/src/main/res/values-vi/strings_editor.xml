@@ -47,4 +47,6 @@
     <string name="editor_chat_half">Nửa chiều cao</string>
     <string name="editor_chat_full">Toàn chiều cao</string>
     <string name="editor_chat_close">Đóng \"Hỏi Senko\"</string>
+    <string name="shell_document_menu">Menu tài liệu</string>
+    <string name="shell_project_menu">Menu dự án</string>
 </resources>

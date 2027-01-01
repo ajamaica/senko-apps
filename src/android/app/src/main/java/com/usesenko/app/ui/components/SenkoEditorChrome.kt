@@ -8,6 +8,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,7 +110,13 @@ fun SenkoEditorHeader(
     }
 }
 
-enum class SenkoEditorApp(@StringRes val label: Int, val icon: ImageVector) {
+/** An editor's app: its name and glyph, and what its shell calls the open file (its menu and the menu's last section). */
+enum class SenkoEditorApp(
+    @StringRes val label: Int,
+    val icon: ImageVector,
+    @StringRes val menuNoun: Int = R.string.office_document,
+    @StringRes val menuLabel: Int = R.string.shell_document_menu,
+) {
     Docs(R.string.document_app_docs, Icons.Outlined.Description),
     Sheets(R.string.document_app_sheets, Icons.Outlined.GridOn),
     Slides(R.string.document_app_slides, Icons.Outlined.Slideshow),
@@ -157,6 +164,42 @@ fun SenkoEditorTitle(
         modifier.fillMaxWidth().heightIn(min = SenkoControl.hitArea).clickable(onClickLabel = clickLabel, onClick = onClick)
             .padding(horizontal = if (compact) SenkoSpace.s4 else SenkoSpace.s20, vertical = SenkoSpace.s4).testTag(tag),
         state, stateIsError)
+}
+
+/**
+ * An app shell's title, one button that opens the shell's menu: the [title] in `headline` with a small chevron, then the
+ * [detail] and save [state] in `caption` (`error` for a failed save), leading, at least 48 tall. The name is cut first,
+ * in the middle; the state stays whole. TalkBack hears "Document menu" as what a tap does. iOS twin: SenkoEditorTitle `.bar`.
+ */
+@Composable
+fun SenkoEditorTitleButton(
+    app: SenkoEditorApp,
+    title: String,
+    state: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    stateIsError: Boolean = false,
+    detail: String? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier.heightIn(min = SenkoControl.hitArea).clip(RoundedCornerShape(SenkoRadius.sm))
+            .clickable(onClickLabel = stringResource(app.menuLabel), role = Role.Button, onClick = onClick).hand()
+            .padding(horizontal = SenkoSpace.s4),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+            Text(title, Modifier.weight(1f, fill = false), color = colors.onSurface, style = SenkoType.headline, maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis)
+            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(SenkoIconSize.inline), tint = colors.onSurfaceVariant)
+        }
+        if (detail != null || state.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s6)) {
+            if (detail != null) Text(detail, Modifier.weight(1f, fill = false), color = colors.onSurfaceVariant, style = SenkoType.caption,
+                maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            if (state.isNotBlank()) Text(state, color = if (stateIsError) colors.error else colors.onSurfaceVariant, style = SenkoType.caption,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 /**
@@ -231,7 +274,8 @@ fun SenkoToolButton(
  * label, and TalkBack hears it selected; null (the default) is a one-shot command. A tool that stays chosen clips to
  * radius `md` (12, the old Photos tile), a command to `sm`. [singleLine] keeps the label on one line, for a bar that
  * scrolls sideways rather than squeeze its tools (Photos' phone strip at the largest text size). [sidePadding] is the
- * tile's side room (2 by default; Photos' strip 8, so neighbouring labels keep a gap).
+ * tile's side room (2 by default; Photos' strip 8, so neighbouring labels keep a gap). [fitLabel] shrinks a one-line
+ * label to the tile before it cuts (the tool dock). [onLongClick] is what holding it does (the dock's Play).
  */
 @Composable
 fun SenkoStackedToolButton(
@@ -245,6 +289,8 @@ fun SenkoStackedToolButton(
     selected: Boolean? = null,
     singleLine: Boolean = false,
     sidePadding: Dp = SenkoSpace.s2,
+    fitLabel: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -253,7 +299,8 @@ fun SenkoStackedToolButton(
     Column(
         modifier.clip(RoundedCornerShape(if (selected != null) SenkoRadius.md else SenkoRadius.sm))
             .background(if (chosen) colors.primary.copy(alpha = SenkoOpacity.toneFill) else Color.Transparent)
-            .clickable(enabled = enabled, onClick = onClick).hand()
+            .then(if (onLongClick == null) Modifier.clickable(enabled = enabled, onClick = onClick)
+                else Modifier.combinedClickable(enabled = enabled, onLongClick = onLongClick, onClick = onClick)).hand()
             .semantics(mergeDescendants = true) {
                 this.contentDescription = contentDescription; role = Role.Button
                 if (selected != null) this.selected = chosen
@@ -265,7 +312,8 @@ fun SenkoStackedToolButton(
         verticalArrangement = if (alignTop) Arrangement.Top else Arrangement.Center,
     ) {
         Icon(icon, null, tint = ink, modifier = Modifier.size(SenkoIconSize.control))
-        Text(label, color = ink, style = SenkoType.micro.copy(lineHeight = SenkoEditorMetrics.stackedLineHeight, hyphens = Hyphens.Auto),
+        if (fitLabel) SenkoFitText(label, SenkoType.micro.copy(lineHeight = SenkoEditorMetrics.stackedLineHeight), ink)
+        else Text(label, color = ink, style = SenkoType.micro.copy(lineHeight = SenkoEditorMetrics.stackedLineHeight, hyphens = Hyphens.Auto),
             maxLines = if (singleLine) 1 else 2, softWrap = !singleLine, textAlign = TextAlign.Center)
     }
 }

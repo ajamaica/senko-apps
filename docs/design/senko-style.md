@@ -1285,6 +1285,13 @@ over; the Project 3 clean-up moved their call sites onto it.
   row puts its answers on a row of their own under its field, so the field keeps its width. `onSearch` answers the
   keyboard's Search key (next by default), `fieldModifier` goes on the editable field (a focus requester, hardware
   keys), and `countTag`, `previousTag` and `nextTag` tag the count and the two steps for a caller's tests.
+- **Shell title:** `SenkoEditorTitleButton(app, title, state, onClick, stateIsError, detail)` is an app shell's title:
+  one button at least 48 tall, leading, the name in `headline` with a 12 chevron, then `detail` and the state in `caption`.
+  The name is cut first, in the middle. TalkBack names the tap "Document menu" or "Project menu" (`app.menuLabel`).
+- **Action tile:** `SenkoActionTile(label, icon, onClick, enabled, note)`, an ember glyph over a `caption` label on a
+  `senkoCard`, at least 62 tall; the row shares its width out. `note` is why it is off, read after the label.
+- **Tool dock:** `SenkoToolDock(items)`, at least 52 tall on `paper` under a `line` hairline: the tool groups, icon over
+  label, then the one action in ember at the end. `holdMenu` is what a long press opens. A label shrinks before it cuts.
 - **Not for:** the document content, the Sheets formula bar and grid, slide thumbnails. **Replaces:** Office's
   `FormatButton` and `Tabs` (they forward), Slides' `MenuField` (removed), the format sheets' headers, `OfficeFindBar`'s and Sheets' find rows, and
   the editors' own top bars and keyboard bars (the Office names forward).
@@ -1603,15 +1610,15 @@ never a Material default in its place.
 | --- | --- | --- |
 | Close | `SenkoCloseButton`; on iPad, where the screen opts in with `opensInWindow`, joined with "Open in new window" through `SenkoJoinedControl` (`ownsSurface: true`, the editor saving and closing before the window opens); on the rail, the side rail's circle | `SenkoCloseButton` |
 | Undo, Redo, Ask Senko in the bar and rail | `SenkoIconButton`; the Senko mark for Ask Senko; `sideRailActions` and `sideRailCircle` for the rail | `SenkoIconButton`, `SenkoAskButton`; no rail |
-| Title | `SenkoEditorTitle`, `.bar` and `.line` | `SenkoEditorTitle`; the menu-button form is to be added |
+| Title | `SenkoEditorTitle`, `.bar` and `.line` | `SenkoEditorTitleButton` |
 | Ask Senko on wide | `SenkoAskPill` | `SenkoAskButton` with its label |
 | Document menu sheet and popover | `SenkoSheetScaffold`, `SenkoPopoverMenu` | `SenkoSheetScaffold`, `SenkoMenu` |
 | Name field | `SenkoField` | `SenkoField` |
 | Section labels | `SenkoSectionHeader` | `SenkoSectionLabel` |
-| Menu rows | `SenkoSettingsRow` with `SenkoRowGlyph` | to be added |
+| Menu rows | `SenkoSettingsRow` with `SenkoRowGlyph` | `SenkoMenuItem`, `sidePadding` 0 in the sheet and the popover |
 | Zoom row | `SenkoIconButton` − and + around the value | `SenkoIconButton` − and + around the value |
-| Action tiles | `SenkoActionTile` | to be added |
-| Dock | `SenkoToolDock` | to be added |
+| Action tiles | `SenkoActionTile` | `SenkoActionTile` |
+| Dock | `SenkoToolDock` | `SenkoToolDock` |
 | Tool panel header | `SenkoPanelHeader` with the segmented `Picker` (`SenkoSegmented`), `SenkoCloseButton` | `SenkoPanelHeader` with `SenkoPanelTabs`, `SenkoCloseButton` |
 | Find bar | `SenkoFindBar` | `SenkoFindBar` |
 | Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardBarContent` with `ShellKeyboardClusterView` in a UIKit input accessory | `SenkoKeyboardBar` |
@@ -1669,7 +1676,9 @@ sheet of the editor's own keeps its navigation bar's buttons with a marker that 
 
 Both shells use these parts and keep one implementation, in `src/ios/SenkoShell/AppShell/`: `ShellBar`, `ShellMenu`,
 `ShellTop` (`ShellTopState`, `.shellTop(…)`), `ShellRail`, `ShellKeyboardTop` and `ShellKeyboardCluster`. Nothing in that
-folder uses an app's or a shell's own types. Each shell gives its accessibility identifiers in one `ShellIDs`: the six
+folder uses an app's or a shell's own types. Android's twin is the package `ui/shell`: `ShellBar`, `ShellMenu`,
+`ShellMenuView` and `ShellMenuState`, which an editor holds above its layouts so a fold keeps the open menu and a
+half-typed name; it has the Phone and Wide forms below. Each shell gives its accessibility identifiers in one `ShellIDs`: the six
 controls, and the prefixes of the menu's and the keyboard cluster's (`office.menu`, `office.keyboard`).
 
 #### The bar
