@@ -2138,10 +2138,12 @@ only for an action.
 
 **Android** has the same zones and the same command homes. Photos is on its `StudioShell` (package `ui/shell/studio`);
 Videos and Code move onto it one at a time. It has no side rail, so the forms are `Compact`, `Wide`, `Landscape` and
-`Tabletop`, and on a hinge each app keeps its current fold handling. The app passes the window's `insets` for the edges it
-touches, and draws Ask Senko's panel in `over`; while that sheet covers the strip, Back is the sheet's and a panel under it
-stays. The system's share sheet has no way to save a file, so an Export row of Photos asks: Save to Files or Share. The inspector is drawn on wide only, so what it must keep when the window
-folds lives in the app's model.
+`Tabletop`, and on a hinge each app keeps its current fold handling. The app passes the window's `insets` for the
+edges it touches, and draws Ask Senko's panel in `over`; while that sheet covers the strip, Back is the sheet's and a
+panel under it stays. A command's settings (Photos) are the panel's, or Properties' on wide, held in the app's model;
+Undo, Redo and History wait while they are open, and the tools once they hold a change. The system's share sheet has
+no way to save a file, so an Export row of Photos asks: Save to Files or Share. The inspector is drawn on wide only,
+so what it must keep when the window folds lives in the app's model.
 
 #### How to put an app on the studio shell
 1. Replace the editor's body with one `StudioShell`. Keep the canvas, monitor or code editor as the `stage` slot.

@@ -398,7 +398,7 @@ private fun AddMenu(state: ImagesState, model: ImagesModel, onAddImage: (Boolean
     var open by remember { mutableStateOf(false) }
     Box {
         SlidesTip(label) { tip ->
-            SenkoIconButton(Icons.Outlined.Add, label, { open = true }, selected = null, enabled = !state.busy, modifier = tip.testTag("images.layers.add"), tone = SenkoIconTone.Ember)
+            SenkoIconButton(Icons.Outlined.Add, label, { open = true }, selected = null, enabled = !state.busy && !model.formChangeWaits, modifier = tip.testTag("images.layers.add"), tone = SenkoIconTone.Ember)
         }
         ImagesAddMenus(state, model, onAddImage, open) { open = false }
     }

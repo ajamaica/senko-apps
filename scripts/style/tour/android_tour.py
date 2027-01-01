@@ -2412,12 +2412,12 @@ def sec_images(w):
         S("images-color-picker", "populated", *IMG, "r=images.colors.fg", "wait:1.5",
           "is:t=Foreground color|the foreground well opened no colour sheet")  # a ModalBottomSheet window: its tags are not exposed
     S("images-command-form", "populated", *IMG, *(() if wide else ("swipe:0.9,0.94,0.1,0.94", "wait:1")), "r=images.tool.effects",
-      "wait:1.5", "r~images.command.", "wait:1.5", "is:d=Apply|the first effect opened no form")
-    # an adjustment layer's Edit <kind> opens its parameters again in the seed sheet (ImagesAdjustmentControls)
+      "wait:1.5", "r~images.command.", "wait:1.5", "is:r=studio.panel.apply|the first effect opened no settings")
+    # an adjustment layer's Edit <kind> opens its parameters again in the panel (ImagesAdjustmentControls)
     LAYERS = ("is:r=images.panel.layers",) if wide else ("~Layer 1", "wait:1.5")
     S("images-seed-sheet", "populated", *IMG, *LAYERS, "r=images.layers.add", "wait:1",
-      "t=Adjustment", "wait:1", "Levels", "wait:2", "?d=Apply",
-      "wait:1.5", "~Edit ", "wait:1.5", "is:d=Apply|Edit opened no parameter sheet")
+      "t=Adjustment", "wait:1", "Levels", "wait:2",
+      "wait:1.5", "r=images.layer.adjustment", "wait:1.5", "is:r=studio.panel.apply|Edit opened no settings")
     S("images-library-dialogs", "populated", *IMAGES, "d=More actions", "Rename", "wait:1", "esc")
     S("images-library-dialogs", "keyboard", *IMAGES, "d=More actions", "Rename", "wait:1")
     S("images-editor-dialogs", "populated", *MENUI, "is:r=images.project.name")

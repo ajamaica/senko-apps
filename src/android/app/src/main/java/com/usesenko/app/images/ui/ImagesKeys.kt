@@ -34,6 +34,7 @@ object ImagesKeys {
         DELETE_LAYER("layer.delete", editing = true), DUPLICATE_LAYER("layer.duplicate", editing = true),
         DESELECT("select.deselect", editing = true), SELECT_ALL("select.all", editing = true);
 
+        val tool: Boolean get() = id.startsWith("tool.")
         val group: Group get() = when (this) {
             TOOL_MOVE, TOOL_SELECTION, TOOL_CROP, TOOL_PAINT, TOOL_ERASE, TOOL_TEXT, TOOL_PATHS, SWAP_COLORS -> Group.TOOLS
             ZOOM_FIT, ZOOM_ACTUAL, ZOOM_IN, ZOOM_OUT -> Group.ZOOM
@@ -96,6 +97,15 @@ object ImagesKeys {
         data object Pass : Outcome
     }
 
+    /** A command's settings: none open, open as they were, or holding a change that isn't in the image. */
+    enum class Settings { NONE, OPEN, CHANGED }
+
+    private fun settings(model: ImagesModel) = when {
+        model.commandSettings == null -> Settings.NONE
+        model.formChangeWaits -> Settings.CHANGED
+        else -> Settings.OPEN
+    }
+
     /** What Delete acts on: a selection's pixels, or the active layer. */
     enum class DeleteTarget { PIXELS, LAYER }
 
@@ -119,10 +129,13 @@ object ImagesKeys {
      * swap are view state and still run. Undo, Redo, Duplicate and Select All pass when their button or menu item would be off.
      * Ctrl+D with nothing to deselect is taken and does nothing, as cases.json says for both platforms (Android has no menu
      * Duplicate on Ctrl+D, but one rule keeps the table's word true and Ctrl+D from reaching a control behind the canvas).
+     * An open command's [settings] swallow the editing keys too (they would leave them behind), and the tool keys once they
+     * hold a change.
      */
-    fun outcome(action: Action, state: ImagesState, typing: Boolean): Outcome {
+    fun outcome(action: Action, state: ImagesState, typing: Boolean, settings: Settings = Settings.NONE): Outcome {
         if (typing) return Outcome.Pass
-        if (action.editing && state.busy) return Outcome.Swallow
+        if (action.editing && (state.busy || settings != Settings.NONE)) return Outcome.Swallow
+        if (settings == Settings.CHANGED && action.tool) return Outcome.Swallow
         val run = when (action) {
             // Undo also clears Adjust's pending values; Redo waits while any are pending.
             Action.UNDO -> state.canUndoNow
@@ -177,7 +190,7 @@ object ImagesKeys {
         val named = OfficeKeys.namedKey(event) ?: return Outcome.Pass
         val (key, modifiers) = normalize(named, OfficeKeys.modifiers(event))
         val action = match(key, modifiers) ?: return Outcome.Pass
-        val outcome = outcome(action, state, typing = model.textEditing || (typing && !ownsFocus))
+        val outcome = outcome(action, state, typing = model.textEditing || (typing && !ownsFocus), settings(model))
         if (outcome is Outcome.Run) {
             if (event.repeatCount > 0 && !action.repeats) return Outcome.Swallow
             perform(action, model, mode)
@@ -190,7 +203,7 @@ object ImagesKeys {
         val state = model.state.value
         pick(action, state.inspector, model.erasing, mode)?.let { pick ->
             model.erasing = pick.erasing
-            if (pick.inspector != state.inspector) model.inspector(pick.inspector)
+            if (pick.inspector != state.inspector || model.commandSettings != null) model.inspector(pick.inspector)
             return
         }
         zoomStep(action)?.let { model.zoom(it); return }

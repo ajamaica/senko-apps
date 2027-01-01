@@ -118,6 +118,18 @@ class ImagesKeysTest {
         assertEquals(Outcome.Run(Action.DUPLICATE_LAYER), outcome(Action.DUPLICATE_LAYER, state()))
     }
 
+    @Test fun aCommandsOpenSettingsTakeTheKeysThatWouldLeaveThemBehind() {
+        fun outcome(action: Action, settings: ImagesKeys.Settings) = ImagesKeys.outcome(action, state(redo = 2), typing = false, settings)
+        for (settings in listOf(ImagesKeys.Settings.OPEN, ImagesKeys.Settings.CHANGED)) {
+            for (action in Action.entries.filter { it.editing }) assertEquals("$action $settings", Outcome.Swallow, outcome(action, settings))
+            assertEquals(Outcome.Run(Action.ZOOM_IN), outcome(Action.ZOOM_IN, settings))
+        }
+        // Another tool closes settings that hold no change, and waits for Cancel or Apply when they do.
+        assertEquals(Outcome.Run(Action.TOOL_PAINT), outcome(Action.TOOL_PAINT, ImagesKeys.Settings.OPEN))
+        assertEquals(Outcome.Swallow, outcome(Action.TOOL_PAINT, ImagesKeys.Settings.CHANGED))
+        assertEquals("A field has every key", Outcome.Pass, ImagesKeys.outcome(Action.UNDO, state(), typing = true, ImagesKeys.Settings.CHANGED))
+    }
+
     @Test fun deleteClearsASelectionOrDeletesTheLayerInMoveAndLayers() {
         fun outcome(s: ImagesState) = ImagesKeys.outcome(Action.DELETE_LAYER, s, typing = false)
         val run = Outcome.Run(Action.DELETE_LAYER)

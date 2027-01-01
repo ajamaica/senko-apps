@@ -258,4 +258,39 @@ class ImagesWideLayoutTest {
         InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p /data/local/tmp/$name.png").close()
         Thread.sleep(1500)
     }
+
+    @Test fun aCommandsSettingsArePropertiesAndKeepWhatIsTypedAcrossLayouts() {
+        open("Settings"); compact()
+        rule.setContent { SenkoTheme { ImagesScreen(model, emptyList()) {} } }; flush()
+        rule.onNodeWithTag("images.tool.effects").performScrollTo().performClick(); flush()
+        rule.onNodeWithTag("images.command.filter.blur.gaussianBlur").performScrollTo().performClick(); flush()
+        rule.runOnUiThread { checkNotNull(model.commandSettings)["radius"] = "4" }; flush()
+        wide()
+        assertEquals("4", model.commandSettings?.get("radius"))
+        rule.onNodeWithTag("studio.panel.apply").assertIsDisplayed()
+        rule.onNodeWithTag("images.panel.preview").assertIsDisplayed()
+        rule.onNodeWithTag("images.panel.layers").assertIsDisplayed()
+        back()
+        assertNull("Back cancels them", model.commandSettings)
+        assertEquals("and stays in the image", "Settings", model.state.value.project?.title)
+    }
+
+    @Test fun anAdjustmentLayersOwnSettingsChangeThatLayer() {
+        open("Levels")
+        model.run("layer.newAdjustmentLayer.levels", JSONObject().put("inBlack", 10)); flush()
+        assertNull(model.state.value.error)
+        wide()
+        rule.setContent { SenkoTheme { ImagesScreen(model, emptyList()) {} } }; flush()
+        val before = steps()
+        rule.onNodeWithTag("images.layer.adjustment").performScrollTo().performClick(); flush()
+        val settings = checkNotNull(model.commandSettings)
+        assertEquals("levels", settings.tone)
+        assertFalse("as they opened", settings.changed)
+        rule.runOnUiThread { settings.setTone("inBlack", 40.0) }; flush()
+        rule.onNodeWithTag("studio.panel.apply").performClick()
+        rule.waitUntil(5_000) { model.commandSettings == null && !model.state.value.busy }
+        assertNull(model.state.value.error)
+        assertEquals(before + 1, steps())
+        assertEquals(40.0, checkNotNull(model.state.value.activeLayer()?.optJSONObject("adjustmentParams")).getDouble("inBlack"), 0.0)
+    }
 }

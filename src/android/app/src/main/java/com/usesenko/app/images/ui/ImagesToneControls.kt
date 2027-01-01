@@ -1,6 +1,7 @@
 package com.usesenko.app.images.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import com.usesenko.app.images.ImagesCommandSettings
 import com.usesenko.app.ui.components.SenkoMenuButton
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.SenkoSpace
@@ -14,7 +15,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -27,11 +27,13 @@ import org.json.JSONObject
 import kotlin.math.hypot
 import com.usesenko.app.ui.components.SenkoMenuItem
 
-/** Drafts are local. Apply dispatches one real PhotoCraft adjustment. */
+/** Curves' and Levels' controls, on the open [settings]. Apply dispatches one real PhotoCraft adjustment. */
 @Composable
-fun ImagesToneControls(kind: String, mode: String, parameters: Map<String,Any>, onChange: (String,Any?) -> Unit) {
-    var channel by rememberSaveable(kind) { mutableStateOf("") }
-    var selected by remember { mutableIntStateOf(0) }
+fun ImagesToneControls(kind: String, mode: String, settings: ImagesCommandSettings) {
+    var channel by settings::toneChannel
+    var selected by settings::tonePoint
+    val parameters = settings.tone()
+    val onChange = settings::setTone
     val channels = when {
         mode.contains("cmyk",true) -> listOf("","cyan","magenta","yellow","black")
         mode.contains("lab",true) -> listOf("","a","b")

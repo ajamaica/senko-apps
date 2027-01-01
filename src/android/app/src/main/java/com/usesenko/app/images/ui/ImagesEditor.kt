@@ -1,5 +1,6 @@
 package com.usesenko.app.images.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +48,7 @@ import com.usesenko.app.ui.components.SenkoStageBar
 import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
 import com.usesenko.app.ui.shell.rememberShellMenuState
 import com.usesenko.app.ui.shell.studio.StudioPanel
+import com.usesenko.app.ui.shell.studio.StudioPanelApply
 import com.usesenko.app.ui.shell.studio.StudioPanelHeader
 import com.usesenko.app.ui.shell.studio.StudioShell
 import com.usesenko.app.ui.shell.studio.StudioSizes
@@ -115,13 +117,22 @@ internal fun ImagesEditor(state: ImagesState, model: ImagesModel, layout: Images
     // While Ask Senko's panel is open the editor doesn't take the keys back on its own: its field may have them (ImagesKeys
     // also treats a focused field as typing). A canvas touch still takes them.
     val holding = canvasKeys || model.layerRename.current != null || model.textEditing || positioning != null || menuState.open ||
-        exporting != null || history || deleting || colorSlot != null || model.commandFormOpen || model.askOpen
+        exporting != null || history || deleting || colorSlot != null || model.askOpen
     // A canvas touch leaves a field that has the keys alone (iOS: a text input on screen keeps them).
     val reclaim = { if (!canvasKeys && !view.onCheckIsTextEditor()) runCatching { keys.requestFocus() } }
-    LaunchedEffect(state.project?.id, holding, state.inspector) { if (!holding) runCatching { keys.requestFocus() } }
+    val settings = model.commandSettings
+    // A command's settings opening or closing too: the field that had the keys went away.
+    LaunchedEffect(state.project?.id, holding, state.inspector, settings) { if (!holding) runCatching { keys.requestFocus() } }
+    // They are Properties' in the wide inspector, where Back cancels them as it does in the panel.
+    LaunchedEffect(settings) { if (settings != null) tab = ImagesPanelTab.PROPERTIES }
+    BackHandler(wide && settings != null) { model.cancelCommand() }
 
-    /** [inspector]'s panel; Move and Crop have one in the wide inspector only. */
+    /** The open command's settings, or [inspector]'s panel; Move and Crop have one in the wide inspector only. */
     @Composable fun panel(inspector: ImagesTools.Inspector): StudioPanel? {
+        if (settings != null) return StudioPanel("images.inspector.settings", imagesCommandTitle(settings.command), layout.panelRoom(ImagesTools.Inspector.NONE),
+            close = model::cancelCommand, command = StudioPanelApply(settings.canApply(state), model::applyCommand)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = SenkoSpace.s16).testTag("images.inspector")) { ImagesCommandForm(state, settings) }
+        }
         val tool = ImagesTools.all.firstOrNull { it.inspector == inspector } ?: return null
         val adjusting = inspector == ImagesTools.Inspector.ADJUST && state.adjustEligible
         return StudioPanel("images.inspector.${tool.id}", imagesPanelTitle(state, inspector), layout.panelRoom(inspector),
@@ -137,8 +148,9 @@ internal fun ImagesEditor(state: ImagesState, model: ImagesModel, layout: Images
         event.type == KeyEventType.KeyDown && ImagesKeys.handle(event.nativeKeyEvent, model, mode,
             ownsFocus = ownsKeys, typing = !ownsKeys && view.onCheckIsTextEditor()) != ImagesKeys.Outcome.Pass
     }.focusRequester(keys).onFocusChanged { ownsKeys = it.isFocused }.focusTarget().testTag("images.editor.keys")) {
-        val moving = state.inspector == ImagesTools.Inspector.MOVE
-        val cropping = state.inspector == ImagesTools.Inspector.CROP
+        // A command's settings take the place of their bar, as any tool's panel would.
+        val moving = state.inspector == ImagesTools.Inspector.MOVE && settings == null
+        val cropping = state.inspector == ImagesTools.Inspector.CROP && settings == null
         StudioShell(
             form = layout.form,
             document = imagesDocument(state),
@@ -162,7 +174,7 @@ internal fun ImagesEditor(state: ImagesState, model: ImagesModel, layout: Images
             // A fold's flat half: Properties' no-tool pane (Add and Image) while no tool is open.
             workspace = if (!tabletop) null else ({
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).testTag("images.tabletop.flat")) {
-                    if (ImagesNoToolPane.shows(mode, state.inspector)) {
+                    if (settings == null && ImagesNoToolPane.shows(mode, state.inspector)) {
                         val scroll = rememberScrollState()
                         ImagesNoToolPane(state, model, onAddImage, imageSize,
                             Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = SenkoSpace.s16, vertical = SenkoSpace.s12))
@@ -255,7 +267,8 @@ private fun WidePanel(state: ImagesState, model: ImagesModel, layout: ImagesShel
                     ImagesPanelTab.PROPERTIES -> {
                         // Layers chosen on the phone shows no tool here: the panel below is Layers (the choice is kept).
                         val tool = ImagesEditorLayout.properties(layout.mode, state.inspector)
-                        val scroll = key(tool) { rememberScrollState() }
+                        val settings = model.commandSettings
+                        val scroll = key(tool, settings) { rememberScrollState() }
                         Column(Modifier.fillMaxSize()) {
                             val open = panel(tool)
                             if (open != null) StudioPanelHeader(open, Modifier.padding(start = SenkoSpace.s16, end = SenkoSpace.s8))
@@ -263,6 +276,7 @@ private fun WidePanel(state: ImagesState, model: ImagesModel, layout: ImagesShel
                                 Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = SenkoSpace.s16)
                                     .padding(top = if (open == null) SenkoSpace.s12 else 0.dp, bottom = SenkoSpace.s16)
                                     .testTag("images.inspector")) {
+                                    if (settings != null) { ImagesCommandForm(state, settings); return@Column }
                                     Inspector(state, model, tool, position, onAddImage, onImageSize, wide = true)
                                     // The selected layer's extras (adjustment settings, mask view, Smart Object) are its
                                     // properties, under their own header.
@@ -338,7 +352,7 @@ private fun Banners(state: ImagesState, model: ImagesModel) {
         // Auto-dismisses 6 s after the latest Senko update, like iOS: a second update restarts the countdown.
         LaunchedEffect(state.identity) { kotlinx.coroutines.delay(6_000); model.dismissUpdate() }
         SenkoBanner(stringResource(R.string.images_updated_by_senko), { Icon(painterResource(R.drawable.senko_mark), null, Modifier.size(SenkoIconSize.control)) }, "images.editor.banner.senko") {
-            SenkoBannerAction(stringResource(R.string.images_undo), Icons.AutoMirrored.Outlined.Undo, !state.busy, "images.agentNotice.undo") { model.apply("""{"op":"undo"}""") }
+            SenkoBannerAction(stringResource(R.string.images_undo), Icons.AutoMirrored.Outlined.Undo, !state.busy && model.commandSettings == null, "images.agentNotice.undo") { model.apply("""{"op":"undo"}""") }
             SenkoIconButton(Icons.Outlined.Close, stringResource(R.string.images_dismiss_update), model::dismissUpdate, selected = null,
                 modifier = Modifier.testTag("images.agentNotice.dismiss"))
         }

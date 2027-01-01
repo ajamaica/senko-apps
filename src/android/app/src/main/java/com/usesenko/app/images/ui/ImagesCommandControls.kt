@@ -1,23 +1,19 @@
 package com.usesenko.app.images.ui
 
-import com.usesenko.app.ui.components.SenkoIconButton
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import com.usesenko.app.images.ImagesCommandSettings
 import com.usesenko.app.ui.components.SenkoMenuButton
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
-import com.usesenko.app.ui.components.SenkoCircleButton
-import com.usesenko.app.ui.components.SenkoCircleTone
 import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.components.SenkoSearchField
 import com.usesenko.app.ui.components.SenkoSegmented
 import com.usesenko.app.ui.components.SenkoMenu
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.positionOnScreen
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -40,13 +36,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.images.ImagesModel
 import com.usesenko.app.images.ImagesState
-import com.usesenko.app.images.ImageIdentity
 import com.usesenko.app.images.ImagesSampling
-import java.util.UUID
 import org.json.JSONObject
 import org.json.JSONArray
 import org.json.JSONTokener
-import kotlinx.coroutines.flow.first
 import com.usesenko.app.ui.direction.leftToRight
 import com.usesenko.app.ui.components.SenkoMenuItem
 
@@ -102,29 +95,24 @@ private fun BrushNumber(name:String,initial:Float,range:ClosedFloatingPointRange
     ImagesSliderRow(name, value, range, "${(value * 100).toInt()}%") { value = it; onChange(it) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The engine's commands under [prefix], searched and grouped: a row opens its command's settings in place of the tool's options. */
 @Composable
 fun ImagesCommandCatalog(state: ImagesState, model: ImagesModel, prefix: String) {
-    var search by remember { mutableStateOf("") }
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    SenkoSearchField(search, { search = it }, stringResource(R.string.images_search_tools), Modifier.fillMaxWidth())
-    state.commands.firstOrNull { it.getString("id") == selected }?.let { command ->
-        // No dimming: the form's live preview shows on the canvas above it.
-        ModalBottomSheet(onDismissRequest = { if (!state.busy) selected = null },sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            contentColor = MaterialTheme.colorScheme.onSurface, scrimColor = androidx.compose.ui.graphics.Color.Transparent) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 680.dp).reportsSheetTop(model).padding(horizontal = 20.dp).navigationBarsPadding()) {
-                // The sheet's title in the normal text colour: a muted title reads as disabled.
-                Text(commandTitle(command),style = MaterialTheme.typography.titleLarge,color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,modifier = Modifier.semantics { heading() }.testTag("images.panel.title"))
-                ImagesCommandForm(command,model,Modifier.weight(1f,fill = false)) { selected = null }
-            }
-        }
-    }
+    val search = model.commandSearch
+    SenkoSearchField(search, { model.commandSearch = it }, stringResource(R.string.images_search_tools), Modifier.fillMaxWidth())
     val context = LocalContext.current
     val items = state.commands.filter { command ->
         val id = command.getString("id")
         id.startsWith(prefix) && ImagesCommandCatalogRules.listable(command) && ImagesCommandLabels.matches(search, id, command.getString("label"),
             ImagesCommandLabels.titleRes(id)?.let { context.getString(it) })
+    }
+    // Back from a command's settings: the row it was picked from is in view.
+    val reveal = remember { BringIntoViewRequester() }
+    val revealed = remember { model.commandToReveal }
+    LaunchedEffect(Unit) {
+        model.commandToReveal = null
+        // Once the list is laid out.
+        if (revealed != null) { withFrameNanos {}; reveal.bringIntoView() }
     }
     // Grouped as iOS groups them: a heading per menu path (less what the panel already says), each row the shared list row
     // led by its group's category icon.
@@ -135,137 +123,65 @@ fun ImagesCommandCatalog(state: ImagesState, model: ImagesModel, prefix: String)
         group.items.forEach { command ->
             val id = command.getString("id")
             val enabled = command.getBoolean("enabled")
-            ImagesListRow(ImagesCommandIcons.icon(ImagesCommandCatalogRules.menu(command), id), commandTitle(command),
-                Modifier.testTag("images.command.$id"), reason = if (enabled) null else ImagesCommandCatalogRules.displayReason(command), enabled = enabled, onClick = { selected = id })
+            ImagesListRow(ImagesCommandIcons.icon(ImagesCommandCatalogRules.menu(command), id), imagesCommandTitle(command),
+                (if (id == revealed) Modifier.bringIntoViewRequester(reveal) else Modifier).testTag("images.command.$id"),
+                reason = if (enabled) null else ImagesCommandCatalogRules.displayReason(command), enabled = enabled, onClick = { model.openCommand(command) })
         }
     }
 }
 
+/**
+ * A command's settings as the tool panel's content, or the wide inspector's: rows only, because the panel (or the
+ * inspector) scrolls them and has their title, Cancel and Apply. What is typed is in [settings], which outlives this view.
+ * iOS twin: ImagesCommandForm.swift.
+ */
 @Composable
-private fun ImagesCommandForm(command: JSONObject, model: ImagesModel, modifier: Modifier = Modifier,
-    initialParameters: JSONObject? = null, adjustmentKind: String? = null, onDone: () -> Unit) {
-    val id = command.getString("id")
-    val fields = remember(id) { ImagesParameter.fields(command.getString("params")) }
-    val draftKey = "$id:${initialParameters?.optLong("layer")}"
-    fun versionOf(identity: ImageIdentity?) = identity?.let {
-        JSONObject().put("project",it.project.toString()).put("session",it.session).put("revision",it.revision).toString()
-    }
-    var draftVersion by rememberSaveable(draftKey) { mutableStateOf<String?>(versionOf(model.state.value.identity)) }
-    val draft = remember(draftVersion) { draftVersion?.let {
-        val version = JSONObject(it)
-        ImageIdentity(UUID.fromString(version.getString("project")),version.getLong("session"),version.getLong("revision"))
-    } }
-    val values = rememberSaveable(draftKey,saver = Saver(
-        save = { HashMap(it) }, restore = { saved: HashMap<String,String> -> mutableStateMapOf<String,String>().apply { putAll(saved) } }
-    )) { mutableStateMapOf<String,String>().apply { initialParameters?.keys()?.forEach { key -> put(key,initialParameters.get(key).toString()) } } }
-    val tone = (adjustmentKind ?: id.substringAfterLast('.')).takeIf { it in setOf("curves","levels") }
-    val typed = rememberSaveable(draftKey,saver = Saver(
-        save = { JSONObject(it.toMap()).toString() },
-        restore = { saved: String -> JSONObject(saved).let { json -> mutableStateMapOf<String,Any>().apply { json.keys().forEach { key -> put(key,json.get(key)) } } } }
-    )) { mutableStateMapOf<String,Any>().apply { initialParameters?.keys()?.forEach { key -> put(key,initialParameters.get(key)) } } }
-    val state by model.state.collectAsState()
-    val staleDraft = draft != null && draft != state.identity
-    var applying by remember(id) { mutableStateOf(false) }
-    var validation by remember(id) { mutableStateOf<String?>(null) }
-    // Opening a form commits Move's open transform first: the form (and its preview) work on the committed pixels.
-    LaunchedEffect(draftKey) {
-        // Adjust's pending dial values land too (one "Adjust" step, or a Done still in flight): the form's own preview
-        // replaces theirs.
-        if (model.adjustUnsettled) {
-            model.commitAdjustAndWait()
-            draftVersion = versionOf(model.state.value.identity)
-        }
-        if (model.state.value.pending == null) return@LaunchedEffect
-        model.commitPending()
-        model.state.first { it.pending == null && !it.busy }
-        draftVersion = versionOf(model.state.value.identity)
-    }
-    // Live preview on the canvas (a staged render; no history until Apply). On at first for adjustments and filters up
-    // to 12 MP (ImagesModel.previewsByDefault); the toggle is there for every command.
-    var preview by rememberSaveable(draftKey) { mutableStateOf(ImagesModel.previewsByDefault(id,
-        model.state.value.snapshot?.bitmap?.let { it.width * it.height } ?: Int.MAX_VALUE)) }
-    DisposableEffect(model) {
-        model.commandFormOpen = true
-        onDispose { model.commandFormOpen = false; model.formSheetTop = null; model.cancelCommandPreview() }
-    }
-    /** What Apply runs and the preview renders: the typed values (throws with the field's message when one is invalid). */
-    val context = LocalContext.current
-    fun parameters(): JSONObject = ImagesParameter.parameters(fields,values) { res,field ->
-        context.getString(res,ImagesCommandLabels.labelRes(id,field.key)?.let { context.getString(it) } ?: field.label)
-    }.apply {
-        if (tone != null) typed.forEach { (key,value) -> put(key,value) }
-        initialParameters?.optLong("layer")?.let { put("layer",it) }
-    }
-    // The parameters to preview, or null for none (Preview off, the form not ready or stale, an invalid value); a change
-    // re-renders 200 ms after the last one, so a slider drag renders when it pauses. Apply keeps the staged frame up until
-    // the committed revision replaces it (publish clears it then), so the canvas never flashes the original; a failed
-    // Apply leaves it showing.
-    val previewable = ImagesModel.previewable(id) && command.getBoolean("enabled")
-    val previewParams = if (!preview || draft == null || staleDraft || !previewable) null
-        else runCatching { parameters().toString() }.getOrNull()
-    LaunchedEffect(previewParams, state.identity) {
-        if (previewParams == null) { model.cancelCommandPreview(); return@LaunchedEffect }
-        kotlinx.coroutines.delay(200)
-        model.previewCommand(id, JSONObject(previewParams))
-    }
-    LaunchedEffect(state.busy,applying) {
-        if (applying && !state.busy) {
-            applying = false
-            if (state.error == null) onDone() else validation = state.error
-        }
-    }
-    Column(modifier) {
-    Column(Modifier.weight(1f,fill = false).verticalScroll(rememberScrollState())) {
-    if (previewable) {
-        val previewLabel = stringResource(R.string.images_preview)
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(preview, role = Role.Switch) { preview = it }
+internal fun ImagesCommandForm(state: ImagesState, settings: ImagesCommandSettings) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+    if (settings.previewable) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(settings.preview, role = Role.Switch, onValueChange = settings::showPreview)
             .testTag("images.panel.preview"), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Visibility, null, Modifier.size(SenkoIconSize.control), tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp))
-            Text(previewLabel, Modifier.weight(1f)); Switch(preview, null)
+            Text(stringResource(R.string.images_preview), Modifier.weight(1f)); Switch(settings.preview, null)
         }
     }
-    if (tone != null) ImagesToneControls(tone,state.document?.optString("mode") ?: "RGB",typed) { key,value ->
-        if (value == null) typed.remove(key) else typed[key] = value
-    }
-    val controls = (if (tone == null) fields else emptyList()).map { it to it.control(id) }
-    controls.filter { it.second != ImagesParameterControl.Advanced }.forEach { (field,control) -> ImagesParameterRow(id,field,control,values) }
+    settings.tone?.let { ImagesToneControls(it, state.document?.optString("mode") ?: "RGB", settings) }
+    val controls = (if (settings.tone == null) settings.fields else emptyList()).map { it to it.control(settings.id) }
+    controls.filter { it.second != ImagesParameterControl.Advanced }.forEach { (field,control) -> ImagesParameterRow(field,control,settings) }
     val advanced = controls.filter { it.second == ImagesParameterControl.Advanced }
-    var advancedOpen by rememberSaveable(draftKey) { mutableStateOf(false) }
     if (advanced.isNotEmpty()) {
-        val advancedState = stringResource(if (advancedOpen) R.string.office_expanded else R.string.office_collapsed)
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { advancedOpen = !advancedOpen }.testTag("images.panel.advanced")
+        val open = settings.showsAdvanced
+        val advancedState = stringResource(if (open) R.string.office_expanded else R.string.office_collapsed)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { settings.showsAdvanced = !open }.testTag("images.panel.advanced")
             .semantics { role = Role.Button; stateDescription = advancedState }, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Tune, null, Modifier.size(SenkoIconSize.control)); Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.images_advanced), Modifier.weight(1f))
-            Icon(if (advancedOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+            Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
         }
-        if (advancedOpen) advanced.forEach { (field,control) -> ImagesParameterRow(id,field,control,values) }
+        if (open) advanced.forEach { (field,control) -> ImagesParameterRow(field,control,settings) }
     }
-    validation?.let { Text(it,color = MaterialTheme.colorScheme.error) }
-    if (staleDraft) Text(stringResource(R.string.images_settings_stale),color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Apply is in the header, whatever is scrolled: what it refused, or can't do any more, comes into view, and again when
+    // it is refused again. Apply ends the typing, so the message has the panel's whole room.
+    val stale = settings.isStale(state.identity)
+    val message = remember { BringIntoViewRequester() }
+    val focus = LocalFocusManager.current
+    LaunchedEffect(settings.refusals, stale) {
+        if (settings.refusals > 0) focus.clearFocus()
+        if (settings.validation != null || stale) { withFrameNanos {}; message.bringIntoView() }
     }
-    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val apply = stringResource(R.string.images_apply)
-        // The form's confirm circle (✓ filled ember) and, as before, a plain ✕.
-        SenkoCircleButton(Icons.Outlined.Check, apply, {
-            runCatching { parameters() }.onSuccess {
-                validation = null; applying = true; model.run(id,it,draft)
-            }.onFailure { validation = it.message }
-        }, Modifier.testTag("images.panel.apply"), enabled = !state.busy && draft != null && !staleDraft && command.getBoolean("enabled"),
-            tone = SenkoCircleTone.EmberDisc)
-        SenkoIconButton(Icons.Outlined.Close, stringResource(R.string.images_cancel), onDone, selected = null, enabled = !state.busy,
-            modifier = Modifier.testTag("images.panel.cancel"))
-    }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(message)) {
+        settings.validation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (stale) Text(stringResource(R.string.images_settings_stale), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 /** A curated title is looked up in the string resources; a command outside the table keeps the engine's label. */
 @Composable
-private fun commandTitle(command: JSONObject): String =
+internal fun imagesCommandTitle(command: JSONObject): String =
     ImagesCommandLabels.titleRes(command.getString("id"))?.let { stringResource(it) } ?: command.getString("label").removeSuffix("...").removeSuffix("…")
 
 @Composable
-private fun ImagesParameterRow(command: String, field: ImagesParameter, control: ImagesParameterControl, values: MutableMap<String,String>) {
+private fun ImagesParameterRow(field: ImagesParameter, control: ImagesParameterControl, values: ImagesCommandSettings) {
+    val command = values.id
     val label = ImagesCommandLabels.labelRes(command, field.key)?.let { stringResource(it) } ?: field.label
     val value = values[field.key].orEmpty()
     when (control) {
@@ -306,25 +222,13 @@ private fun ImagesParameterRow(command: String, field: ImagesParameter, control:
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** An adjustment layer's own settings, opened as a command's. */
 @Composable
 fun ImagesAdjustmentControls(state: ImagesState, model: ImagesModel, layer: JSONObject) {
     val kind = layer.optString("adjustmentKind").takeIf { it.isNotEmpty() } ?: return
     val original = state.commands.firstOrNull { it.getString("id") == "layer.newAdjustmentLayer.$kind" } ?: return
-    var seed by rememberSaveable(layer.getLong("id")) { mutableStateOf<String?>(null) }
-    ImagesTextAction(stringResource(R.string.images_edit_adjustment, original.getString("label")), Icons.Outlined.Tune, {
-        seed = JSONObject(layer.optJSONObject("adjustmentParams")?.toString() ?: "{}").put("layer",layer.getLong("id")).toString()
-    })
-    seed?.let { parameters ->
-        ModalBottomSheet(onDismissRequest = { if (!state.busy) seed = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), scrimColor = androidx.compose.ui.graphics.Color.Transparent) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 680.dp).reportsSheetTop(model).padding(horizontal = 20.dp).navigationBarsPadding()) {
-                Text(original.getString("label"),style = MaterialTheme.typography.titleLarge)
-                val command = JSONObject(original.toString()).put("id","layer.setAdjustment").put("enabled",true)
-                ImagesCommandForm(command,model,Modifier.weight(1f,fill = false),JSONObject(parameters),kind) { seed = null }
-            }
-        }
-    }
+    ImagesTextAction(stringResource(R.string.images_edit_adjustment, imagesCommandTitle(original)), Icons.Outlined.Tune, { model.openCommand(original, layer) },
+        Modifier.testTag("images.layer.adjustment"), enabled = !state.busy)
 }
 
 /** Parser for the engine's human-readable command signatures. Defaults are omitted. */
@@ -393,14 +297,4 @@ data class ImagesParameter(val key: String, val descriptor: String) {
             }
         }
     }
-}
-
-/**
- * Tells the canvas where the command form's sheet starts on screen (this column's top less the sheet's drag handle), so the
- * image and its toolbar fit above it and the live preview isn't hidden under the sheet.
- */
-@Composable
-private fun Modifier.reportsSheetTop(model: ImagesModel): Modifier {
-    val handle = with(LocalDensity.current) { 48.dp.toPx() }
-    return onGloballyPositioned { model.formSheetTop = it.positionOnScreen().y - handle }
 }
