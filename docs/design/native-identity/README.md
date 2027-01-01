@@ -12,7 +12,9 @@ History destination, permissions, and task behavior remain familiar.
   examples. Copper action buttons retain their existing treatment.
 - Onboarding replaces the Kyoto story and photography with three short pages:
   Sheets + Docs, Photos + Slides, and Websites + Organize. Previews are labeled
-  examples and drawn natively; they do not execute tasks or simulate progress.
+  examples; they do not execute tasks or simulate progress. They were drawn
+  natively until 2027-01-01 and are now photographs of paper models (see
+  [Paper pictures in onboarding](#paper-pictures-in-onboarding-2027-01-01)).
 - Manrope replaces serif headings in onboarding, History, and the Home plan
   invitation. iOS bundles regular, medium, and bold weights with Dynamic Type
   support for headings.
@@ -29,10 +31,10 @@ History destination, permissions, and task behavior remain familiar.
   `src/ios/Views/SenkoHome.swift`; font registration in `Info.plist` and the Xcode
   resources phase. Font provenance and license live in `Resources/IdentityFonts`.
 - Android: `Theme.kt` owns the supporting palette and publishes it from the
-  resolved app theme. `SenkoOnboarding.kt` draws the examples; `SenkoHomeScreen.kt`
+  resolved app theme. `SenkoOnboarding.kt` shows the examples; `SenkoHomeScreen.kt`
   retains the neutral Home tool surfaces.
 
-Entrance animations run once per page and honor reduced motion. Illustrations
+Entrance animations run once per page and honor reduced motion. The pictures
 remain decorative to screen readers; example names and navigation are readable.
 The page content scrolls independently of Skip and the bottom navigation, so
 large text and long translations remain reachable.
@@ -69,6 +71,58 @@ light/dark Home were rechecked while refreshing all six iOS captures.
 | Onboarding | [Capture](screenshots/ios-onboarding.png) | [Capture](screenshots/android-onboarding.png) |
 | Home, light | [Capture](screenshots/ios-home-light.png) | [Capture](screenshots/android-home-light.png) |
 | Home, dark | [Capture](screenshots/ios-home-dark.png) | [Capture](screenshots/android-home-dark.png) |
+
+## Paper pictures in onboarding, 2027-01-01
+
+The creator chose photographs of paper models in place of the drawn examples.
+They are the six pictures the website shows for the same names. The three pages,
+every string, Skip, Back, progress, the final action, completion persistence and
+the card surfaces are unchanged.
+
+- **Picture box.** Both cards of a page now have the same picture box, twice as
+  wide as it is tall (145 points high on a 390-point phone; the drawings were 150
+  and 70). The box has a shape rather than a fixed height so a tablet shows the
+  same crop as a phone. Two equal cards are taller than the old pair, so a page
+  can run past the pinned controls on a short phone; the content scrolls above
+  them, as before.
+- **Crop.** Each picture fills its box and is cropped around its model, not the
+  middle of the file. The model's vertical centre, in pixels from the top of the
+  1000×1250 source: Sheets 624, Docs 577, Photos 593, Slides 624, Websites 672,
+  Organize 687. iOS: `IdentityPictureCrop` in `src/ios/Views/SenkoHome.swift`.
+  Android: `IdentityPictureCrop` in `SenkoOnboarding.kt`.
+- **Files.** Android ships the website's WebP files unchanged in
+  `drawable-nodpi/onboarding_<name>.webp` (30 to 41 KB each). An iOS asset
+  catalog does not accept WebP, so `Onboarding<Name>.imageset` holds the same
+  1000×1250 pixels as JPEG (104 to 134 KB each). Nothing is resampled. The
+  pictures contain no text.
+- **Motion.** The card entrance is kept. The drawings' one pass is gone with the
+  drawings; a photograph is still. Reduced motion shows the finished page at once.
+- **Dark appearance.** The paper is light in both appearances. On the dark card
+  surfaces each picture takes the `scrim` token (black 12%) so it does not glare.
+  The card surfaces did not change.
+- **Accessibility.** The pictures are hidden from VoiceOver and TalkBack. The
+  example name and `EXAMPLE` are read together, as before.
+
+At this shape the tallest models run past the picture's edge: the title bar of
+the Websites window, and the rings and checklist of the Organize calendar. The
+approved mock shows the same. Showing every model whole needs a box about three
+wide to two tall.
+
+Validation, 2027-01-01:
+
+- Android: debug build and `IdentityPictureCropTest`. On an emulator: forward,
+  Back, Skip, the final action and completion after a relaunch; light and dark;
+  animations disabled (a page change is one frame); a 320 dp wide phone at 1.5×
+  text; an 800 dp wide tablet; Turkish, the longest headline.
+- iOS: simulator build, `IdentityPictureCropTests` and the four onboarding UI
+  tests (completion, immediate Skip, largest text, German and Japanese), on the
+  iPhone Duo's outer display in light, and completion again in dark. The Duo's
+  inner display and an iPad were not checked.
+- `scripts/style/check_style.py` passes.
+
+The onboarding captures under [Review captures](#review-captures) were replaced
+with this version: the iOS one is the Duo's outer display, the Android one a
+1080×2400 phone.
 
 ## Home layout, 2026-10-28
 

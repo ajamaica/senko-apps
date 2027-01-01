@@ -4,7 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,13 +18,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -33,6 +31,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usesenko.app.R
@@ -48,6 +49,7 @@ import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /** Local illustrative cards only: no network, booking, tool execution, or permission request. */
 @Composable
@@ -125,17 +127,17 @@ fun SenkoOnboarding(onDone: () -> Unit) {
     }
 }
 
-/** Illustrations only: these do not execute tasks or imply live progress. */
+/** Labelled examples only: these do not execute tasks or imply live progress. */
 @Composable
 private fun IdentityScene(page: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        IdentityReveal { IdentityExample(page * 2, false, delayMs = 200) }
-        IdentityReveal(delayMs = 120) { IdentityExample(page * 2 + 1, true, delayMs = 700) }
+        IdentityReveal { IdentityExample(page * 2) }
+        IdentityReveal(delayMs = 120) { IdentityExample(page * 2 + 1) }
     }
 }
 
 @Composable
-private fun IdentityExample(kind: Int, compact: Boolean, delayMs: Long = 0) {
+private fun IdentityExample(kind: Int) {
     val palette = com.usesenko.app.ui.theme.LocalSenkoIdentity.current
     val titles = listOf(R.string.identity_sheets, R.string.identity_docs, R.string.identity_photos,
         R.string.identity_slides, R.string.identity_websites, R.string.identity_organize)
@@ -147,105 +149,38 @@ private fun IdentityExample(kind: Int, compact: Boolean, delayMs: Long = 0) {
                 Text(stringResource(R.string.kyoto_intro_example), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
             }
-            IdentityDrawing(kind, delayMs, Modifier.fillMaxWidth().height(if (compact) 70.dp else 150.dp).clip(RoundedCornerShape(SenkoRadius.sm)).clearAndSetSemantics {})
+            // A still photograph of a paper model, the one the website shows for the same example: only the card
+            // around it enters. Both pictures of a page share one shape, so the cards match at any width.
+            // The paper is light in both appearances; on the dark surfaces it takes the scrim so it does not glare.
+            val dim = if (com.usesenko.app.ui.theme.LocalChatPalette.current.isDark) com.usesenko.app.ui.theme.LocalSenkoPalette.current.scrim else null
+            Image(painterResource(IdentityPictures[kind]), null,
+                Modifier.fillMaxWidth().aspectRatio(IDENTITY_PICTURE_SHAPE).clip(RoundedCornerShape(SenkoRadius.sm))
+                    .drawWithContent { drawContent(); if (dim != null) drawRect(dim) }.clearAndSetSemantics {},
+                alignment = IdentityPictureCrop(IdentityPictureFocus[kind]), contentScale = ContentScale.Crop)
         }
     }
 }
 
+private val IdentityPictures = listOf(R.drawable.onboarding_sheets, R.drawable.onboarding_docs, R.drawable.onboarding_photos,
+    R.drawable.onboarding_slides, R.drawable.onboarding_websites, R.drawable.onboarding_organize)
+
+/** Width over height of the picture box. */
+internal const val IDENTITY_PICTURE_SHAPE = 2f
+
 /**
- * Illustrations only, never live progress. Each example plays one pass of its work (cells settle, lines
- * write, shapes enter) and then rests; reduced motion shows the finished artwork at once. Mirrors iOS.
+ * The model's vertical centre in each picture, as a share of the picture's height from the top, in the order Sheets,
+ * Docs, Photos, Slides, Websites, Organize. Every model is centred across the width. Mirrors iOS.
  */
-@Composable
-private fun IdentityDrawing(kind: Int, delayMs: Long, modifier: Modifier) {
-    val palette = com.usesenko.app.ui.theme.LocalSenkoIdentity.current
-    val colors = MaterialTheme.colorScheme
-    val reduceMotion = com.usesenko.app.ui.theme.LocalReduceMotion.current
-    val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
-    LaunchedEffect(reduceMotion) {
-        if (reduceMotion) progress.snapTo(1f)
-        // Steady on purpose: each step of the drawing eases itself (SenkoMotion.step) inside this one pass.
-        else { delay(delayMs); progress.animateTo(1f, com.usesenko.app.ui.theme.SenkoMotion.pass()) }
-    }
-    Canvas(modifier) {
-        val t = progress.value
-        fun step(a: Float, b: Float) = com.usesenko.app.ui.theme.SenkoMotion.step(t, a, b)
-        val w = size.width; val h = size.height
-        val ink = colors.onSurface; val accent = colors.primary
-        fun rect(x: Float, y: Float, width: Float, height: Float, color: androidx.compose.ui.graphics.Color, radius: Float = 4f, alpha: Float = 1f) {
-            if (alpha <= 0f || width <= 0f || height <= 0f) return
-            drawRoundRect(color.copy(alpha = color.alpha * alpha), Offset(x*w, y*h), androidx.compose.ui.geometry.Size(width*w, height*h), androidx.compose.ui.geometry.CornerRadius(radius.dp.toPx()))
-        }
-        fun line(x: Float, y: Float, endX: Float, endY: Float, color: androidx.compose.ui.graphics.Color, thickness: Float = 1f, drawn: Float = 1f) {
-            if (drawn <= 0f) return
-            drawLine(color, Offset(x*w,y*h), Offset((x + (endX - x) * drawn)*w, (y + (endY - y) * drawn)*h), thickness.dp.toPx(), StrokeCap.Round)
-        }
-        when (kind) {
-            0 -> { // A sheet: cells fill row by row, the total settles, then the bar chart grows.
-                rect(0f,0f,1f,1f,colors.surfaceContainer,8f)
-                rect(0f,0f,1f,.2f,ink.copy(alpha=.08f),0f, alpha = step(0f,.2f))
-                val grid = step(.05f,.3f)
-                for (row in 1..4) line(0f,row/5f,1f,row/5f,ink.copy(alpha=.13f*grid))
-                for (col in 1..3) line(col/4f,0f,col/4f,1f,ink.copy(alpha=.13f*grid))
-                for (row in 1..3) {
-                    val p = step(.12f+row*.1f,.42f+row*.1f)
-                    rect(.04f,row*.2f+.08f,.13f*p,.035f,ink.copy(alpha=.42f), alpha = p)
-                    rect(.30f,row*.2f+.08f,.10f*p,.035f,ink.copy(alpha=.25f), alpha = p)
-                    rect(.55f,row*.2f+.08f,.12f*p,.035f,ink.copy(alpha=.25f), alpha = p)
-                }
-                rect(.75f,.8f,.25f,.2f,accent.copy(alpha=.18f),0f, alpha = step(.55f,.7f))
-                for (col in 0..2) {
-                    val height = (.1f+col*.13f) * step(.55f+col*.1f,.85f+col*.1f)
-                    rect(.79f+col*.06f,.75f-height,.035f,height,accent)
-                }
-            }
-            1 -> { // A document: the margin and title draw, then the lines write in.
-                rect(0f,0f,.04f,step(0f,.3f),accent)
-                rect(.1f,.04f,.45f*step(.15f,.45f),.13f,ink)
-                for (row in 0..2) rect(.1f,.38f+row*.24f,(if(row==2) .57f else .84f)*step(.4f+row*.15f,.7f+row*.15f),.045f,ink.copy(alpha=.3f))
-            }
-            2 -> { // A vector image: the sun rises, the hills lift, then selection handles appear.
-                rect(.05f,.04f,.90f,.92f,colors.surfaceContainer,5f, alpha = step(0f,.2f))
-                val sun = step(.15f,.5f)
-                drawCircle(accent.copy(alpha=.75f*sun),h*.1f*(.6f+.4f*sun),Offset(w*.66f+h*.1f,h*.28f+h*.08f*(1f-sun)))
-                val hills = step(.3f,.65f)
-                val lift = h*.12f*(1f-hills)
-                val mountain=Path().apply { moveTo(w*.08f,h*.88f+lift);lineTo(w*.36f,h*.32f+lift);lineTo(w*.57f,h*.69f+lift);lineTo(w*.72f,h*.48f+lift);lineTo(w*.92f,h*.88f+lift);close() }
-                drawPath(mountain,palette.sage.copy(alpha = hills))
-                val handles = step(.7f,.9f)
-                for(x in listOf(.05f,.95f)) for(y in listOf(.04f,.96f)) drawRect(ink.copy(alpha = handles),Offset(w*x-3.dp.toPx(),h*y-3.dp.toPx()),androidx.compose.ui.geometry.Size(6.dp.toPx(),6.dp.toPx()),style=Stroke(1.dp.toPx()))
-            }
-            3 -> { // A slide: the title enters, then the copper panel, then its circle draws.
-                rect(0f,0f,.64f,1f,colors.surfaceContainer,6f, alpha = step(0f,.2f))
-                val title = step(.15f,.4f)
-                rect(.06f-.05f*(1f-title),.18f,.37f,.12f,ink, alpha = title)
-                rect(.06f,.44f,.24f*step(.3f,.55f),.05f,ink.copy(alpha=.4f))
-                rect(.06f,.62f,.31f*step(.4f,.65f),.05f,ink.copy(alpha=.4f))
-                val panel = step(.45f,.75f)
-                rect(.70f+.1f*(1f-panel),0f,.30f,1f,accent,6f, alpha = panel)
-                val circle = step(.7f,1f)
-                if (circle > 0f) drawArc(colors.background, -90f, 360f*circle, false, Offset(w*.77f,h*.2f),androidx.compose.ui.geometry.Size(w*.16f,h*.6f),style=Stroke(2.dp.toPx()))
-            }
-            4 -> { // A small website: the hero block grows, its text writes, then the cards stack in.
-                rect(0f,0f,1f,1f,colors.surfaceContainer,8f)
-                line(0f,.15f,1f,.15f,ink.copy(alpha=.15f))
-                for(i in 0..2) rect(.04f+i*.04f,.06f,.016f,.026f,ink.copy(alpha=.4f), alpha = step(.05f+i*.05f,.2f+i*.05f))
-                rect(.05f,.22f,.90f,.42f*step(.15f,.45f),accent)
-                rect(.10f,.32f,.48f*step(.4f,.6f),.055f,colors.background)
-                rect(.10f,.44f,.34f*step(.5f,.7f),.035f,colors.background.copy(alpha=.6f))
-                for(i in 0..2) {
-                    val p = step(.55f+i*.1f,.8f+i*.1f)
-                    rect(.05f+i*.31f,.72f+.08f*(1f-p),.28f,.21f,listOf(palette.sage,palette.lilac,palette.sand)[i], alpha = p)
-                }
-            }
-            else -> for(row in 0..2) { // A checklist: each line writes, then its check draws.
-                val y=row*.35f+.06f
-                rect(.13f,y+.05f,(if(row==2) .48f else .74f)*step(.05f+row*.2f,.35f+row*.2f),.05f,ink.copy(alpha=.4f))
-                val check = step(.3f+row*.2f,.5f+row*.2f)
-                line(.01f,y+.07f,.035f,y+.15f,accent,2f, drawn = (check/.4f).coerceAtMost(1f))
-                line(.035f,y+.15f,.075f,y,accent,2f, drawn = ((check-.4f)/.6f).coerceAtLeast(0f))
-            }
-        }
+internal val IdentityPictureFocus = listOf(624f, 577f, 593f, 624f, 672f, 687f).map { it / 1250f }
+
+/**
+ * Crops a picture that covers its box around the paper model, not around the middle of the file: [focus] sits as near
+ * the box's middle as the picture's own top and bottom allow.
+ */
+internal class IdentityPictureCrop(private val focus: Float) : Alignment {
+    override fun align(size: IntSize, space: IntSize, layoutDirection: LayoutDirection): IntOffset {
+        val top = (space.height / 2f - size.height * focus).coerceAtLeast((space.height - size.height).toFloat()).coerceAtMost(0f)
+        return IntOffset((space.width - size.width) / 2, top.roundToInt())
     }
 }
 

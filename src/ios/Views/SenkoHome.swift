@@ -1541,14 +1541,14 @@ struct SenkoIntroduction: View {
     }
 }
 
-/// Clearly labeled illustrations, not live tasks or simulated progress.
+/// Clearly labeled examples, not live tasks or simulated progress.
 private struct IdentityIntroductionScene: View {
     let page: Int
     var body: some View {
         VStack(spacing: 14) {
-            IdentityExample(kind: page * 2, compact: false, delay: 0.2)
+            IdentityExample(kind: page * 2)
                 .modifier(IdentityReveal(delay: 0))
-            IdentityExample(kind: page * 2 + 1, compact: true, delay: 0.7)
+            IdentityExample(kind: page * 2 + 1)
                 .modifier(IdentityReveal(delay: 0.12))
         }
     }
@@ -1556,8 +1556,6 @@ private struct IdentityIntroductionScene: View {
 
 private struct IdentityExample: View {
     let kind: Int
-    let compact: Bool
-    var delay: Double = 0
     private var title: LocalizedStringKey {
         ["identity_sheets", "identity_docs", "identity_photos", "identity_slides", "identity_websites", "identity_organize"][kind]
     }
@@ -1573,7 +1571,7 @@ private struct IdentityExample: View {
                 Text("EXAMPLE").senkoType(.micro)
                     .foregroundStyle(SenkoColor.ink.opacity(0.7))
             }
-            IdentityDrawing(kind: kind, delay: delay).frame(height: compact ? 70 : 150)
+            IdentityPicture(kind: kind)
                 .clipShape(RoundedRectangle(cornerRadius: SenkoRadius.sm))
                 .accessibilityHidden(true)
         }
@@ -1584,114 +1582,50 @@ private struct IdentityExample: View {
     }
 }
 
-/// Illustrations only, never live progress. Each example plays one pass of its work (cells settle, lines
-/// write, shapes enter) and then rests; Reduce Motion shows the finished artwork at once.
-private struct IdentityDrawing: View {
+/// A photograph of a paper model, the one the website shows for the same example. It is a still: only the card
+/// around it enters. Both pictures of a page share one shape, so the cards match at any width.
+private struct IdentityPicture: View {
     let kind: Int
-    var delay: Double = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var start = Date()
-    @State private var finished = false
-
-    var body: some View {
-        TimelineView(.animation(paused: finished || reduceMotion)) { timeline in
-            let elapsed = timeline.date.timeIntervalSince(start) - delay
-            let t = finished || reduceMotion ? 1 : CGFloat(min(max(elapsed / SenkoMotion.loopPass, 0), 1))
-            Canvas { context, size in draw(context, size, t) }
-        }
-        .task {
-            guard !reduceMotion else { return }
-            try? await Task.sleep(for: .seconds(delay + SenkoMotion.loopPass + 0.1))
-            finished = true
-        }
+    @Environment(\.colorScheme) private var colorScheme
+    private var name: String {
+        ["OnboardingSheets", "OnboardingDocs", "OnboardingPhotos", "OnboardingSlides", "OnboardingWebsites", "OnboardingOrganize"][kind]
     }
 
-    private func draw(_ context: GraphicsContext, _ size: CGSize, _ t: CGFloat) {
-        let w = size.width, h = size.height
-        let ink = SenkoColor.ink, accent = SenkoColor.ember
-        func step(_ a: CGFloat, _ b: CGFloat) -> CGFloat { SenkoMotion.step(t, a, b) }
-        func rect(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ color: Color, _ radius: CGFloat = 4, alpha: CGFloat = 1) {
-            guard alpha > 0, width > 0, height > 0 else { return }
-            let shape = Path(roundedRect: CGRect(x: x*w, y: y*h, width: width*w, height: height*h), cornerRadius: radius)
-            context.fill(shape, with: .color(color.opacity(alpha)))
-        }
-        func line(_ x: CGFloat, _ y: CGFloat, _ endX: CGFloat, _ endY: CGFloat, _ color: Color, _ thickness: CGFloat = 1, drawn: CGFloat = 1) {
-            guard drawn > 0 else { return }
-            var path = Path(); path.move(to: CGPoint(x: x*w, y: y*h))
-            path.addLine(to: CGPoint(x: (x + (endX - x) * drawn)*w, y: (y + (endY - y) * drawn)*h))
-            context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: thickness, lineCap: .round))
-        }
-        switch kind {
-        case 0: // A sheet: cells fill row by row, the total settles, then the bar chart grows.
-            rect(0, 0, 1, 1, SenkoColor.surface, 8)
-            rect(0, 0, 1, 0.2, ink.opacity(0.08), 0, alpha: step(0, 0.2))
-            let grid = step(0.05, 0.3)
-            for row in 1...4 { line(0, CGFloat(row)/5, 1, CGFloat(row)/5, ink.opacity(0.13 * grid)) }
-            for col in 1...3 { line(CGFloat(col)/4, 0, CGFloat(col)/4, 1, ink.opacity(0.13 * grid)) }
-            for row in 1...3 {
-                let p = step(0.12 + CGFloat(row) * 0.1, 0.42 + CGFloat(row) * 0.1)
-                rect(0.04, CGFloat(row)*0.2+0.08, 0.13 * p, 0.035, ink.opacity(0.42), alpha: p)
-                rect(0.30, CGFloat(row)*0.2+0.08, 0.1 * p, 0.035, ink.opacity(0.25), alpha: p)
-                rect(0.55, CGFloat(row)*0.2+0.08, 0.12 * p, 0.035, ink.opacity(0.25), alpha: p)
+    var body: some View {
+        Color.clear.aspectRatio(IdentityPictureCrop.shape, contentMode: .fit)
+            .overlay {
+                GeometryReader { box in
+                    if let picture = UIImage(named: name) {
+                        let frame = IdentityPictureCrop.frame(of: picture.size, in: box.size, focus: IdentityPictureCrop.focus[kind])
+                        // Placed by its centre, which reads the same in both layout directions.
+                        Image(uiImage: picture).resizable()
+                            .frame(width: frame.width, height: frame.height)
+                            .position(x: frame.midX, y: frame.midY)
+                    }
+                }
             }
-            rect(0.75, 0.8, 0.25, 0.2, accent.opacity(0.18), 0, alpha: step(0.55, 0.7))
-            for col in 0...2 {
-                let p = step(0.55 + CGFloat(col) * 0.1, 0.85 + CGFloat(col) * 0.1)
-                let height = (0.1 + CGFloat(col) * 0.13) * p
-                rect(0.79+CGFloat(col)*0.06, 0.75 - height, 0.035, height, accent)
-            }
-        case 1: // A document: the margin and title draw, then the lines write in.
-            let margin = step(0, 0.3)
-            rect(0, 0, 0.04, margin, accent)
-            rect(0.10, 0.04, 0.45 * step(0.15, 0.45), 0.13, ink)
-            for row in 0...2 {
-                let p = step(0.4 + CGFloat(row) * 0.15, 0.7 + CGFloat(row) * 0.15)
-                rect(0.10, 0.38+CGFloat(row)*0.24, (row == 2 ? 0.57 : 0.84) * p, 0.045, ink.opacity(0.3))
-            }
-        case 2: // A vector image: the sun rises, the hills lift, then selection handles appear.
-            rect(0.05, 0.04, 0.90, 0.92, SenkoColor.surface, 5, alpha: step(0, 0.2))
-            let sun = step(0.15, 0.5)
-            let diameter = h * 0.20 * (0.6 + 0.4 * sun)
-            let sunRect = CGRect(x: w*0.66 + (h*0.20 - diameter)/2, y: h*0.18 + h*0.08*(1 - sun) + (h*0.20 - diameter)/2, width: diameter, height: diameter)
-            context.fill(Path(ellipseIn: sunRect), with: .color(accent.opacity(0.75 * sun)))
-            let hills = step(0.3, 0.65)
-            var mountain = Path(); mountain.move(to: CGPoint(x: w*0.08, y: h*0.88))
-            for point in [CGPoint(x:w*0.36,y:h*0.32), CGPoint(x:w*0.57,y:h*0.69), CGPoint(x:w*0.72,y:h*0.48), CGPoint(x:w*0.92,y:h*0.88)] { mountain.addLine(to: point) }
-            mountain.closeSubpath()
-            context.fill(mountain.applying(CGAffineTransform(translationX: 0, y: h * 0.12 * (1 - hills))), with: .color(SenkoColor.sage.opacity(hills)))
-            let handles = step(0.7, 0.9)
-            for x in [0.05, 0.95] { for y in [0.04, 0.96] { context.stroke(Path(CGRect(x:w*x-3,y:h*y-3,width:6,height:6)), with:.color(ink.opacity(handles)),lineWidth:SenkoBorder.regular) } }
-        case 3: // A slide: the title enters, then the copper panel, then its circle draws.
-            rect(0, 0, 0.64, 1, SenkoColor.surface, 6, alpha: step(0, 0.2))
-            let title = step(0.15, 0.4)
-            rect(0.06 - 0.05 * (1 - title), 0.18, 0.37, 0.12, ink, alpha: title)
-            rect(0.06, 0.44, 0.24 * step(0.3, 0.55), 0.05, ink.opacity(0.4))
-            rect(0.06, 0.62, 0.31 * step(0.4, 0.65), 0.05, ink.opacity(0.4))
-            let panel = step(0.45, 0.75)
-            rect(0.70 + 0.1 * (1 - panel), 0, 0.30, 1, accent, 6, alpha: panel)
-            let circle = Path(ellipseIn: CGRect(x:w*0.77,y:h*0.2,width:w*0.16,height:h*0.6)).trimmedPath(from: 0, to: step(0.7, 1))
-            context.stroke(circle, with:.color(SenkoColor.paper),lineWidth:SenkoBorder.strong)
-        case 4: // A small website: the hero block grows, its text writes, then the cards stack in.
-            rect(0, 0, 1, 1, SenkoColor.surface, 8)
-            line(0, 0.15, 1, 0.15, ink.opacity(0.15))
-            for i in 0..<3 { rect(0.04+CGFloat(i)*0.04, 0.06, 0.016, 0.026, ink.opacity(0.4), alpha: step(0.05 + CGFloat(i) * 0.05, 0.2 + CGFloat(i) * 0.05)) }
-            rect(0.05, 0.22, 0.90, 0.42 * step(0.15, 0.45), accent, 4)
-            rect(0.10, 0.32, 0.48 * step(0.4, 0.6), 0.055, SenkoColor.paper)
-            rect(0.10, 0.44, 0.34 * step(0.5, 0.7), 0.035, SenkoColor.paper.opacity(0.6))
-            for i in 0..<3 {
-                let p = step(0.55 + CGFloat(i) * 0.1, 0.8 + CGFloat(i) * 0.1)
-                rect(0.05+CGFloat(i)*0.31, 0.72 + 0.08 * (1 - p), 0.28, 0.21, [SenkoColor.sage,SenkoColor.lilac,SenkoColor.sand][i], alpha: p)
-            }
-        default: // A checklist: each line writes, then its check draws.
-            for row in 0..<3 {
-                let y = CGFloat(row)*0.35+0.06
-                let text = step(0.05 + CGFloat(row) * 0.2, 0.35 + CGFloat(row) * 0.2)
-                rect(0.13, y+0.05, (row == 2 ? 0.48 : 0.74) * text, 0.05, ink.opacity(0.4))
-                let check = step(0.3 + CGFloat(row) * 0.2, 0.5 + CGFloat(row) * 0.2)
-                line(0.01, y+0.07, 0.035, y+0.15, accent, 2, drawn: min(check / 0.4, 1))
-                line(0.035, y+0.15, 0.075, y, accent, 2, drawn: max((check - 0.4) / 0.6, 0))
-            }
-        }
+            // The paper is light in both appearances; on the dark surfaces it takes the scrim so it does not glare.
+            .overlay { if colorScheme == .dark { SenkoColor.scrim } }
+    }
+}
+
+/// Where an onboarding picture sits in its box: it covers the box and is cropped around the paper model, not around
+/// the middle of the file.
+enum IdentityPictureCrop {
+    /// Width over height of the picture box.
+    static let shape: CGFloat = 2
+    /// The model's vertical centre in each picture, as a share of the picture's height from the top, in the order
+    /// Sheets, Docs, Photos, Slides, Websites, Organize. Every model is centred across the width.
+    static let focus: [CGFloat] = [624, 577, 593, 624, 672, 687].map { $0 / 1250 }
+
+    /// The picture's frame in the box's coordinates: scaled to cover the box, with `focus` as near the box's middle
+    /// as the picture's own top and bottom allow.
+    static func frame(of picture: CGSize, in box: CGSize, focus: CGFloat) -> CGRect {
+        guard picture.width > 0, picture.height > 0 else { return CGRect(origin: .zero, size: box) }
+        let scale = max(box.width / picture.width, box.height / picture.height)
+        let size = CGSize(width: picture.width * scale, height: picture.height * scale)
+        let top = min(0, max(box.height - size.height, box.height / 2 - size.height * focus))
+        return CGRect(x: (box.width - size.width) / 2, y: top, width: size.width, height: size.height)
     }
 }
 
