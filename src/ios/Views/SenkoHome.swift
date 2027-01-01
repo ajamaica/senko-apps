@@ -2340,9 +2340,18 @@ final class SenkoArtifactStore: ObservableObject {
             try? JSONDecoder().decode([SenkoArtifact].self, from: $0)
         }) ?? []
         syncWidget()
+        // Once a launch whatever the items: a preview may have changed while the widget could not draw it.
+        SenkoArtifactWidgetStore.reload()
     }
     func syncWidget() {
-        SenkoArtifactWidgetStore.sync(items.map { SenkoArtifactWidgetItem(id: Self.widgetID($0.id), title: $0.title) })
+        let locks = SessionLockStore.shared
+        SenkoArtifactWidgetStore.sync(Self.widgetItems(items, locked: locks.lockedSessionIds, appLockEnabled: locks.appLockEnabled))
+    }
+    /// What the Artifacts widget may show. It sits outside the lock, so it follows Spotlight's rule: nothing while
+    /// App Lock is on, and never a creation from a locked chat or one whose file is gone.
+    static func widgetItems(_ items: [SenkoArtifact], locked: Set<String>, appLockEnabled: Bool) -> [SenkoArtifactWidgetItem] {
+        SenkoSpotlightIndex.project(sessions: [], artifacts: items, locked: locked, appLockEnabled: appLockEnabled)
+            .map { SenkoArtifactWidgetItem(id: $0.id, title: $0.title) }
     }
     nonisolated static func widgetID(_ identity: String) -> String {
         SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -2376,17 +2385,19 @@ final class SenkoArtifactStore: ObservableObject {
         let config = WKSnapshotConfiguration()
         config.snapshotWidth = 480
         webView.takeSnapshot(with: config) { [weak self] image, _ in
-            guard let data = image?.jpegData(compressionQuality: 0.82) else { return }
+            // The snapshot is the screen's size in pixels; the file keeps the preview's (see `previewSide`).
+            guard let snapshot = image?.jpegData(compressionQuality: 0.9) else { return }
             let target = Self.previewFile(url)
             Task { @MainActor in
                 let saved = await Task.detached(priority: .utility) {
+                    guard let data = SenkoArtifactWidgetStore.previewData(snapshot) else { return false }
                     do {
                         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                         try data.write(to: target, options: .atomic)
                         return true
                     } catch { return false }
                 }.value
-                if saved { self?.previewRevision += 1; self?.syncWidget() }
+                if saved { self?.previewRevision += 1; SenkoArtifactWidgetStore.reload() }
             }
         }
     }

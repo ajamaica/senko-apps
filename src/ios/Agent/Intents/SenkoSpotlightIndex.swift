@@ -121,6 +121,8 @@ final class SenkoSpotlightIndex: NSObject, CSSearchableIndexDelegate {
         // The widget's conversation picker shares this lock-aware projection.
         SenkoWidgetSessionStore.sync(documents.filter { $0.kind == .chat }
             .prefix(SenkoWidgetSessionStore.limit).map { SenkoWidgetSessionItem(id: $0.id, title: $0.title) })
+        // So does the Artifacts widget: a lock turned on or off reaches it from here.
+        SenkoArtifactStore.shared.syncWidget()
         return documents
     }
 

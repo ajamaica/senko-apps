@@ -1,4 +1,6 @@
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 import WidgetKit
 
 struct SenkoHomeTask: Identifiable {
@@ -155,13 +157,52 @@ enum SenkoArtifactWidgetStore {
     static var items: [SenkoArtifactWidgetItem] {
         defaults?.data(forKey: "artifactWidgetItemsV1").flatMap { try? JSONDecoder().decode([SenkoArtifactWidgetItem].self, from: $0) } ?? []
     }
+    /// Writes the widget's items, and draws the widget again when they changed.
     static func sync(_ items: [SenkoArtifactWidgetItem]) {
-        guard let data = try? JSONEncoder().encode(items) else { return }
+        guard let data = try? JSONEncoder().encode(items), defaults?.data(forKey: "artifactWidgetItemsV1") != data else { return }
         defaults?.set(data, forKey: "artifactWidgetItemsV1")
-        WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        reload()
     }
+    /// Draws the widget again: its items changed, or one of their previews did.
+    static func reload() { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     static func previewFile(_ id: String) -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.usesenko.app")?
             .appendingPathComponent("ArtifactPreviews", isDirectory: true).appendingPathComponent(id + ".jpg")
+    }
+
+    /// A preview's width in pixels, at most. WidgetKit will not draw a widget that holds an image much larger than the
+    /// widget (it keeps the widget's last picture), and a page's snapshot is the screen's size, so a preview is kept,
+    /// and read, as the top of the page at this width.
+    static let previewSide = 600
+
+    /// The preview a widget draws for `id`; nil while the creation has none.
+    static func previewImage(_ id: String) -> CGImage? { previewFile(id).flatMap(previewImage(at:)) }
+
+    /// A preview file of any size, as a widget may draw it.
+    static func previewImage(at file: URL) -> CGImage? {
+        CGImageSourceCreateWithURL(file as CFURL, nil).flatMap(fitted)
+    }
+
+    /// A page's snapshot (an encoded image) as the preview file keeps it.
+    static func previewData(_ snapshot: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(snapshot as CFData, nil), let image = fitted(source) else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
+        return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+
+    /// The top of the page: `previewSide` pixels wide at most, and no taller than it is wide.
+    private static func fitted(_ source: CGImageSource) -> CGImage? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0 else { return nil }
+        // ImageIO bounds the longer side, so a tall page gets the bound that leaves its width at `previewSide`
+        // (four widths at most: the rest of a longer page is cut off below anyway).
+        let longest = height > width ? min((previewSide * height + width - 1) / width, previewSide * 4) : previewSide
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: longest]
+        guard let scaled = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return scaled.height > scaled.width ? scaled.cropping(to: CGRect(x: 0, y: 0, width: scaled.width, height: scaled.width)) : scaled
     }
 }

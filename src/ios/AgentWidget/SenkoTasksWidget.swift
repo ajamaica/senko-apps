@@ -298,8 +298,8 @@ struct SenkoArtifactsWidgetView: View {
         Link(destination: item.link) {
             VStack(alignment: .leading, spacing: 6) {
                 GeometryReader { proxy in
-                    if let file = SenkoArtifactWidgetStore.previewFile(item.id), let image = UIImage(contentsOfFile: file.path) {
-                        Image(uiImage: image).resizable().scaledToFill()
+                    if let image = SenkoArtifactWidgetStore.previewImage(item.id) {
+                        Image(decorative: image, scale: 1).resizable().scaledToFill()
                             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top).clipped()
                     } else {
                         ZStack {
