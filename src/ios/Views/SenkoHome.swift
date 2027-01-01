@@ -2503,31 +2503,19 @@ private struct HomeArtifactPaper: View {
     }
 }
 
-/// Every pinned artifact. Close is an ✕; on iPhone Duo's outer display it moves to the side rail.
+/// Every pinned artifact, as preview cards. Close is the Style's ✕; on iPhone Duo's outer display it moves to the side rail.
 private struct SenkoArtifactsSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var sideRail = WindowMetrics.hasSideRail()
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                SenkoHomeArtifacts(expanded: true).padding(22)
+                SenkoHomeArtifacts(expanded: true).padding(SenkoSpace.s20)
             }
-            .background(SenkoColor.paper)
+            .background(SenkoColor.paper.ignoresSafeArea())
             .senkoNavigationTitle(Text("Artifacts"))
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    if !sideRail { closeButton }
-                }.sharedBackgroundVisibility(.hidden)
-            }
-            .sideRailActions(sideRail) { closeButton }
-            .tracksSideRail($sideRail)
+            .senkoSheetClose("Close artifacts", accessibilityID: "home.artifacts.close") { dismiss() }
         }.tint(SenkoColor.ember)
-    }
-
-    private var closeButton: some View {
-        Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.senkoCircle).accessibilityLabel("Close artifacts")
     }
 }
 
@@ -2548,18 +2536,19 @@ struct SenkoHomeArtifacts: View {
                     SenkoSectionHeader(title: "Artifacts", actionID: "home.artifacts.viewAll") { showingAll = true }
                 }
                 LazyVGrid(columns: expanded
-                    ? [GridItem(.adaptive(minimum: 150), spacing: 12)]
-                    : Array(repeating: GridItem(.flexible(), spacing: 6), count: dynamicTypeSize.isAccessibilitySize ? 2 : 4), spacing: 12) {
+                    ? [GridItem(.adaptive(minimum: 150), spacing: SenkoSpace.s12, alignment: .top)]
+                    : Array(repeating: GridItem(.flexible(), spacing: SenkoSpace.s6), count: dynamicTypeSize.isAccessibilitySize ? 2 : 4),
+                    spacing: SenkoSpace.s12) {
                     ForEach(displayed) { item in
                         if let url = item.url {
                             Button {
                                 if url.isFileURL && !FileManager.default.fileExists(atPath: url.path) { missingFile = true }
                                 else { opened = item }
                             } label: {
-                                if expanded { SenkoArtifactCard(item: item, url: url, revision: store.previewRevision) }
+                                if expanded { SenkoArtifactCard(item: item, url: url, symbol: symbol(for: url), revision: store.previewRevision) }
                                 else { artifactIcon(item, url: url).padding(.top, 5).padding(.bottom, 12) }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(SenkoEntryButtonStyle())
                             .accessibilityLabel(Text(item.title))
                             .accessibilityIdentifier("home.artifact.\(SenkoArtifactStore.widgetID(item.id))")
                             .contextMenu {
@@ -2622,35 +2611,42 @@ struct SenkoHomeArtifacts: View {
 }
 
 
+/// A pinned artifact in the full list: its page's picture over its name, on the Style's large card. Every card in
+/// a row is the same height (the name keeps room for two lines), and the icon is the one the artifact has on Home.
 private struct SenkoArtifactCard: View {
     let item: SenkoArtifact
     let url: URL
+    /// Home's drawn icon for the artifact's kind.
+    let symbol: String
     let revision: Int
     @State private var preview: UIImage?
-    private var game: Bool { ["chess", "bird", "game", "snake", "tetris"].contains { item.title.localizedCaseInsensitiveContains($0) } }
-    private var tint: Color { game ? SenkoColor.success : url.isFileURL ? SenkoColor.ember : SenkoColor.secondary }
-    private var symbol: String { game ? "gamecontroller" : url.isFileURL ? "chevron.left.forwardslash.chevron.right" : "globe" }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Rectangle().fill(tint.opacity(0.12)).aspectRatio(1.6, contentMode: .fit)
+            Rectangle().fill(SenkoColor.paper).aspectRatio(1.6, contentMode: .fit)
                 .overlay {
                     GeometryReader { proxy in
                         if let preview {
                             Image(uiImage: preview).resizable().scaledToFill()
                                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top).clipped()
                         } else {
-                            Image(systemName: symbol).senkoIcon(SenkoIconSize.display).foregroundStyle(tint)
+                            homeIcon(symbol, size: SenkoIconSize.display).foregroundStyle(SenkoColor.secondary)
                                 .frame(width: proxy.size.width, height: proxy.size.height)
                         }
                     }.accessibilityHidden(true)
                 }
-            HStack(spacing: 8) {
-                Image(systemName: symbol).senkoIcon(SenkoIconSize.inline).foregroundStyle(tint).accessibilityHidden(true)
-                Text(item.title).senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink).lineLimit(2)
+            // A light page would otherwise run into the card.
+            Rectangle().fill(SenkoColor.line).frame(height: SenkoBorder.regular).accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: SenkoSpace.s8) {
+                homeIcon(symbol, size: SenkoIconSize.inline).foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
+                    // A drawn icon has no baseline: a fifth of it hangs under the line, as a symbol's would.
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - $0.height / 5 }
+                Text(item.title).senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink)
+                    .lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            }.padding(12)
+            }.padding(SenkoSpace.s12)
         }
-        .background(SenkoColor.surface).clipShape(RoundedRectangle(cornerRadius: SenkoRadius.lg))
+        .senkoCard(large: true)
+        .contentShape(RoundedRectangle(cornerRadius: SenkoRadius.lg))
         .task(id: "\(item.id)-\(revision)") {
             let file = SenkoArtifactStore.previewFile(url)
             let data = await Task.detached(priority: .utility) { try? Data(contentsOf: file) }.value
