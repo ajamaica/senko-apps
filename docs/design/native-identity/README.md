@@ -102,6 +102,13 @@ the card surfaces are unchanged.
   The card surfaces did not change.
 - **Accessibility.** The pictures are hidden from VoiceOver and TalkBack. The
   example name and `EXAMPLE` are read together, as before.
+- **iPhone Duo's outer display.** The display is short, so two stacked cards
+  left the second one cut at the pinned controls. There the two examples sit
+  side by side, each with its name above `EXAMPLE` and a square picture that
+  holds the whole model, and both show without scrolling. Skip is a circle in
+  the side rail, under the clock, like other screens' top actions. Text sizes
+  above the default keep the stacked cards, which scroll
+  (`SenkoIntroduction.pairsExamples`).
 
 At this shape the tallest models run past the picture's edge: the title bar of
 the Websites window, and the rings and checklist of the Organize calendar. The
@@ -115,9 +122,10 @@ Validation, 2027-01-01:
   animations disabled (a page change is one frame); a 320 dp wide phone at 1.5×
   text; an 800 dp wide tablet; Turkish, the longest headline.
 - iOS: simulator build, `IdentityPictureCropTests` and the four onboarding UI
-  tests (completion, immediate Skip, largest text, German and Japanese), on the
-  iPhone Duo's outer display in light, and completion again in dark. The Duo's
-  inner display and an iPad were not checked.
+  tests (completion, immediate Skip from the side rail, largest text, German and
+  Japanese), on the iPhone Duo's outer display in light, and completion again in
+  dark. The stacked layout was seen there only at the largest text size. The
+  Duo's inner display, an ordinary iPhone and an iPad were not checked.
 - `scripts/style/check_style.py` passes.
 
 The onboarding captures under [Review captures](#review-captures) were replaced
