@@ -305,7 +305,6 @@ class SheetsWave2FlowTest {
         open(file) {
             click("office.title")
             click("office.menu.export")
-            click("sheets.menu.pdf")
             waitFor { node("sheets.pdf") } ?: throw AssertionError("no options")
             click("sheets.pdf.scope.sheet")
             click("sheets.pdf.orientation.landscape")
@@ -370,8 +369,7 @@ class SheetsWave2FlowTest {
                     open(pivot) {
                         click("office.title")
                         click("office.menu.export")
-                        click("sheets.menu.pdf")
-                        waitFor { node("sheets.pdf") }
+                                    waitFor { node("sheets.pdf") }
                         shoot("r5e-pdf-options-$mode")
                         instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                         idle(600)

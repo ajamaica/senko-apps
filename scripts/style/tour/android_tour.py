@@ -2577,7 +2577,7 @@ def sec_sheets(w):
       "r=sheets.formula", "wait:1", "type:Kept", "enter", "wait:1", "esc", "r=sheets.pivot.open", "wait:1.5",
       "r=sheets.pivot.field.Plan.menu", "wait:1", "r=sheets.pivot.field.Plan.to.rows", "wait:2",
       "is:r=sheets.pivot.replace|adding Plan to Rows did not reach the typed cell, so nothing asked to replace it")
-    S("sheets-pdf-options", "populated", *BUD, "r=office.title", "wait:1", "r=office.menu.export", "wait:1", "r=sheets.menu.pdf", "wait:1.5")
+    S("sheets-pdf-options", "populated", *BUD, "r=office.title", "wait:1", "r=office.menu.export", "wait:1.5")
     S("sheets-delete-tab", "populated", *BUD, "d=Add a sheet", "wait:1.5", "lp:~Sheet", "wait:1", "t=Delete",
       "wait:1")
     # Open in Senko from another app: a CSV viewed through the system's ACTION_VIEW, as a file manager would send it

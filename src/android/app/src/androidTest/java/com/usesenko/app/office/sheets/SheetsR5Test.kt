@@ -292,7 +292,7 @@ class SheetsR5Test {
             val a1 = bounds("sheets.cell.A1")!!
             // A2's node, the frozen column's first scrolled row, before scrolling: just under the frozen row.
             dragGrid(-110f, -90f)
-            val rowsShown = (2..40).mapNotNull { r -> bounds("sheets.cell.B$r")?.let { r to it } }
+            val rowsShown = waitFor { (2..40).mapNotNull { r -> bounds("sheets.cell.B$r")?.let { r to it } }.ifEmpty { null } }.orEmpty()
             assertTrue("rows are shown: $rowsShown", rowsShown.isNotEmpty())
             val (firstRow, first) = rowsShown.first()
             val frozenBottom = bounds("sheets.cell.B1")?.bottom ?: a1.bottom
@@ -355,7 +355,7 @@ class SheetsR5Test {
         open(file) {
             click("office.title")
             click("office.menu.export")
-            click("sheets.menu.pdf")
+            click("sheets.pdf.go")
             val pdf = waitFor(20_000) { (exports() - old).firstOrNull() } ?: throw AssertionError("no PDF written")
             assertEquals("${file.nameWithoutExtension}.pdf", pdf.name)
             assertTrue(SheetsExport.isPdf(pdf.readBytes()))
@@ -371,6 +371,7 @@ class SheetsR5Test {
         open(file) {
             click("office.title")
             click("office.menu.print")
+            click("sheets.pdf.go")
             val spooler = waitFor(20_000) { shell("dumpsys window displays").takeIf { it.contains("com.android.printspooler") } }
             assertNotNull("the print dialog is up", spooler)
             idle(1_500)
