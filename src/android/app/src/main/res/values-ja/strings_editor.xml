@@ -48,5 +48,6 @@
     <string name="editor_chat_full">最大の高さ</string>
     <string name="editor_chat_close">「Senko に聞く」を閉じる</string>
     <string name="shell_document_menu">書類メニュー</string>
+    <string name="shell_project">プロジェクト</string>
     <string name="shell_project_menu">プロジェクトメニュー</string>
 </resources>

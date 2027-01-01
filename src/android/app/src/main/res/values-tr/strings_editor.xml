@@ -50,5 +50,6 @@
     <string name="editor_chat_full">Tam yükseklik</string>
     <string name="editor_chat_close">\"Senko\'ya Sor\" panelini kapat</string>
     <string name="shell_document_menu">Belge menüsü</string>
+    <string name="shell_project">Proje</string>
     <string name="shell_project_menu">Proje menüsü</string>
 </resources>

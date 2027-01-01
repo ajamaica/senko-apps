@@ -58,5 +58,6 @@
     <string name="editor_chat_full">الارتفاع الكامل</string>
     <string name="editor_chat_close">إغلاق «اسأل Senko»</string>
     <string name="shell_document_menu">قائمة المستند</string>
+    <string name="shell_project">المشروع</string>
     <string name="shell_project_menu">قائمة المشروع</string>
 </resources>

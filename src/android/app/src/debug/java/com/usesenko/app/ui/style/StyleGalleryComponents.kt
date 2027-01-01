@@ -1,5 +1,22 @@
 package com.usesenko.app.ui.style
 
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.usesenko.app.ui.components.SenkoToolStrip
+import com.usesenko.app.ui.components.SenkoToolStripAxis
+import com.usesenko.app.ui.components.SenkoToolStripItem
+import com.usesenko.app.ui.components.SenkoStageBar
+import com.usesenko.app.ui.components.SenkoStageBarForm
+import com.usesenko.app.ui.shell.studio.StudioForm
+import com.usesenko.app.ui.shell.studio.StudioPanel
+import com.usesenko.app.ui.shell.studio.StudioPanelHeader
+import com.usesenko.app.ui.shell.studio.StudioPanelRoom
+import com.usesenko.app.ui.shell.studio.StudioShell
+import com.usesenko.app.ui.shell.studio.StudioTools
 import com.usesenko.app.ui.components.SenkoPreviewTitle
 import com.usesenko.app.ui.components.SenkoEditorApp
 import com.usesenko.app.ui.components.SenkoNavigationPicker
@@ -212,6 +229,7 @@ internal class GalleryState {
     var dialogOpen by mutableStateOf(false)
     val note = SenkoPassingNoteState()
     var shellName by mutableStateOf("Trip budget for the whole family")
+    var studioTool by mutableStateOf<String?>("adjust")
 }
 
 private fun section(name: String, body: @Composable GalleryState.() -> Unit): Pair<String, @Composable GalleryState.() -> Unit> = name to body
@@ -704,6 +722,35 @@ internal val componentSections: Map<String, @Composable GalleryState.() -> Unit>
             State("Wide: the title opens the popover") { ShellBarSample(ShellTopForm.Wide, SenkoEditorApp.Slides, "gallery.shell.wide") }
         }
     },
+    section("SenkoToolStrip") {
+        Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s12)) {
+            State("Strip, one tool open and one off") { SenkoToolStrip(studioTools("gallery.strip"), "Tools", "gallery.strip") }
+            State("Column and rail") {
+                Row(Modifier.height(StudioColumnHeight), horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s20)) {
+                    SenkoToolStrip(studioTools("gallery.column"), "Tools", "gallery.column", axis = SenkoToolStripAxis.Column)
+                    SenkoToolStrip(studioTools("gallery.rail"), "Tools", "gallery.rail", axis = SenkoToolStripAxis.Rail)
+                }
+            }
+        }
+    },
+    section("SenkoStageBar") {
+        Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s12)) {
+            State("Bar") { SenkoStageBar { StageBarSample() } }
+            State("Status, its hairline below") {
+                SenkoStageBar(form = SenkoStageBarForm.Status, lineBelow = true) {
+                    Text("main.py · Saved", Modifier.padding(horizontal = SenkoSpace.s12), style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    },
+    section("StudioShell") {
+        Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s12)) {
+            State("Phone: a tool's panel over the strip") { StudioShellSample(StudioForm.Compact, "gallery.studio.phone", Modifier.fillMaxWidth().height(StudioPhoneHeight)) }
+            State("Wide: the tool column and the inspector") {
+                Box(Modifier.horizontalScroll(rememberScrollState())) { StudioShellSample(StudioForm.Wide, "gallery.studio.wide", Modifier.size(StudioWideWidth, StudioWideHeight)) }
+            }
+        }
+    },
 
 ).toMap()
 
@@ -724,6 +771,49 @@ private fun GalleryState.ShellBarSample(form: ShellTopForm, app: SenkoEditorApp,
         rememberShellMenuState(), action = ShellAction("Play", Icons.Outlined.Add, menu = listOf(row("start", "From Start")), action = none),
     )
 }
+
+private val StudioColumnHeight = 260.dp
+private val StudioPhoneHeight = 560.dp
+private val StudioWideWidth = 880.dp
+private val StudioWideHeight = 420.dp
+
+private fun GalleryState.studioTools(tag: String) = listOf(
+    Triple("adjust", "Adjust", Icons.Outlined.Info), Triple("text", "Text", Icons.Outlined.FormatBold),
+    Triple("crop", "Crop", Icons.Outlined.Add), Triple("erase", "Erase", Icons.Outlined.Delete),
+).map { (id, label, icon) ->
+    SenkoToolStripItem("$tag.$id", label, icon, selected = studioTool == id, enabled = id != "erase") { studioTool = if (studioTool == id) null else id }
+}
+
+@Composable
+private fun RowScope.StageBarSample() {
+    SenkoIconButton(Icons.Outlined.PlayArrow, "Play", none, selected = null)
+    Spacer(Modifier.weight(1f))
+    Text("0:04 / 0:12", Modifier.padding(end = SenkoSpace.s12), style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The studio shell with every zone filled, as an editor fills them. */
+@Composable
+private fun GalleryState.StudioShellSample(form: StudioForm, tag: String, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val controls = @Composable {
+        SenkoSliderRow("Amount", slider, { slider = it }, 0f..1f, valueText = "${(slider * 100).toInt()}", modifier = Modifier.padding(horizontal = SenkoSpace.s16))
+    }
+    val panel = studioTool?.let { StudioPanel("$tag.panel", "Adjust", StudioPanelRoom.FromStage(280f), close = { studioTool = null }, content = controls) }
+    StudioShell(
+        form, ShellDocument(SenkoEditorApp.Videos, shellName, "Saved"),
+        ShellCommands(close = none, undo = none, redo = none, canUndo = true, canRedo = false, ask = none),
+        ShellMenu(rename = { shellName = it }, share = none, delete = none), rememberShellMenuState(), ShellIds.under(tag),
+        StudioTools(studioTools(tag), "Tools", "$tag.tools"), modifier, panel = panel, insets = PaddingValues(),
+        stageBar = { SenkoStageBar { StageBarSample() } },
+        workspace = { Box(Modifier.fillMaxWidth().height(StudioWorkspaceHeight).background(colors.surfaceContainer)) },
+        contextBar = { SenkoStageBar { SenkoIconButton(Icons.Outlined.Delete, "Delete clip", none, selected = null) } },
+        inspector = { Column(Modifier.background(colors.surfaceContainer)) { if (panel != null) { Box(Modifier.padding(start = SenkoSpace.s16)) { StudioPanelHeader(panel) }; controls() } } },
+    ) {
+        Box(Modifier.align(Alignment.Center).fillMaxSize().padding(SenkoSpace.s20).background(colors.surfaceContainerHigh))
+    }
+}
+
+private val StudioWorkspaceHeight = 88.dp
 
 /** All component sections, in order, plus the sheet and dialog the buttons open. */
 @Composable

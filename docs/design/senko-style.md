@@ -1355,7 +1355,7 @@ over; the Project 3 clean-up moved their call sites onto it.
   controls and Videos' curve points; Android's `ImagesPanelAction` tile. Not a capsule action.
 - **Replaces:** Docs' title row and `OfficeFindBar`'s own drawing, the Docs and Sheets format sheets' headers.
 
-### Studio chrome (iOS)
+### Studio chrome
 The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Code.
 
 - **Tool strip:** `SenkoToolStrip(items:axis:action:label:id:)`, in three axes: `strip` (64 tall along the bottom),
@@ -1372,12 +1372,15 @@ The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Cod
     Its accessibility frame is the strip's own bounds, so it ends where the strip does (at a book fold, too).
   - Not for: an Office editor's tool groups (`SenkoToolDock`), navigation tabs or settings choices.
   - Replaces: Photos' tool tiles, `VideoToolTile`, and `SenkoModeControl` in Code's workspace.
+- **Tool strip on Android:** `SenkoToolStrip(items, label, tag, axis)` has the same three axes, sizes and looks, with two
+  differences: it has no action slot, and a strip that scrolls doesn't snap. A long press shows the tool's name.
 - **Stage bar:** `SenkoStageBar(_:line:content:)`, a `.bar` form 48 tall and a `.status` form 30 tall, on `surface`
   with one `line` hairline on the edge the app names (top unless given). It is a frame only: the row brings its controls
   and side padding, and makes the bar taller only when it needs more height (it stacks at accessibility text sizes).
   - Use for: the Studio shell's stage bar and context bar, and Code's status line.
   - Not for: the project bar (`ShellBar`), a keyboard bar or a find bar (`SenkoFindBar`).
   - Replaces: the bar frames Photos, Videos and Code draw around these rows.
+  - Android: `SenkoStageBar(form, lineBelow) { row }`.
 
 ### Office app shell
 - **Use for:** the frame of a document editor in Docs, Sheets and Slides, and of any editor added after them.
@@ -1933,7 +1936,7 @@ above the tool strip. It never covers the stage, the stage bar or the rail.
 edge. On Duo folded it keeps the 17 gap above the home indicator inside its own background, with no blank band under
 it. It has one optional action slot at its trailing end, in `ember`; none of the three apps uses it. Scrolling and
 snapping, the text-size cap, the large-content viewer and unavailable items are in the
-[`SenkoToolStrip` entry](#studio-chrome-ios).
+[`SenkoToolStrip` entry](#studio-chrome).
 
 | App | Items |
 | --- | --- |
@@ -2127,15 +2130,17 @@ only for an action.
 | Shell part | iOS | Android |
 | --- | --- | --- |
 | Close, Undo, Redo, Ask Senko, title, Project menu, tiles | the [App shell top](#app-shell-top) parts, drawn with the components in the Office shell's [component table](#components-1) | the Office shell's twins |
-| Stage bar and context bar frames | `SenkoStageBar` | to be added |
-| Tool strip, tool column and landscape rail | `SenkoToolStrip` | to be added |
-| Tool panel | `SenkoPanelHeader`, `StudioPanelHeader` and `StudioToolPanel` | `SenkoPanelHeader`; the container is to be added |
+| Stage bar and context bar frames | `SenkoStageBar` | `SenkoStageBar` |
+| Tool strip, tool column and landscape rail | `SenkoToolStrip` | `SenkoToolStrip` |
+| Tool panel | `SenkoPanelHeader`, `StudioPanelHeader` and `StudioToolPanel` | `SenkoPanelHeader`, `StudioPanelHeader` and `StudioToolPanel` |
 | Inspector tabs | `EditorPanelTabs` | `SenkoPanelTabs` |
 | Hairline beside the rail | `screenRightAlignment(in:)` from the direction helpers | no rail |
 
-**Android** has the same zones and the same command homes, and follows in its own plan after iOS. It has no side rail;
-on a hinge it keeps each app's current fold handling. Where a twin is missing it is added, never a Material default in
-its place.
+**Android** has the same zones and the same command homes. Its `StudioShell` (package `ui/shell/studio`) is ready; Photos,
+Videos and Code move onto it one at a time. It has no side rail, so the forms are `Compact`, `Wide`, `Landscape` and
+`Tabletop`, and on a hinge each app keeps its current fold handling. The app passes the window's `insets` for the edges it
+touches, and draws Ask Senko's panel in `over`. The inspector is drawn on wide only, so what it must keep when the window
+folds lives in the app's model.
 
 #### How to put an app on the studio shell
 1. Replace the editor's body with one `StudioShell`. Keep the canvas, monitor or code editor as the `stage` slot.

@@ -52,5 +52,6 @@
     <string name="editor_chat_full">Pleine hauteur</string>
     <string name="editor_chat_close">Fermer « Demander à Senko »</string>
     <string name="shell_document_menu">Menu du document</string>
+    <string name="shell_project">Projet</string>
     <string name="shell_project_menu">Menu du projet</string>
 </resources>

@@ -1,5 +1,8 @@
 package com.usesenko.app.ui.components
 
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Slideshow
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.GridOn
@@ -102,12 +105,15 @@ enum class SenkoEditorApp(
     Docs(R.string.document_app_docs, Icons.Outlined.Description),
     Sheets(R.string.document_app_sheets, Icons.Outlined.GridOn),
     Slides(R.string.document_app_slides, Icons.Outlined.Slideshow),
+    Photos(R.string.home_images_title, Icons.Outlined.Image, R.string.shell_project, R.string.shell_project_menu),
+    Videos(R.string.home_videos_title, Icons.Outlined.Movie, R.string.shell_project, R.string.shell_project_menu),
+    Code(R.string.code_title, Icons.Outlined.Code, R.string.shell_project, R.string.shell_project_menu),
 }
 
 /**
  * An app shell's title, one button that opens the shell's menu: the [title] in `headline` with a small chevron, then the
  * [detail] and save [state] in `caption` (`error` for a failed save), leading, at least 48 tall. The name is cut first,
- * in the middle; the state stays whole. TalkBack hears "Document menu" as what a tap does. iOS twin: SenkoEditorTitle `.bar`.
+ * in the middle; the state stays whole. TalkBack hears "Document menu" (or "Project menu") as what a tap does. iOS twin: SenkoEditorTitle `.bar`.
  */
 @Composable
 fun SenkoEditorTitleButton(

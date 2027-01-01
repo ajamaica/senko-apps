@@ -48,5 +48,6 @@
     <string name="editor_chat_full">เต็มความสูง</string>
     <string name="editor_chat_close">ปิด \"ถาม Senko\"</string>
     <string name="shell_document_menu">เมนูเอกสาร</string>
+    <string name="shell_project">โปรเจกต์</string>
     <string name="shell_project_menu">เมนูโปรเจกต์</string>
 </resources>

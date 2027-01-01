@@ -54,5 +54,6 @@
     <string name="editor_chat_full">Pełna wysokość</string>
     <string name="editor_chat_close">Zamknij „Zapytaj Senko”</string>
     <string name="shell_document_menu">Menu dokumentu</string>
+    <string name="shell_project">Projekt</string>
     <string name="shell_project_menu">Menu projektu</string>
 </resources>
