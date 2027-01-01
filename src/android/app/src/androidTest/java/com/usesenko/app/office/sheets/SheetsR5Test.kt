@@ -291,7 +291,8 @@ class SheetsR5Test {
         open(file) {
             val a1 = bounds("sheets.cell.A1")!!
             // A2's node, the frozen column's first scrolled row, before scrolling: just under the frozen row.
-            dragGrid(-110f, -90f)
+            // Part of a column, so B still shows at any density.
+            dragGrid(-bounds("sheets.cell.A5")!!.width() * 0.7f, -90f)
             val rowsShown = waitFor { (2..40).mapNotNull { r -> bounds("sheets.cell.B$r")?.let { r to it } }.ifEmpty { null } }.orEmpty()
             assertTrue("rows are shown: $rowsShown", rowsShown.isNotEmpty())
             val (firstRow, first) = rowsShown.first()
