@@ -215,6 +215,7 @@
     <string name="office_error_export_failed">एक्सपोर्ट नहीं हो सका: %1$s</string>
     <string name="office_error_save_first_rename">नाम बदलने से पहले बदलाव सहेजें या सुलझाएँ।</string>
     <string name="office_error_save_first_share">शेयर करने से पहले बदलाव सहेजें या सुलझाएँ।</string>
+    <string name="office_error_save_first_copy">कॉपी करने से पहले बदलाव सहेजें या सुलझाएँ।</string>
     <string name="office_error_rename_failed">दस्तावेज़ का नाम बदला नहीं जा सका।</string>
     <string name="office_error_save_version_failed">आपका वर्शन सहेजा नहीं जा सका। फिर से कोशिश करें।</string>
     <string name="office_error_delete_failed">दस्तावेज़ हटाया नहीं जा सका।</string>

@@ -235,6 +235,7 @@
     <string name="office_error_export_failed">تعذّر التصدير: %1$s</string>
     <string name="office_error_save_first_rename">احفظ التغييرات أو احسمها قبل إعادة التسمية.</string>
     <string name="office_error_save_first_share">احفظ التغييرات أو احسمها قبل المشاركة.</string>
+    <string name="office_error_save_first_copy">احفظ التغييرات أو احسمها قبل النسخ.</string>
     <string name="office_error_rename_failed">تعذّرت إعادة تسمية المستند.</string>
     <string name="office_error_save_version_failed">تعذّر حفظ نسختك. أعد المحاولة.</string>
     <string name="office_error_delete_failed">تعذّر حذف المستند.</string>

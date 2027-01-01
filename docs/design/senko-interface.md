@@ -82,10 +82,9 @@ template-rendered) on iOS and `R.drawable.senko_mark` tinted with
     "Ask Senko" with the ember Senko mark. iOS, on the Office app shell: one at a
     time, in the bar, on Duo's rail or on the ribbon (`office.ask`), and in the
     keyboard bar (`office.keyboard.ask`) while the keyboard covers the rail's;
-    each carries the selection as a chip ("Selection · N words"). Android: the
-    top bar (`office.editor.topDraft`, no selection), the keyboard bar
-    (`office.editor.draft`) and the format sheet (`office.format.draft`), the
-    last two with the chip. There is no
+    each carries the selection as a chip ("Selection · N words"). Android, on the
+    same shell: in the bar or on the ribbon (`office.ask`), with the same chip;
+    the bar stays over the keyboard, so the keyboard bar has none. There is no
     Draft card and no Keep step: the document changes live. The lock holds from
     Senko's first change until the message ends: typing and IME, Undo and Redo,
     formats, tables, pictures and Replace wait, and autosave is deferred;

@@ -241,8 +241,8 @@ class OfficeRibbonTest {
             press(tag)
             val bySheet = selected()
             val sheetStart = onMain { bySheet.wordcraft!!.revision }
-            // The sheet's content, as the side panel lays it out (the modal sheet is the same content in a window of its own).
-            show(400) { OfficeFormatPanel(bySheet, onDismiss = {}, tab = tab.ordinal) }
+            // The tool panel's content.
+            show(400) { DocsPanel(bySheet, if (tab == RibbonTab.STYLES) DocsGroup.STYLES else DocsGroup.FORMAT) }
             press(tag)
             val ribbonOutcome = outcome(byRibbon, ribbonStart)
             assertTrue("$tag changed something", ribbonOutcome.third > 0)

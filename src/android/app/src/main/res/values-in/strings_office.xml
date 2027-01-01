@@ -210,6 +210,7 @@
     <string name="office_error_export_failed">Tidak dapat mengekspor: %1$s</string>
     <string name="office_error_save_first_rename">Simpan atau selesaikan perubahan sebelum mengganti nama.</string>
     <string name="office_error_save_first_share">Simpan atau selesaikan perubahan sebelum membagikan.</string>
+    <string name="office_error_save_first_copy">Simpan atau selesaikan perubahan sebelum menyalin.</string>
     <string name="office_error_rename_failed">Tidak dapat mengganti nama dokumen.</string>
     <string name="office_error_save_version_failed">Tidak dapat menyimpan versi Anda. Coba lagi.</string>
     <string name="office_error_delete_failed">Tidak dapat menghapus dokumen.</string>

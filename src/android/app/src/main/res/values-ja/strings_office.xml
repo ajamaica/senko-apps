@@ -210,6 +210,7 @@
     <string name="office_error_export_failed">書き出せませんでした: %1$s</string>
     <string name="office_error_save_first_rename">名前を変更する前に、変更を保存するか解決してください。</string>
     <string name="office_error_save_first_share">共有する前に、変更を保存するか解決してください。</string>
+    <string name="office_error_save_first_copy">コピーする前に、変更を保存するか解決してください。</string>
     <string name="office_error_rename_failed">書類の名前を変更できませんでした。</string>
     <string name="office_error_save_version_failed">あなたのバージョンを保存できませんでした。もう一度お試しください。</string>
     <string name="office_error_delete_failed">書類を削除できませんでした。</string>

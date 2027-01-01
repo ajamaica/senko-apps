@@ -225,6 +225,7 @@
     <string name="office_error_export_failed">Не удалось экспортировать: %1$s</string>
     <string name="office_error_save_first_rename">Сохраните изменения или разрешите конфликт перед переименованием.</string>
     <string name="office_error_save_first_share">Сохраните изменения или разрешите конфликт, прежде чем поделиться.</string>
+    <string name="office_error_save_first_copy">Сохраните изменения или разрешите конфликт перед копированием.</string>
     <string name="office_error_rename_failed">Не удалось переименовать документ.</string>
     <string name="office_error_save_version_failed">Не удалось сохранить вашу версию. Попробуйте ещё раз.</string>
     <string name="office_error_delete_failed">Не удалось удалить документ.</string>

@@ -220,6 +220,7 @@
     <string name="office_error_export_failed">Nu s-a putut exporta: %1$s</string>
     <string name="office_error_save_first_rename">Salvează sau rezolvă modificările înainte de redenumire.</string>
     <string name="office_error_save_first_share">Salvează sau rezolvă modificările înainte de partajare.</string>
+    <string name="office_error_save_first_copy">Salvează sau rezolvă modificările înainte de copiere.</string>
     <string name="office_error_rename_failed">Documentul nu a putut fi redenumit.</string>
     <string name="office_error_save_version_failed">Versiunea ta nu s-a putut salva. Încearcă din nou.</string>
     <string name="office_error_delete_failed">Documentul nu a putut fi șters.</string>

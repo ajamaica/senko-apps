@@ -25,8 +25,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
 import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.components.SenkoToolDock
 import com.usesenko.app.ui.components.SenkoToolDockItem
@@ -56,7 +63,8 @@ class OfficeTools(
  * The frame of a document editor (docs/design/senko-style.md, "Office app shell"): the document bar, the [ribbon] on wide,
  * the app's [topStrip], the [canvas], its [bottomStrip], then the tool dock on phones with its panel. The editor fills the
  * slots and draws no bars of its own. [beside] narrows everything under the bar for a panel next to it; [over] is drawn
- * over that area (Ask Senko). iOS twin: Office/Shell/OfficeShell.swift.
+ * over that area (Ask Senko), and over the bar too with [overBar]: a short window with the keyboard up has no room for a
+ * panel under it. iOS twin: Office/Shell/OfficeShell.swift.
  */
 @Composable
 fun OfficeShell(
@@ -70,6 +78,7 @@ fun OfficeShell(
     action: ShellAction? = null,
     isEditingText: Boolean = false,
     beside: Modifier = Modifier,
+    overBar: Boolean = false,
     ribbon: (@Composable () -> Unit)? = null,
     topStrip: (@Composable ColumnScope.() -> Unit)? = null,
     bottomStrip: (@Composable ColumnScope.() -> Unit)? = null,
@@ -80,9 +89,10 @@ fun OfficeShell(
     val colors = MaterialTheme.colorScheme
     val line = @Composable { HorizontalDivider(thickness = SenkoBorder.regular, color = colors.outlineVariant) }
     val sides = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
+    var bar by remember { mutableIntStateOf(0) }
     Column(modifier.fillMaxSize().background(colors.background).windowInsetsPadding(sides)) {
         ShellBar(form, document, commands, ShellIds.office, if (form == ShellTopForm.Wide && ribbon != null) ShellAskForm.None else ShellAskForm.Button,
-            menu, menuState, Modifier.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)), action)
+            menu, menuState, Modifier.onSizeChanged { bar = it.height }.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)), action)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val place = OfficeShellRules.panelPlace(form, maxWidth.value.toDouble())
             val gives = OfficeShellRules.closesPanel(place, isEditingText, commands.askOpen)
@@ -109,7 +119,11 @@ fun OfficeShell(
                     Modifier.align(Alignment.BottomCenter), tools.body,
                 )
             }
-            over()
+            Box(Modifier.fillMaxSize().layout { measurable, constraints ->
+                val above = if (overBar) bar else 0
+                val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight + above))
+                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, -above) }
+            }, content = over)
         }
     }
 }

@@ -48,6 +48,8 @@ import com.usesenko.app.office.editor.findCanvas
 import com.usesenko.app.office.editor.click
 import com.usesenko.app.office.editor.idle
 import com.usesenko.app.office.editor.node
+import com.usesenko.app.office.editor.openTools
+import com.usesenko.app.office.editor.putKeyboardAway
 import com.usesenko.app.office.editor.resetWindow
 import com.usesenko.app.office.editor.showDocsTab
 import com.usesenko.app.office.editor.shell
@@ -145,7 +147,7 @@ class OfficeLocalizationTest {
 
     @Test fun germanKeyboardRowAndTableCommandsFitAt360dp() {
         val problems = walk("de")
-        assertEquals(listOf("Senko fragen", "Senko fragen"), askLabels)
+        assertEquals(listOf("Senko fragen"), askLabels)
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
@@ -164,8 +166,8 @@ class OfficeLocalizationTest {
     }
 
     /**
-     * The editor in [language] at 360 dp: the format tabs, the caret in a table with the keyboard row and the
-     * Insert tab's Table commands, and Ask Senko's panel from the keyboard bar. Returns what doesn't fit. Screenshots go to /data/local/tmp/office-shots.
+     * The editor in [language] at 360 dp: the dock and the tool panel, the caret in a table with the keyboard row and
+     * Insert's Table commands, and Ask Senko's panel from the bar. Returns what doesn't fit. Screenshots go to /data/local/tmp/office-shots.
      */
     private fun walk(language: String): List<String> {
         setAppLanguage(language)
@@ -173,31 +175,30 @@ class OfficeLocalizationTest {
         idle(1_000)
         val canvas = openEditor(document())
         val done = localized(Locale.forLanguageTag(language)).getString(R.string.common_close)
-        assertEquals("the editor is in $language", done, node("office.editor.done")?.let(::label))
+        assertEquals("the editor is in $language", done, node("office.close")?.let(::label))
         val problems = mutableListOf<String>()
 
-        // The format sheet's four tabs.
-        click("office.editor.format")
-        waitFor { node("office.format.sheet") } ?: throw AssertionError("no format sheet")
-        for (tab in listOf("home", "insert", "styles", "more")) {
-            click("office.format.tab.$tab")
-            problems += fits("office.format.tab.$tab")
-            screenshot("t6-android-$language-format-$tab")
+        // The dock, then the tool panel's four groups.
+        putKeyboardAway()
+        for (group in listOf("format", "insert", "styles", "review")) problems += fits("office.dock.$group")
+        screenshot("t6-android-$language-dock")
+        for (group in listOf("format", "insert", "styles", "review")) {
+            openTools(group)
+            problems += fits("office.panel.$group")
+            screenshot("t6-android-$language-tools-$group")
         }
         // TalkBack hears a group of four tabs, "Tab, 2 of 4" (fix round 1, M6).
-        assertEquals(4, node("office.format.tab")?.collectionInfo?.columnCount)
-        assertEquals(1, node("office.format.tab.insert")?.collectionItemInfo?.columnIndex)
+        assertEquals(4, node("office.panel.tabs")?.collectionInfo?.columnCount)
+        assertEquals(1, node("office.panel.insert")?.collectionItemInfo?.columnIndex)
         instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         idle(500)
 
-        // The caret in a table: the keyboard row, then the Insert tab's seven Table commands.
+        // The caret in a table: the keyboard row, then Insert's seven Table commands.
         caretInTable(canvas)
         idle(500)
         screenshot("t6-android-$language-table-keyboard-row")
         problems += fits("office.editor.keyboardButtons").map { "in a table: $it" }
-        click("office.editor.format")
-        waitFor { node("office.format.sheet") } ?: throw AssertionError("no format sheet")
-        click("office.format.tab.insert")
+        openTools("insert")
         waitFor { node("office.ribbon.table.rowBelow") } ?: throw AssertionError("no Table commands")
         idle(300)
         screenshot("t6-android-$language-table-commands")
@@ -213,10 +214,10 @@ class OfficeLocalizationTest {
         idle(500)
         runBlocking(Dispatchers.Main) { canvas.session.placeCaret(0); canvas.session.idle() }
 
-        // Ask Senko's panel from the keyboard bar: its field, Send and Close, each whole and labelled; the entry points'
-        // label (the keyboard bar's, the top bar's) is the language's "Ask Senko".
-        askLabels = listOf("office.editor.draft", "office.editor.topDraft").map { node(it)?.let(::label).orEmpty() }
-        click("office.editor.draft")
+        // Ask Senko's panel from the bar: its field, Send and Close, each whole and labelled; the bar's own label is the
+        // language's "Ask Senko".
+        askLabels = listOf(node("office.ask")?.let(::label).orEmpty())
+        click("office.ask")
         waitFor(15_000) { node("docs.ask.field") } ?: throw AssertionError("no Ask Senko panel")
         idle(500)
         screenshot("t6-android-$language-ask-panel")
@@ -326,7 +327,7 @@ class OfficeLocalizationTest {
             shell("settings put system font_scale 2.0")
             idle(1_000)
             openEditor(document())
-            click("office.editor.draft")
+            click("office.ask")
             waitFor(15_000) { node("docs.ask.field") } ?: throw AssertionError("no Ask Senko panel")
             idle(500)
             screenshot("t6-android-de-ask-font-2x")

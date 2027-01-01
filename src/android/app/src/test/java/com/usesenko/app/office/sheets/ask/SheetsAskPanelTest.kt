@@ -394,7 +394,7 @@ class SheetsAskPanelTest {
     /** Review M3: beside a vertical hinge the editor gives up the pane beyond it and the hinge band, in both directions. */
     @Test fun theEditorClearsTheHingeBand() {
         val hinge = 1000..1039
-        assertEquals("LTR: the band and the right pane", 2000 - 1000, com.usesenko.app.office.sheets.SheetsHingePadding.px(hinge, 2000, rtl = false))
-        assertEquals("RTL: the left pane and the band", 1040, com.usesenko.app.office.sheets.SheetsHingePadding.px(hinge, 2000, rtl = true))
+        assertEquals("LTR: the band and the right pane", 2000 - 1000, com.usesenko.app.office.shell.OfficeAskPlace.hingePadding(hinge, 2000, rtl = false))
+        assertEquals("RTL: the left pane and the band", 1040, com.usesenko.app.office.shell.OfficeAskPlace.hingePadding(hinge, 2000, rtl = true))
     }
 }

@@ -1,5 +1,6 @@
 package com.usesenko.app.office.editor
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,8 @@ import java.time.ZoneOffset
 @Composable
 internal fun DocsToolTitle.text(): String = text ?: if (arg != null) stringResource(res, arg) else stringResource(res)
 
+internal fun DocsToolTitle.text(context: Context): String = text ?: if (arg != null) context.getString(res, arg) else context.getString(res)
+
 internal fun toolTag(id: String) = "office.tool.$id"
 
 /**
@@ -90,29 +93,6 @@ internal fun OfficeToolCell(tool: DocsEditorTool, model: OfficeEditorModel, ribb
             }
         }
     }
-}
-
-/**
- * The format sheet's More tab (phones): the contextual tools first, then Review, Layout and View, each a titled list.
- * iOS mirror: OfficeToolSections.
- */
-@Composable
-internal fun OfficeToolSections(model: OfficeEditorModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (model.contextTitle != 0) ToolSection(model, model.contextTitle, DocsToolGroup.CONTEXT)
-        ToolSection(model, R.string.office_tool_review, DocsToolGroup.REVIEW)
-        ToolSection(model, R.string.office_tool_layout, DocsToolGroup.LAYOUT)
-        ToolSection(model, R.string.office_tool_view, DocsToolGroup.VIEW)
-    }
-}
-
-@Composable
-private fun ToolSection(model: OfficeEditorModel, title: Int, group: DocsToolGroup) {
-    val tools = model.tools(group)
-    if (tools.isEmpty()) return
-    Text(stringResource(title), color = OfficeChrome.ink, style = SenkoType.emphasis(SenkoType.body),
-        modifier = Modifier.padding(top = 8.dp).testTag("office.tools.${group.name.lowercase()}"))
-    for (tool in tools) OfficeToolCell(tool, model, ribbon = false)
 }
 
 /**

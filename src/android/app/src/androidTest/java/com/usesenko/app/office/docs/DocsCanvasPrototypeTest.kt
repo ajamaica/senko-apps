@@ -152,18 +152,17 @@ class DocsCanvasPrototypeTest {
         onMain { activity.session.selectWord(0, 150f, 184f) }
         idle(activity)
         shot("3-word-selected")
-        // A new sentence after the paragraph, made Heading 1 from the format sheet's Styles; then a word made bold.
+        // A new sentence after the paragraph, made Heading 1 from the tool panel's Styles; then a word made bold.
         onMain { activity.session.tap(0, 540f, 200f) }
         idle(activity)
         onMain { connection.commitText("\nA new sentence typed on WordCraft.", 1) }
         idle(activity)
         assertTrue(text(activity).contains("A new sentence typed on WordCraft."))
-        if (click("office.editor.format")) {
+        if (click("office.dock.styles")) {
             SystemClock.sleep(800)
-            click("office.format.tab.styles")
             if (click("office.format.style.Heading1")) idle(activity)
             shot("5-format-sheet")
-            click("office.format.close")
+            click("office.panel.close")
         }
         onMain { activity.session.selectWord(0, 150f, 184f) }
         idle(activity)

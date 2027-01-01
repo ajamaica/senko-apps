@@ -220,6 +220,7 @@
     <string name="office_error_export_failed">Impossibile esportare: %1$s</string>
     <string name="office_error_save_first_rename">Salva o risolvi le modifiche prima di rinominare.</string>
     <string name="office_error_save_first_share">Salva o risolvi le modifiche prima di condividere.</string>
+    <string name="office_error_save_first_copy">Salva o risolvi le modifiche prima di copiare.</string>
     <string name="office_error_rename_failed">Impossibile rinominare il documento.</string>
     <string name="office_error_save_version_failed">Impossibile salvare la tua versione. Riprova.</string>
     <string name="office_error_delete_failed">Impossibile eliminare il documento.</string>

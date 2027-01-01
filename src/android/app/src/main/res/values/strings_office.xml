@@ -229,6 +229,7 @@
     <string name="office_error_export_failed">Couldn\'t export: %1$s</string>
     <string name="office_error_save_first_rename">Save or resolve the changes before renaming.</string>
     <string name="office_error_save_first_share">Save or resolve the changes before sharing.</string>
+    <string name="office_error_save_first_copy">Save or resolve the changes before copying.</string>
     <string name="office_error_rename_failed">Couldn\'t rename the document.</string>
     <string name="office_error_save_version_failed">Couldn\'t save your version. Try again.</string>
     <string name="office_error_delete_failed">Couldn\'t delete the document.</string>

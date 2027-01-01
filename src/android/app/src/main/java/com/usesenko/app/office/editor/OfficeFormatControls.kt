@@ -145,7 +145,7 @@ internal fun Modifier.hand(): Modifier = pointerHoverIcon(PointerIcon.Hand)
 
 /**
  * One control of the format sheet and the ribbon (design spec §4, `OfficeFormatControls`): the same
- * composable, tag, label, state and command in both, laid out by [OfficeFormatSheet] (a column) or
+ * composable, tag, label, state and command in both, laid out by [DocsPanel] (a column) or
  * [OfficeRibbon] (one row). iOS mirror: OfficeFormatControls.Item.
  */
 internal sealed interface FormatItem {
@@ -223,11 +223,10 @@ internal fun rememberHasCamera(): Boolean {
 /**
  * [item] as the sheet ([ribbon] false) or the ribbon draws it. In the ribbon the font field is 120 dp,
  * size is its menu alone, a swatch row is a swatch button with the row in a menu, Clear is an icon,
- * and the table picker opens in a menu under Insert › Table. [onDismiss]: Insert › Table in the sheet
- * closes the sheet once inserted (the side panel passes null and stays).
+ * and the table picker opens in a menu under Insert › Table.
  */
 @Composable
-internal fun FormatItemContent(item: FormatItem, model: OfficeEditorModel, ribbon: Boolean, modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = null) {
+internal fun FormatItemContent(item: FormatItem, model: OfficeEditorModel, ribbon: Boolean, modifier: Modifier = Modifier) {
     val format = model.format
     val traits = model.traits
     when (item) {
@@ -285,7 +284,7 @@ internal fun FormatItemContent(item: FormatItem, model: OfficeEditorModel, ribbo
             enabled = model.canPerform(OfficeCommand.INDENT)) {
             model.perform(OfficeCommand.INDENT)
         }
-        FormatItem.InsertTable -> InsertTable(model, ribbon, enabled = true, onDismiss)
+        FormatItem.InsertTable -> InsertTable(model, ribbon, enabled = true)
         FormatItem.Photo -> InsertButton(Icons.Outlined.PhotoLibrary, R.string.office_insert_photo, "office.insert.photo", ribbon = ribbon) {
             model.pictureRequest = OfficeEditorModel.PictureRequest.Insert(OfficeEditorModel.PictureSource.PHOTOS)
         }
@@ -542,35 +541,18 @@ internal fun SwatchRow(
 ) = SenkoToolButton(icon, stringResource(label), on, onClick, Modifier.testTag(tag), filled, enabled, selectedTrait)
 
 /**
- * Ask Senko (phase 5): the ember Senko mark, labelled "Ask Senko", that opens Ask Senko's chat panel, on the keyboard bar,
- * in the format sheet's header and in the top bar: the size of the icons beside it, in their [tint], greyed when [enabled]
- * is false. The ids ([tag]: `office.editor.draft`, `office.format.draft`, `office.editor.topDraft`) are Draft with Senko's,
- * which the UI tests key on.
- */
-// style: exception (Style composition: composes SenkoIconButton and SenkoMark with the working ring; draws no control look of its own)
-@Composable internal fun AskButton(enabled: Boolean, tag: String, tint: Color, working: Boolean = false, onClick: () -> Unit) {
-    SenkoIconButton(stringResource(R.string.office_ask), onClick, selected = null, enabled = enabled,
-        modifier = Modifier.hand().testTag(tag).askSenkoWorkingState(working)) {
-        // The panel minimized while Senko works: a ring turns around the mark (AskSenkoWorkingRing).
-        AskSenkoWorkingRing(working, color = Ember) { SenkoMark(SenkoIconSize.large, tint) }
-    }
-}
-
-/**
  * Insert › Table: in the sheet, the picker opens under the button; in the ribbon, in a menu anchored to
- * it. A cell holds paragraphs only (SPEC.md "Table editing" 1), so it is disabled in a cell. [onDismiss]:
- * the sheet closes to show the table (the side panel and the ribbon stay; iOS: insertTable).
+ * it. A cell holds paragraphs only (SPEC.md "Table editing" 1), so it is disabled in a cell.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun InsertTable(model: OfficeEditorModel, ribbon: Boolean, enabled: Boolean, onDismiss: (() -> Unit)?) {
+private fun InsertTable(model: OfficeEditorModel, ribbon: Boolean, enabled: Boolean) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var rows by rememberSaveable { mutableStateOf(3) }
     var columns by rememberSaveable { mutableStateOf(3) }
     fun insert() {
         choosing = false
         model.insertTable(rows, columns)
-        onDismiss?.invoke()
     }
     if (!ribbon) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

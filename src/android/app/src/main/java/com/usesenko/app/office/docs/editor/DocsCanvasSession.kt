@@ -1,5 +1,8 @@
 package com.usesenko.app.office.docs.editor
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
@@ -129,9 +132,10 @@ class DocsCanvasSession(private val scope: CoroutineScope = CoroutineScope(Super
         private set
     /**
      * The page view's zoom over the fit (pinch to zoom, Make Larger and Make Smaller), kept while the document is open:
-     * a canvas made again for it (a configuration change) starts there. Display only, never saved.
+     * a canvas made again for it (a configuration change) starts there. Display only, never saved. Snapshot state: the
+     * Document menu's Zoom row shows it.
      */
-    var zoom = 1f
+    var zoom by mutableFloatStateOf(1f)
 
     /**
      * Ask Senko holds the document (OfficeEditorModel.holdForAsk): every change the user starts is refused when it is

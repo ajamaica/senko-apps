@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +31,7 @@ import com.usesenko.app.office.docs.editor.DocsTools
 import com.usesenko.app.office.docs.editor.DocsListKind
 import com.usesenko.app.office.docs.editor.DocsWordCraftCommand
 import com.usesenko.app.office.docs.ask.DocsAsk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -506,16 +508,22 @@ class OfficeEditorModel(
 
     // File
 
-    /** Rename from the title; the session keeps saving to the new name. */
+    /** Counts the names that couldn't be given, so the Document menu's field goes back to the document's own. */
+    var renamesRefused by mutableIntStateOf(0)
+        private set
+
+    /** Rename from the Document menu; the session keeps saving to the new name. */
     fun rename(newTitle: String) {
         // Ask Senko's message holds the document (final review I2): the close would save mid-message and the move would
         // pull the file out from under Senko's queued steps. Stop it first, as Delete.
         if (askHolding) {
             errorMessage = ASK_BUSY_MESSAGE
+            renamesRefused++
             return
         }
         if (!session.close()) {
             errorMessage = SAVE_FIRST_MESSAGE
+            renamesRefused++
             refreshState()
             return
         }
@@ -525,8 +533,35 @@ class OfficeEditorModel(
             title = renamed.nameWithoutExtension
         } catch (e: Exception) {
             errorMessage = RENAME_FAILED_MESSAGE
+            renamesRefused++
         }
         refreshState()
+    }
+
+    /** The name of the copy [duplicate] made, until the screen has said so. */
+    var copied by mutableStateOf<String?>(null)
+
+    /** Copy: the saved file duplicated beside the original as "‹name› copy". The original stays open. */
+    suspend fun duplicate(): File? {
+        if (deleted) return null
+        if (askHolding) {
+            errorMessage = ASK_BUSY_MESSAGE
+            return null
+        }
+        wordcraft?.idle()
+        if (!close()) {
+            errorMessage = SAVE_FIRST_COPY_MESSAGE
+            return null
+        }
+        return try {
+            val file = session.target
+            withContext(Dispatchers.IO) { store.duplicate(file) }.also { copied = it.nameWithoutExtension }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            errorMessage = COPY_FAILED_MESSAGE
+            null
+        }
     }
 
     /** Back in the app: WordCraft opens the file again when it changed and we had no edits. */
@@ -568,7 +603,7 @@ class OfficeEditorModel(
         refreshState()
     }
 
-    /** Counts for the ⋯ menu's Document Info. */
+    /** What the Document menu's Info shows. */
     data class DocumentInfo(val words: Int, val characters: Int, val paragraphs: Int, val modifiedMs: Long?, val bytes: Long?)
 
     /** The counts of WordCraft's text (D2 review C-2). */
@@ -854,6 +889,8 @@ class OfficeEditorModel(
         const val RENAME_FAILED_MESSAGE = "Couldn't rename the document."
         const val SAVE_FAILED_MESSAGE = "Couldn't save your version. Try again."
         const val SAVE_FIRST_SHARE_MESSAGE = "Save or resolve the changes before sharing."
+        const val SAVE_FIRST_COPY_MESSAGE = "Save or resolve the changes before copying."
+        const val COPY_FAILED_MESSAGE = "Couldn't save a copy"
         const val DELETE_FAILED_MESSAGE = "Couldn't delete the document."
         /** Why Delete or Use the File's Version waits: Ask Senko holds the document. */
         const val ASK_BUSY_MESSAGE = "Senko is changing this document. Try again when it's done."

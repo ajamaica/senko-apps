@@ -17,6 +17,8 @@ object OfficeMessages {
             OfficeEditorModel.RENAME_FAILED_MESSAGE -> R.string.office_error_rename_failed
             OfficeEditorModel.SAVE_FAILED_MESSAGE -> R.string.office_error_save_version_failed
             OfficeEditorModel.SAVE_FIRST_SHARE_MESSAGE -> R.string.office_error_save_first_share
+            OfficeEditorModel.SAVE_FIRST_COPY_MESSAGE -> R.string.office_error_save_first_copy
+            OfficeEditorModel.COPY_FAILED_MESSAGE -> R.string.sheets_error_copy
             OfficeEditorModel.DELETE_FAILED_MESSAGE -> R.string.office_error_delete_failed
             OfficeEditorModel.ASK_BUSY_MESSAGE -> R.string.office_ask_busy
             OfficeDocumentsModel.UNSUPPORTED_MESSAGE -> R.string.office_error_unsupported

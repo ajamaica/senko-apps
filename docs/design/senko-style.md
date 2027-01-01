@@ -1626,8 +1626,8 @@ never a Material default in its place.
 | Find bar | `SenkoFindBar` | `SenkoFindBar` |
 | Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardBarContent` with `ShellKeyboardClusterView` in a UIKit input accessory | `SenkoKeyboardBar` |
 
-**Android** has the same zones and the same command homes. Sheets is on its `OfficeShell`; Docs and Slides follow. It has
-no side rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them
+**Android** has the same zones and the same command homes. Sheets and Docs are on its `OfficeShell`; Slides follows. It
+has no side rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them
 inside it. The editor passes the form it is in (`OfficeShellRules.form`), its tool groups as `OfficeTools`, Ask Senko's
 panel in `over`, and in `beside` the padding that keeps the editor clear of that panel where it is a side column.
 

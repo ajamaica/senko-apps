@@ -230,6 +230,42 @@ fun click(tag: String) {
     idle(300)
 }
 
+/** Puts the keyboard away when it is up. */
+fun putKeyboardAway() {
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    fun up() = automation.windows.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+    node("office.close")   // Asks for every window, the keyboard's too.
+    if (!up()) return
+    automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+    waitFor { true.takeIf { !up() } } ?: throw AssertionError("the keyboard stayed")
+    idle(300)
+}
+
+/** Opens the tool panel on the dock's [group] (format, insert, styles, review), or moves the open one to it. */
+fun openTools(group: String) {
+    if (node("office.panel") == null) {
+        // The dock is away while the page is typed in.
+        putKeyboardAway()
+        click("office.dock.$group")
+        waitFor { node("office.panel") } ?: throw AssertionError("no tool panel")
+        idle(400)
+    } else click("office.panel.$group")
+}
+
+fun closeTools() {
+    if (node("office.panel") != null) click("office.panel.close")
+    waitFor { true.takeIf { node("office.panel") == null } } ?: throw AssertionError("the tool panel stayed")
+}
+
+/** Opens the Document menu and clicks its row or tile [id] (`office.menu.find`). */
+fun clickInDocumentMenu(id: String) {
+    click("office.title")
+    // The row may be under the sheet's fold.
+    val row = waitFor { node(id) } ?: throw AssertionError("no $id in the Document menu")
+    row.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+    click(id)
+}
+
 /** The display's density now (`wm density` changes it), in pixels per dp. */
 fun screenDensity(): Double {
     val numbers = Regex("""(\d+)""").findAll(shell("wm density")).map { it.value.toInt() }.toList()

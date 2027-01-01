@@ -74,12 +74,12 @@ class OfficeDocsToolsScreenTest {
         return null
     }
 
-    /** Scrolls the format sheet until the node tagged [tag] is there: down its list, then back up it. */
+    /** Scrolls the tool panel until the node tagged [tag] is there: down its list, then back up it. */
     private fun reach(tag: String) {
         for (action in listOf(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
             repeat(12) {
                 if (node(tag) != null) return
-                val list = node("office.format.sheet")?.let(::scrollable) ?: return
+                val list = node("office.docs.panel")?.let(::scrollable) ?: return
                 if (!list.performAction(action)) return@repeat
                 idle(250)
             }
@@ -115,16 +115,10 @@ class OfficeDocsToolsScreenTest {
         tool(editor, entry)
     }
 
-    /** The format sheet on its tab [tab] (home, insert, styles, more). */
-    private fun sheet(tab: String) {
-        if (node("office.format.sheet") == null) click(if (tab == "more") "office.tool.more" else "office.editor.format")
-        assertNotNull("the format sheet", waitFor { node("office.format.sheet") })
-        click("office.format.tab.$tab")
-    }
-
-    private fun closeSheet() {
-        if (node("office.format.close") != null) click("office.format.close")
-        waitFor { if (node("office.format.sheet") == null) true else null }
+    /** Reading View or Outline on or off: a switch in the Document menu. */
+    private fun viewSwitch(editor: OpenedEditor, id: String) {
+        clickInDocumentMenu("docs.menu.$id")
+        editor.settle()
     }
 
     /** Sets the text field tagged [tag] to [value]. */
@@ -156,53 +150,54 @@ class OfficeDocsToolsScreenTest {
 
     @Test fun reviewLayoutAndViewTools() {
         val editor = open("Plan\nWe meet on Friday.\n\nBring a laptop.")
-        sheet("more")
-        shot("more")
+        openTools("review")
+        shot("review-tools")
         tool(editor, "track")
         assertTrue("Track Changes is on", context(editor).trackChanges)
         assertNotNull(node("office.tool.acceptNext"))
         shot("review")
         tool(editor, "track")
 
+        openTools("format")
         choose(editor, "clean", "clean.removeBlank", shotAs = "clean-up-menu")
         assertTrue("the blank paragraph is gone: ${text(editor)}", !text(editor).contains("Friday.\n\n\n"))
         choose(editor, "textDirection", "textDirection.horizontal", shotAs = "layout-menu")
 
-        tool(editor, "reading")
+        closeTools()
+        viewSwitch(editor, "reading")
         assertTrue(context(editor).readMode)
+        openTools("format")
         reach("office.tool.readColor")
         assertNotNull("the reading view's own tools show", node("office.tool.readColor"))
         choose(editor, "readColor", "readColor.sepia")
         choose(editor, "readSize", "readSize.130")
         assertEquals("sepia", context(editor).readPageColor)
         shot("reading-tools")
-        closeSheet()
+        closeTools()
         shot("reading-view")
-        sheet("more")
-        tool(editor, "reading")
+        viewSwitch(editor, "reading")
         assertTrue(!context(editor).readMode)
 
-        tool(editor, "outline")
+        viewSwitch(editor, "outline")
+        openTools("format")
         reach("office.tool.promote")
         assertNotNull("the outline's own tools show", node("office.tool.promote"))
         choose(editor, "outlineLevel", "outlineLevel.1")
         shot("outline-tools")
-        closeSheet()
+        closeTools()
         shot("outline-view")
-        sheet("more")
-        tool(editor, "outline")
+        viewSwitch(editor, "outline")
         assertNull(context(editor).outline)
-        closeSheet()
         saved(editor)
     }
 
     @Test fun chartDiagramAndWordArt() {
         val editor = open("Sales\n")
-        sheet("insert")
+        openTools("insert")
         shot("insert")
         choose(editor, "chart", "chart.column", shotAs = "chart-menu")
         assertEquals("the new chart is selected", "column", context(editor).chart?.type)
-        sheet("more")
+        openTools("format")
         assertNotNull("its tools show", waitFor { node("office.tool.chart.data") })
         shot("chart-tools")
         reach("office.tool.chart.data")
@@ -217,16 +212,16 @@ class OfficeDocsToolsScreenTest {
         done(editor)
         formClosed()
         assertEquals(listOf("Q1", "Q2", "Q3"), context(editor).chart?.categories)
-        sheet("more")
+        openTools("format")
         choose(editor, "chart.type", "chart.type.line")
         assertEquals("line", context(editor).chart?.type)
-        closeSheet()
+        closeTools()
         shot("chart")
 
-        sheet("insert")
+        openTools("insert")
         choose(editor, "diagram", "diagram.process", shotAs = "diagram-menu")
         assertEquals("process", context(editor).diagram?.layout)
-        sheet("more")
+        openTools("format")
         assertNotNull(waitFor { node("office.tool.diagram.items") })
         shot("diagram-tools")
         reach("office.tool.diagram.items")
@@ -236,10 +231,10 @@ class OfficeDocsToolsScreenTest {
         done(editor)
         formClosed()
         assertEquals(listOf("Plan", "Scope", "Build", "Ship"), context(editor).diagram?.items?.map { it.text })
-        closeSheet()
+        closeTools()
         shot("diagram")
 
-        sheet("insert")
+        openTools("insert")
         reach("office.tool.wordArt")
         click("office.tool.wordArt")
         fill("text", "Launch")
@@ -247,18 +242,18 @@ class OfficeDocsToolsScreenTest {
         done(editor)
         formClosed()
         assertEquals(DocsEditorContext.Story.TEXT_BOX, context(editor).story)
-        sheet("more")
+        openTools("format")
         assertNotNull("the caret is in the WordArt: its tools show", waitFor { node("office.tool.art.transform") })
         choose(editor, "art.transform", "art.transform.textArchUp", shotAs = "wordart-menu")
         shot("wordart-tools")
-        closeSheet()
+        closeTools()
         saved(editor)
         shot("wordart")
     }
 
     @Test fun formFieldsAndHeader() {
         val editor = open("Order\nSize: ")
-        sheet("insert")
+        openTools("insert")
         choose(editor, "field", "field.dropDown", shotAs = "form-field-menu")
         fill("title", "Size")
         fill("items", "Small\nMedium\nLarge")
@@ -266,7 +261,7 @@ class OfficeDocsToolsScreenTest {
         done(editor)
         formClosed()
         assertEquals(listOf("Small", "Medium", "Large"), context(editor).control?.items)
-        sheet("more")
+        openTools("format")
         assertNotNull("the caret is in the field: its tools show", waitFor { node("office.tool.field.choose") })
         choose(editor, "field.choose", "field.choose.2", shotAs = "form-field-choices")
         assertTrue("the choice is the field's text: ${text(editor)}", text(editor).contains("Large"))
@@ -274,42 +269,42 @@ class OfficeDocsToolsScreenTest {
         tool(editor, "field.remove")
         assertNull(context(editor).control)
 
-        sheet("insert")
+        openTools("insert")
         choose(editor, "field", "field.checkBox")
         done(editor)
         formClosed()
-        sheet("more")
+        openTools("format")
         tool(editor, "field.checked")
         assertEquals(true, context(editor).control?.checked)
         shot("check-box-tools")
 
-        sheet("insert")
+        openTools("insert")
         choose(editor, "field", "field.datePicker")
         done(editor)
         formClosed()
         assertEquals("date", context(editor).control?.type)
-        sheet("more")
+        openTools("format")
         reach("office.tool.field.date")
         click("office.tool.field.date")
         shot("date-form")
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         idle(300)
-        closeSheet()
+        closeTools()
         shot("form-fields")
 
-        sheet("insert")
+        openTools("insert")
         tool(editor, "header")
         assertEquals(DocsEditorContext.Story.HEADER, context(editor).story)
-        sheet("more")
+        openTools("format")
         assertNotNull("editing the header: its tools show", waitFor { node("office.tool.hf.close") })
         tool(editor, "hf.pageNumber")
         shot("header-tools")
-        closeSheet()
+        closeTools()
         shot("header")
-        sheet("more")
+        openTools("format")
         tool(editor, "hf.close")
         assertEquals("back in the body", DocsEditorContext.Story.BODY, context(editor).story)
-        closeSheet()
+        closeTools()
         saved(editor)
     }
 
@@ -370,7 +365,7 @@ class OfficeDocsToolsScreenTest {
 
     @Test fun findOptions() {
         val editor = open("Body body somebody")
-        click("office.editor.find")
+        clickInDocumentMenu("office.menu.find")
         setText("office.find.field", "body")
         // Return in the field starts the search.
         onMain { editor.model.findNext() }

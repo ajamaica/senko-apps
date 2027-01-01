@@ -225,6 +225,7 @@
     <string name="office_error_export_failed">Nie można wyeksportować: %1$s</string>
     <string name="office_error_save_first_rename">Zapisz lub rozwiąż zmiany przed zmianą nazwy.</string>
     <string name="office_error_save_first_share">Zapisz lub rozwiąż zmiany przed udostępnieniem.</string>
+    <string name="office_error_save_first_copy">Zapisz lub rozwiąż zmiany przed skopiowaniem.</string>
     <string name="office_error_rename_failed">Nie można zmienić nazwy dokumentu.</string>
     <string name="office_error_save_version_failed">Nie można zapisać Twojej wersji. Spróbuj ponownie.</string>
     <string name="office_error_delete_failed">Nie można usunąć dokumentu.</string>
