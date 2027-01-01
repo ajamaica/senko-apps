@@ -291,6 +291,24 @@ fun reach(tag: String, inside: String): AccessibilityNodeInfo? {
     return node(tag)
 }
 
+/**
+ * Brings the node tagged [tag] into view in a scroller whose visible bounds are [visible]: the node, once its words lie
+ * inside them, else null. Flush with an edge a node's own bounds read the same whole or cut; its words, inside its
+ * padding, don't.
+ */
+fun showWhole(tag: String, visible: Rect): AccessibilityNodeInfo? {
+    node(tag)?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id) ?: return null
+    fun words(n: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+        if (!n.text.isNullOrBlank()) n else (0 until n.childCount).firstNotNullOfOrNull { i -> n.getChild(i)?.let(::words) }
+    // The scroller glides there.
+    return waitFor(2_000) {
+        node(tag)?.takeIf { found ->
+            val bounds = Rect().also { words(found)?.getBoundsInScreen(it) }
+            !bounds.isEmpty && bounds.left > visible.left && bounds.right < visible.right
+        }
+    }
+}
+
 /** The display's density now (`wm density` changes it), in pixels per dp. */
 fun screenDensity(): Double {
     val numbers = Regex("""(\d+)""").findAll(shell("wm density")).map { it.value.toInt() }.toList()

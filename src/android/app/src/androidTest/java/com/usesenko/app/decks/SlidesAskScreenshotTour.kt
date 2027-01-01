@@ -110,22 +110,22 @@ class SlidesAskScreenshotTour {
         val project = model.office { officeCreate() }
         created += project
         rule.runOnUiThread { model.openID(project.id) }
-        rule.waitUntil(20_000) { exists("slides.editor.title") }
+        rule.waitUntil(20_000) { exists("office.title") }
         model.askImagesOverride = ScriptedSlidesImageGenerator()
         model.askRunnerOverride = ScriptedEditorTurns(defaultName = SlidesAsk.TOOL_NAME, turns = listOf(
             ScriptedEditorTurns.Turn(tool = JSONObject().put("prompt", "A mountain at dawn"), name = SlidesAsk.IMAGE_TOOL_NAME),
             ScriptedEditorTurns.Turn("I added a picture of a mountain behind the title."),
         ), delayMs = 40)
         if (tablet) {
-            rule.waitUntil(10_000) { exists("slides.ribbon.asksenko") }
-            rule.onNodeWithTag("slides.ribbon.asksenko").performClick()
+            rule.waitUntil(10_000) { exists("office.ask") }
+            rule.onNodeWithTag("office.ask").performClick()
         } else {
-            // The phone bar (Done · Undo · + · Aa · Ask · ⋯) with ⋯ open: Play and Share live inside it below 480 dp.
-            rule.onNodeWithTag("slides.editor.more").performClick()
-            rule.waitUntil(10_000) { exists("slides.editor.play") && exists("slides.editor.share") }
+            // The phone's bar and dock with the Document menu open.
+            rule.onNodeWithTag("office.title").performClick()
+            rule.waitUntil(10_000) { exists("office.menu.share") }
             shoot("$stem-topbar-more")
             instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            rule.waitUntil(10_000) { !exists("slides.editor.play") }
+            rule.waitUntil(10_000) { !exists("office.menu.share") }
             val node = rule.onNodeWithTag("slides.canvas.slide").fetchSemanticsNode()
             rule.onNodeWithTag("slides.canvas.slide").performTouchInput { longClick(Offset(node.size.width * 0.5f, node.size.height * 0.33f)) }
             rule.waitUntil(10_000) { exists("slides.menu.asksenko") }
@@ -177,7 +177,7 @@ class SlidesAskScreenshotTour {
         val project = model.office { officeCreate() }
         created += project
         rule.runOnUiThread { model.openID(project.id) }
-        rule.waitUntil(20_000) { exists("slides.editor.title") || exists("slides.editor.done") }
+        rule.waitUntil(20_000) { exists("office.title") }
         // `followup`: the user types a follow-up while Senko answers, so the draft keeps the keyboard through the edit.
         val followUp = suffix.contains("followup")
         model.askRunnerOverride = ScriptedEditorTurns(defaultName = SlidesAsk.TOOL_NAME, turns = listOf(
@@ -190,8 +190,8 @@ class SlidesAskScreenshotTour {
         ), delayMs = if (followUp) 250 else 40)
         val wide = layout != "phone"
         if (wide) {
-            rule.waitUntil(10_000) { exists("slides.ribbon.asksenko") || exists("slides.ask") }
-            rule.onNodeWithTag(if (exists("slides.ribbon.asksenko")) "slides.ribbon.asksenko" else "slides.ask").performClick()
+            rule.waitUntil(10_000) { exists("office.ask") }
+            rule.onNodeWithTag("office.ask").performClick()
         } else {
             val slide = rule.onNodeWithTag("slides.canvas.slide").fetchSemanticsNode()
             rule.onNodeWithTag("slides.canvas.slide").performTouchInput { longClick(Offset(slide.size.width * 0.5f, slide.size.height * 0.33f)) }

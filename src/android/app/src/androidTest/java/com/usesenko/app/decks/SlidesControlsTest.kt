@@ -63,6 +63,7 @@ import com.usesenko.app.decks.office.slidesFormatPalette
 import com.usesenko.app.office.core.OfficeRibbonFit
 import com.usesenko.app.office.editor.LocalOfficeFormatPalette
 import com.usesenko.app.office.editor.OfficeRibbonProbe
+import com.usesenko.app.ui.shell.ShellAsk
 import com.usesenko.app.ui.theme.SenkoTheme
 import org.json.JSONObject
 import org.junit.After
@@ -204,7 +205,7 @@ class SlidesControlsTest {
             rule.waitForIdle()
         }
         assertEquals(SlideRibbon.Tab.SHAPE, tab)
-        assertEquals(OfficeRibbonFit.Fit(6, 0, false), shape)
+        assertEquals("Shape's groups all fit", OfficeRibbonFit.Fit(SlideRibbon.groups(SlideRibbon.Tab.SHAPE).size, 0, false), shape)
         rule.onNodeWithTag(SlideRibbon.Tool.FILL.testTag).assertExists()
         rule.onNodeWithTag(SlideRibbon.Tool.MORE_TOOLS.testTag).assertExists()
         rule.onNodeWithTag("slides.ribbon.more").assertDoesNotExist()
@@ -232,7 +233,9 @@ class SlidesControlsTest {
                     titleStyle = LocalTextStyle.current.merge(TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium))
                     measurer = rememberTextMeasurer()
                     words = localized
-                    Box(Modifier.requiredWidth(600.dp)) { SlidesRibbon(model, tab, { tab = it }) }
+                    Box(Modifier.requiredWidth(600.dp)) {
+                        SlidesRibbon(model, tab, { tab = it }) { ShellAsk(slidesCommands(model) {}, "office.ask", labelled = true) }
+                    }
                 }
             }
         }
@@ -244,10 +247,10 @@ class SlidesControlsTest {
             rule.waitForIdle()
             val viewport = rule.onNodeWithTag("slides.ribbon.tabs").fetchSemanticsNode().parent?.rect()
                 ?: throw AssertionError("$code: the strip has no scroll container")
-            // Home's tab row is the ribbon's width; the strip takes it up to Ask Senko's pill (Ask plan ruling 14).
+            // The tab row is the ribbon's width less its 8 dp end inset; the strip takes it up to Ask Senko's pill, on every tab.
             val row = rule.onNodeWithTag("slides.ribbon.tabrow").fetchSemanticsNode("$code: no tab row").rect()
-            assertEquals("$code: the tab row is the ribbon's width", 600f * density, row.width, 2f)
-            val pill = rule.onNodeWithTag("slides.ribbon.asksenko").fetchSemanticsNode("$code: no Ask Senko pill").rect()
+            assertEquals("$code: the tab row fills the ribbon up to its inset", 592f * density, row.width, 2f)
+            val pill = rule.onNodeWithTag("office.ask").fetchSemanticsNode("$code: no Ask Senko pill").rect()
             assertEquals("$code: the strip starts at the row's start", row.left, viewport.left, 2f)
             assertTrue("$code: the strip ends before Ask Senko: $viewport, $pill", viewport.right <= pill.left + 0.5f)
             assertTrue("$code: the pill ends inside the row: $pill in $row", pill.right <= row.right + 0.5f)
@@ -257,7 +260,6 @@ class SlidesControlsTest {
                 val width = rule.onNodeWithTag(each.testTag).fetchSemanticsNode("$code: no $each").size.width
                 assertTrue("$code: $each (\"$title\") is squeezed: $width px for a $natural px title", width >= natural + 32 * density - 1)
             }
-            // The strip as it is now: the pill is Home's alone, so the other tabs' strip is the row's whole width.
             fun strip() = rule.onNodeWithTag("slides.ribbon.tabs").fetchSemanticsNode().parent?.rect()
                 ?: throw AssertionError("$code: the strip has no scroll container")
             for (each in SlideRibbon.MAIN_TABS) {
@@ -276,7 +278,7 @@ class SlidesControlsTest {
             rule.waitForIdle()
             val shape = rule.onNodeWithTag(SlideRibbon.Tab.SHAPE.testTag).fetchSemanticsNode().rect()
             val now = strip()
-            assertEquals("$code: off Home, the strip is the row's width again", 600f * density, now.width, 2f)
+            assertTrue("$code: the pill keeps its room on Shape", now.right <= rule.onNodeWithTag("office.ask").fetchSemanticsNode().rect().left + 0.5f)
             assertTrue("$code: Shape came into view: $shape in $now", shape.left >= now.left - 0.5f && shape.right <= now.right + 0.5f)
         }
     }
@@ -567,7 +569,7 @@ class SlidesControlsTest {
         rule.setContent {
             SenkoTheme(darkTheme = false) {
                 Column {
-                    com.usesenko.app.decks.office.SlidesCanvasTools(model, 1f, {})
+                    com.usesenko.app.decks.office.SlidesCanvasTools(model)
                     com.usesenko.app.decks.office.SlidesKeyboardBar(model.selectionFormat, true, { formats += it }, {})
                 }
             }
@@ -602,27 +604,20 @@ class SlidesControlsTest {
     }
 
     /**
-     * Review round 1: Select has no tip, and its own hold (Select Multiple's menu) still wins; a drag that starts on a
+     * Review round 1: a drag that starts on a
      * keyboard-bar button scrolls the bar, with no tip and no toggle; a pointer's hover shows a tip and leaving hides it.
      */
-    @Test fun aHoldOnSelectOpensItsMenuADragScrollsTheBarAndHoverShowsATip() {
+    @Test fun aDragScrollsTheBarAndHoverShowsATip() {
         val formats = mutableListOf<String>()
         rule.setContent {
             SenkoTheme(darkTheme = false) {
                 Column {
-                    com.usesenko.app.decks.office.SlidesCanvasTools(model, 1f, {})
+                    com.usesenko.app.decks.office.SlidesCanvasTools(model)
                     // Narrow, so the bar's buttons scroll.
                     Box(Modifier.requiredWidth(200.dp)) { com.usesenko.app.decks.office.SlidesKeyboardBar(model.selectionFormat, true, { formats += it }, {}) }
                 }
             }
         }
-        rule.waitForIdle()
-        val selectMultiple = app.getString(R.string.deck_canvas_select_multiple)
-        val select = app.getString(R.string.deck_canvas_select)
-        rule.onNodeWithTag("slides.canvas.tool.select").performTouchInput { longClick() }
-        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText(selectMultiple) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        assertTrue("Select has no tip", rule.onAllNodes(androidx.compose.ui.test.hasText(select)).fetchSemanticsNodes().isEmpty())
-        androidx.test.espresso.Espresso.pressBack()
         rule.waitForIdle()
         // A drag from Bold to the left scrolls the bar: the bar's last toggle moves left, nothing toggles and no tip shows.
         val bold = app.getString(R.string.office_bold)
@@ -637,12 +632,12 @@ class SlidesControlsTest {
         assertTrue("the bar scrolled: $before -> $after", after < before - 20 * app.resources.displayMetrics.density)
         assertTrue("a drag is not a tap: $formats", formats.isEmpty())
         assertTrue("a drag shows no tip", rule.onAllNodes(androidx.compose.ui.test.hasText(bold)).fetchSemanticsNodes().isEmpty())
-        // Hover: a mouse over Zoom shows its tip, and leaving hides it.
-        val zoom = app.getString(R.string.deck_canvas_zoom)
-        rule.onNodeWithTag("slides.canvas.tool.zoom").performMouseInput { enter(center); moveTo(center) }
-        rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText(zoom)).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("slides.canvas.tool.zoom").performMouseInput { exit(androidx.compose.ui.geometry.Offset(-10f, -10f)) }
-        rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText(zoom)).fetchSemanticsNodes().isEmpty() }
+        // Hover: a mouse over Select Multiple shows its tip, and leaving hides it.
+        val multiple = app.getString(R.string.deck_canvas_select_multiple)
+        rule.onNodeWithTag("slides.canvas.tool.select.multiple").performMouseInput { enter(center); moveTo(center) }
+        rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText(multiple)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("slides.canvas.tool.select.multiple").performMouseInput { exit(androidx.compose.ui.geometry.Offset(-10f, -10f)) }
+        rule.waitUntil(3_000) { rule.onAllNodes(androidx.compose.ui.test.hasText(multiple)).fetchSemanticsNodes().isEmpty() }
     }
 
     /**

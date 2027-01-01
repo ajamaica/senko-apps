@@ -66,7 +66,10 @@ Rules:
   office-shell iOS, the Docs, Sheets and Slides editors (src/ios/Office/ and src/ios/Decks/UI/, except the shell itself in
                src/ios/Office/Shell/ and the documents list in src/ios/Office/UI/): a line with .sideRailActions(,
                ToolbarItem(, ToolbarItemGroup( (or either with a `{`) or SenkoToolDock(. The Office app shell draws an
-               editor's bars; the bar of a dialog or sheet the editor opens takes a marker.
+               editor's bars; the bar of a dialog or sheet the editor opens takes a marker. Android, the same editors
+               (office/ and decks/ in the app package, except office/shell/ and the documents list in office/ui/): a
+               line with SenkoNavigationBar(, SenkoEditorTitleButton(, SenkoToolDock( or a Material TopAppBar( or
+               BottomAppBar(.
   circle-press iOS, read across lines: a Button whose label holds a SenkoCircleLabel( and whose own modifiers include
                .buttonStyle(.plain) or PlainButtonStyle(): use .senkoCircle, which presses. A marker on the style's
                line or the label's line excuses it. A style set on a container, or a label built by a helper, is not read.
@@ -104,6 +107,7 @@ EXCUSED = "scripts/style/excused-paths.txt"
 STYLE_FILES = "scripts/style/style-files.txt"
 SKIP_DIRS = {".git", "build", ".build", "Pods", "DerivedData", "node_modules", ".gradle", ".cxx", "target"}
 ANDROID_MAIN = "src/android/app/src/main/"
+ANDROID_APP = ANDROID_MAIN + "java/com/usesenko/app/"
 # Surfaces the spec leaves out of 1.0: the sweep's list (widgets and Live Activities, share extensions, the
 # Android widget providers). The App Clip stays in scope, as in the sweep.
 OUT_OF_SCOPE = NOT_IN_1_0
@@ -191,6 +195,9 @@ STUDIO_EDITORS = ("src/ios/Images/UI/ImagesEditorView.swift", "src/ios/Images/UI
 SHELL_CHROME = (
     ("office-shell", ("src/ios/Office/", "src/ios/Decks/UI/"), ("src/ios/Office/Shell/", "src/ios/Office/UI/"),
      re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\s*[({]|\bSenkoToolDock\("),
+     "the Office app shell draws an editor's bars"),
+    ("office-shell", (ANDROID_APP + "office/", ANDROID_APP + "decks/"), (ANDROID_APP + "office/shell/", ANDROID_APP + "office/ui/"),
+     re.compile(r"\b(?:SenkoNavigationBar|SenkoEditorTitleButton|SenkoToolDock|\w*TopAppBar|BottomAppBar)\("),
      "the Office app shell draws an editor's bars"),
     ("studio-shell", STUDIO_EDITORS, (),
      re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\s*[({]|\bSenkoModeControl\(|\bSenkoToolStrip\("),

@@ -18,20 +18,16 @@
     <string name="deck_play">Abspielen</string>
     <string name="deck_play_current">Ab aktueller Folie wiedergeben</string>
     <string name="deck_play_start">Von Anfang an wiedergeben</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Bilder</string>
-    <string name="deck_share_more_formats">Weitere Formate</string>
     <string name="deck_text_outline">Textgliederung</string>
     <string name="deck_export_options">Exportoptionen und Drucken…</string>
-    <string name="deck_info">Präsentationsinfo</string>
     <string name="deck_view">Ansicht</string>
     <string name="deck_format">Format</string>
     <string name="deck_slide_show">Bildschirmpräsentation</string>
     <string name="deck_rehearse">Zeitabläufe proben</string>
     <string name="deck_delete_title">Präsentation löschen?</string>
     <string name="deck_delete_message">Diese Präsentation wird aus „Dokumente“ gelöscht.</string>
-    <string name="deck_saved">Gesichert</string>
     <string name="deck_saving">Wird gesichert…</string>
     <string name="deck_unavailable_title">Diese Präsentation ist nicht verfügbar</string>
     <string name="deck_unavailable_message">Sie wurde möglicherweise in „Dokumente“ gelöscht oder umbenannt.</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">Nach oben</string>
     <string name="deck_move_down">Nach unten</string>
     <string name="deck_delete_slide_menu">Folie löschen</string>
-    <string name="deck_rename_title">Präsentation umbenennen</string>
     <string name="deck_share_potx">PowerPoint-Vorlage (.potx)</string>
     <string name="deck_share_ppsx">PowerPoint-Show (.ppsx)</string>
     <string name="deck_share_deckcraft">Slides-Datei (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">Animationspfade</string>
     <string name="deck_gallery_empty">Keine Elemente</string>
     <string name="deck_moretools_find">Werkzeug suchen</string>
-    <string name="deck_moretools_menu">Weitere Tools…</string>
     <string name="deck_picture_menu">Bild…</string>
     <string name="deck_audio_menu">Audio…</string>
     <string name="deck_video_menu">Video…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">Versatz beim Duplizieren: %1$d pt</string>
     <string name="deck_prefs_undo_history">Rückgängig-Verlauf: %1$d</string>
     <string name="deck_prefs_note">Jede Änderung wird auf diesem Gerät gesichert. Die Oberflächengröße folgt den Geräteeinstellungen; das Erscheinungsbild folgt der Einstellung „Erscheinungsbild“ von Senko.</string>
-    <string name="deck_about">Über Folien</string>
     <string name="deck_about_title">Senko Folien</string>
     <string name="deck_about_powered">Mit DeckCraft 0.20.0. Präsentationen und Bearbeitung laufen auf diesem Gerät.</string>
     <string name="deck_about_notices">Quellcode und Lizenzhinweise</string>

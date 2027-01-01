@@ -1146,6 +1146,9 @@ class OfficeShellChrome(unittest.TestCase):
     CHROME = (".sideRailActions(true) {", "ToolbarItem(placement: .topBarTrailing) {", "ToolbarItemGroup(placement: .bottomBar) {",
               "ToolbarItem {", "ToolbarItemGroup {",
               "SenkoToolDock(items: items)")
+    ANDROID = "src/android/app/src/main/java/com/usesenko/app/"
+    ANDROID_CHROME = ("SenkoNavigationBar(title = {", "SenkoEditorTitleButton(app, name) {", "SenkoToolDock(items)", "TopAppBar(title = {",
+                      "CenterAlignedTopAppBar(title = {", "BottomAppBar(modifier) {")
 
     def hits(self, rel, text):
         self.write(rel, text)
@@ -1164,6 +1167,17 @@ class OfficeShellChrome(unittest.TestCase):
                     "src/ios/Decks/Core/X.swift", "src/ios/Views/Home/X.swift", "src/ios/SenkoTests/Office/X.swift"):
             for text in self.CHROME:
                 self.assertEqual(self.hits(rel, text + "\n"), [], f"{rel} {text}")
+
+    def test_office_shell_flags_android_editor_chrome(self):
+        for rel in ("office/sheets/X.kt", "office/editor/X.kt", "office/docs/X.kt", "decks/DeckScreen.kt", "decks/office/X.kt"):
+            for text in self.ANDROID_CHROME:
+                found = self.hits(self.ANDROID + rel, f"val a = 1\n    {text}\n")
+                self.assertEqual(len(found), 1, f"{rel} {text}: {found}")
+
+    def test_office_shell_leaves_the_android_shell_and_the_documents_list(self):
+        for rel in ("office/shell/OfficeShell.kt", "office/ui/OfficeDocumentsScreen.kt", "ui/shell/ShellBar.kt", "images/ui/ImagesScreen.kt"):
+            for text in self.ANDROID_CHROME:
+                self.assertEqual(self.hits(self.ANDROID + rel, text + "\n"), [], f"{rel} {text}")
 
     def test_office_shell_reads_code_only(self):
         self.assert_clean(self.SHEETS, "// no ToolbarItem( here\nlet a = \"ToolbarItem(\"\nx.toolbar(.hidden, for: .navigationBar)\n")

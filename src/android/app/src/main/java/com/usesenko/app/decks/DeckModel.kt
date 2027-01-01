@@ -232,9 +232,6 @@ class DeckModel(application: Application) : AndroidViewModel(application) {
      */
     fun minimizeAsk() = askPanel.minimize()
 
-    /** Aa opens beside the canvas where the panel was: the panel goes, its chat stays; [openAsk] brings it back. */
-    fun hideAsk() = askPanel.hide()
-
     /**
      * The editor went away without [back] (its activity finished or was destroyed): Ask goes with it (task-7 carry; iOS
      * DeckAskTeardown). A running message stops and still squashes on its own way out. A dialog or sheet over the editor
@@ -797,6 +794,40 @@ class DeckModel(application: Application) : AndroidViewModel(application) {
     }
     fun delete(project: Project) = task { officeDelete(project) }
     fun rename(project: Project, name: String) = task(mutating = true) { officeRename(project, name) }
+
+    /**
+     * Runs a command that needs the presentation once the task running now is done (bounded); [otherwise] when it isn't free
+     * then, is closing, or Ask Senko holds it. Main thread.
+     */
+    fun whenAvailable(otherwise: () -> Unit = {}, command: () -> Unit) {
+        fun ready() = opened && !closing && !busy
+        if (ready()) return command()
+        if (!opened || closing || askHolding) return otherwise()
+        viewModelScope.launch {
+            withTimeoutOrNull(10_000) { while (busy && !askHolding) delay(30) }
+            if (ready()) command() else otherwise()
+        }
+    }
+
+    /** Counts the names that couldn't be given, so the Document menu's field goes back to the presentation's own. */
+    var renamesRefused by mutableIntStateOf(0)
+        private set
+
+    /** A new name from the Document menu; why it was refused is in [error]. */
+    fun renameFromMenu(name: String) = whenAvailable({ renamesRefused++ }) {
+        val current = project ?: return@whenAvailable
+        val rename = claim(mutating = true, work = { officeRename(current, name) })
+        viewModelScope.launch { rename.join(); if (saveFailed) renamesRefused++ }
+    }
+
+    /** The name of the copy [duplicateOpen] made, until the screen has said so. */
+    var copied by mutableStateOf<String?>(null)
+
+    /** Copy: the saved file duplicated beside the original as "‹name› copy", with its own identity. The original stays open. */
+    fun duplicateOpen() {
+        val current = project ?: return
+        claim(work = { officeDuplicate(current) }, publish = { copied = it.title })
+    }
     fun show(action: String, from: Int? = null, slide: Int? = null, params: JSONObject = JSONObject()) {
         val input = JSONObject(params.toString()).put("action",action)
         if(from != null) input.put("from",from)

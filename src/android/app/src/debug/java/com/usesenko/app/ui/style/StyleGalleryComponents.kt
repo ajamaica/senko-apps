@@ -1,7 +1,6 @@
 package com.usesenko.app.ui.style
 
 import com.usesenko.app.ui.components.SenkoPreviewTitle
-import com.usesenko.app.ui.components.SenkoDocumentHeading
 import com.usesenko.app.ui.components.SenkoEditorApp
 import com.usesenko.app.ui.components.SenkoNavigationPicker
 import com.usesenko.app.ui.components.SenkoNavigationBar
@@ -27,9 +26,8 @@ import com.usesenko.app.ui.components.SenkoAdjustDialReadout
 import com.usesenko.app.ui.components.SenkoAdjustRulerForm
 import com.usesenko.app.ui.components.SenkoAdjustRuler
 import com.usesenko.app.ui.components.SenkoAskButton
-import com.usesenko.app.ui.components.SenkoEditorHeader
 import com.usesenko.app.ui.components.SenkoActionTile
-import com.usesenko.app.ui.components.SenkoEditorTitle
+import com.usesenko.app.ui.components.SenkoEditorTitleButton
 import com.usesenko.app.ui.components.SenkoToolDock
 import com.usesenko.app.ui.components.SenkoToolDockItem
 import com.usesenko.app.ui.shell.ShellAction
@@ -627,15 +625,10 @@ internal val componentSections: Map<String, @Composable GalleryState.() -> Unit>
             State("Hero") { SenkoMark(size = SenkoIconSize.hero) }
         }
     },
-    section("SenkoEditorHeader") {
+    section("SenkoEditorTitleButton") {
         Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
-            SenkoEditorHeader({ SenkoCloseButton(none, description = "Done") }) {
-                SenkoIconButton(Icons.AutoMirrored.Outlined.Undo, "Undo", none, selected = null)
-                SenkoIconButton(Icons.Outlined.Share, "Share", none, selected = null)
-            }
-            SenkoDocumentHeading("Trip budget", SenkoEditorApp.Sheets)
-            SenkoEditorTitle("Trip budget", "Saved", stateIsError = false, clickLabel = "Rename", tag = "gallery.editor.title", onClick = none)
-            SenkoEditorTitle("Trip budget", "Not saved", stateIsError = true, clickLabel = "Rename", tag = "gallery.editor.title.error", app = SenkoEditorApp.Slides, onClick = none)
+            SenkoEditorTitleButton(SenkoEditorApp.Sheets, "Trip budget", "Saved", none)
+            SenkoEditorTitleButton(SenkoEditorApp.Slides, "Trip budget", "Not saved", none, stateIsError = true)
         }
     },
     section("SenkoKeyboardBar") {

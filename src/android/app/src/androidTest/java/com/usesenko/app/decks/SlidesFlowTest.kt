@@ -21,7 +21,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** The Slides shell: Office top bar and title row, rename from the title, delete from ⋯, and the unavailable state. */
+/** Slides in the Office shell: the bar, the dock, the Document menu (rename, info, view, delete), and the unavailable state. */
 @RunWith(AndroidJUnit4::class)
 class SlidesFlowTest {
     @get:Rule val rule = createAndroidComposeRule<DeckActivity>()
@@ -33,8 +33,12 @@ class SlidesFlowTest {
 
     /** DeckModel is a process singleton: every test starts with nothing open and nothing in flight. */
     private fun closeOpenDeck() {
-        settle()
-        if (model.opened) { rule.runOnUiThread { model.back() }; rule.waitUntil(20_000) { !model.busy && !model.opened } }
+        // Not the rule's waits: they ask for its activity, which a test that deleted its deck may have destroyed by now.
+        fun until(what: String, condition: () -> Boolean) {
+            org.junit.Assert.assertNotNull("timed out waiting for $what", com.usesenko.app.office.editor.waitFor(20_000) { if (condition()) true else null })
+        }
+        until("the model to settle") { !model.busy }
+        if (model.opened) { InstrumentationRegistry.getInstrumentation().runOnMainSync { model.back() }; until("the deck to close") { !model.busy && !model.opened } }
     }
 
     @Before fun fresh() = closeOpenDeck()
@@ -51,39 +55,49 @@ class SlidesFlowTest {
         val project = model.office { officeCreate() }
         created += project
         rule.runOnUiThread { model.openID(project.id) }
-        rule.waitUntil(20_000) { rule.onAllNodesWithTag("slides.editor.title").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(20_000) { rule.onAllNodesWithTag("office.title").fetchSemanticsNodes().isNotEmpty() }
     }
 
-    @Test fun topBarAndTitleRowMatchOffice() {
+    @Test fun aPhoneHasTheShellsBarAndDock() {
         openNew()
-        // A phone in portrait: + and Aa after Undo, then Ask Senko; Play and Share lead ⋯ (below 480 dp wide), so the bar fits.
-        listOf("slides.editor.done", "slides.editor.undo", "slides.editor.insert", "slides.editor.format", "slides.ask", "slides.editor.more")
-            .forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
-        rule.onAllNodesWithTag("slides.editor.play").assertCountEquals(0)
-        rule.onAllNodesWithTag("slides.editor.share").assertCountEquals(0)
-        // The families strip and the inspector are gone.
-        org.junit.Assert.assertTrue(rule.onAllNodesWithText("Tools").fetchSemanticsNodes().isEmpty())
+        listOf("office.close", "office.title", "office.undo", "office.redo", "office.ask", "office.dock.format", "office.dock.insert",
+            "office.dock.design", "office.dock.animate", "office.action").forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
         org.junit.Assert.assertFalse(exists("slides.ribbon"))
-        rule.onNodeWithTag("slides.editor.title").assertTextContains("Untitled Presentation", substring = true)
-        rule.onNodeWithTag("slides.editor.title").assertTextContains("Saved", substring = true)
+        rule.onNodeWithTag("office.title").assert(hasText("Untitled Presentation", substring = true) or hasContentDescription("Untitled Presentation", substring = true))
+        rule.waitUntil(10_000) { titleSays("Saved") }
     }
 
-    @Test fun renameFromTheTitleRowRefusesABlankName() {
-        openNew()
-        rule.onNodeWithTag("slides.editor.title").performClick()
-        rule.onNodeWithTag("slides.rename.field").performTextReplacement("   ")
-        rule.onNodeWithTag("slides.rename.save").performClick()
-        rule.onNodeWithText("Enter a presentation name.").assertExists()
-        rule.onNodeWithTag("slides.rename.field").performTextReplacement("Quarterly")
-        rule.onNodeWithTag("slides.rename.save").performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Quarterly", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        deleteFromMore()
+    /** The bar's title is read as the name and its state. */
+    private fun titleSays(text: String) = runCatching {
+        rule.onNodeWithTag("office.title").assert(hasText(text, substring = true) or hasContentDescription(text, substring = true) or hasStateDescription(text))
+    }.isSuccess
+
+    /** Opens the Document menu and clicks its row or tile [tag]. */
+    private fun inMenu(tag: String) {
+        rule.onNodeWithTag("office.title").performClick()
+        rule.waitUntil(10_000) { exists(tag) }
+        rule.onNodeWithTag(tag).performScrollTo().performClick()
     }
 
-    @Test fun deleteFromMoreClosesTheEditor() {
+    @Test fun theMenuRenamesAndRefusesABlankName() {
         openNew()
-        deleteFromMore()
-        rule.waitUntil(10_000) { rule.activity.isFinishing }
+        rule.onNodeWithTag("office.title").performClick()
+        rule.onNodeWithTag("office.menu.name").performTextReplacement("   ")
+        rule.onNodeWithTag("office.menu.name").performImeAction()
+        settle()
+        org.junit.Assert.assertTrue("a blank name changes nothing", model.title.startsWith("Untitled Presentation"))
+        rule.onNodeWithTag("office.menu.name").performTextReplacement("Quarterly")
+        rule.onNodeWithTag("office.menu.name").performImeAction()
+        rule.waitUntil(10_000) { model.title == "Quarterly" && !model.busy }
+        rule.onNodeWithTag("office.menu.close").performClick()
+        rule.waitUntil(10_000) { titleSays("Quarterly") }
+        deleteFromMenu()
+    }
+
+    @Test fun deleteFromTheMenuClosesTheEditor() {
+        openNew()
+        deleteFromMenu()
+        rule.waitUntil(10_000) { closed() }
     }
 
     @Test fun aMissingPresentationShowsUnavailable() {
@@ -91,7 +105,7 @@ class SlidesFlowTest {
         rule.runOnUiThread { model.openID("00000000-0000-0000-0000-000000000000") }
         rule.waitUntil(20_000) { rule.onAllNodesWithTag("slides.editor.unavailable").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("slides.editor.unavailable.done").performClick()
-        rule.waitUntil(10_000) { rule.activity.isFinishing }
+        rule.waitUntil(10_000) { closed() }
     }
 
     private fun slideExists(n: Int) = rule.onAllNodesWithTag("slides.rail.slide.$n").fetchSemanticsNodes().isNotEmpty()
@@ -108,7 +122,7 @@ class SlidesFlowTest {
         menuOn(1, "new")
         rule.waitUntil(10_000) { slideExists(2) }
         rule.onNodeWithTag("slides.rail.slide.2").assertContentDescriptionContains("Slide 2 of 2", substring = true)
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     @Test fun menuActionTargetsTheLongPressedSlideNotTheCurrentOne() {
@@ -121,7 +135,7 @@ class SlidesFlowTest {
         menuOn(1, "delete")
         rule.waitUntil(10_000) { !slideExists(2) }
         rule.onNodeWithTag("slides.rail.slide.1").assertContentDescriptionContains("Slide 1 of 1", substring = true)
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     private fun hasDescription(n: Int, text: String) = runCatching { rule.onNodeWithTag("slides.rail.slide.$n").assertContentDescriptionContains(text, substring = true) }.isSuccess
@@ -132,7 +146,7 @@ class SlidesFlowTest {
         rule.onNodeWithTag("slides.rail.menu.new").assertExists()
         rule.onNodeWithTag("slides.rail.menu.new").performClick()
         rule.waitUntil(10_000) { slideExists(2) }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     @Test fun hideAndShowTogglesTheHiddenDescription() {
@@ -145,7 +159,7 @@ class SlidesFlowTest {
         settle()
         menuOn(1, "hide")
         rule.waitUntil(10_000) { !hasDescription(1, "Hidden") }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     @Test fun moveDownSwapsTheTwoSlides() {
@@ -159,7 +173,7 @@ class SlidesFlowTest {
         menuOn(1, "down")
         rule.waitUntil(10_000) { hasDescription(2, "Hidden") }
         rule.waitUntil(10_000) { !hasDescription(1, "Hidden") }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     @Test fun rotatingKeepsTheSlideAndDoesNotRecreate() {
@@ -182,7 +196,7 @@ class SlidesFlowTest {
         } finally {
             rule.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     private fun endShow() {
@@ -191,35 +205,27 @@ class SlidesFlowTest {
         rule.waitUntil(20_000) { !model.presenting && !model.busy }
     }
 
-    /** Spec §10: a phone in portrait plays from ⋯ (Play from Current Slide, Play from Start). */
-    @Test fun aPhonePlaysFromMore() {
-        openNew()
-        rule.onNodeWithTag("slides.editor.more").performClick()
-        rule.onNodeWithTag("slides.editor.play").performClick()
-        rule.waitUntil(20_000) { model.presenting }
-        endShow()
-        rule.onNodeWithTag("slides.editor.more").performClick()
-        rule.onNodeWithTag("slides.editor.play.start").performClick()
-        rule.waitUntil(20_000) { model.presenting }
-        endShow()
-        deleteFromMore()
+    /** A phone plays from the dock: a tap from the current slide, holding it offers the start and rehearsing. */
+    @Test fun aPhonePlaysFromTheDock() = playsAndOffersTheMenu()
+
+    /** On wide Play is in the bar, and does the same. */
+    @Test fun aWideWindowPlaysFromTheBar() {
+        window("2560x1600", 320)
+        playsAndOffersTheMenu()
     }
 
-    /** Spec §3.1 (from 480 dp wide): a tap on Play presents from the current slide at once; the long-press menu has Play from Start. */
-    @Test fun playTapPlaysDirectlyAndLongPressOffersTheMenu() {
-        window("2560x1600", 320)
+    private fun playsAndOffersTheMenu() {
         openNew()
-        rule.onNodeWithTag("slides.editor.play").performClick()
-        rule.waitUntil(20_000) { model.presenting }
-        rule.onAllNodesWithTag("slides.editor.play.current").assertCountEquals(0)
-        endShow()
-        rule.onNodeWithTag("slides.editor.play").performTouchInput { longClick() }
-        rule.onNodeWithTag("slides.editor.play.start").assertExists()
-        rule.onNodeWithTag("slides.editor.play.current").assertExists()
-        rule.onNodeWithTag("slides.editor.play.start").performClick()
+        rule.onNodeWithTag("office.action").performClick()
         rule.waitUntil(20_000) { model.presenting }
         endShow()
-        deleteFromMore()
+        rule.onNodeWithTag("office.action").performTouchInput { longClick() }
+        rule.waitUntil(10_000) { exists("slides.play.start") }
+        rule.onNodeWithTag("slides.play.rehearse").assertExists()
+        rule.onNodeWithTag("slides.play.start").performClick()
+        rule.waitUntil(20_000) { model.presenting }
+        endShow()
+        deleteFromMenu()
     }
 
     /** F4: a failed command shows a red "Not saved" until the next successful one. */
@@ -227,56 +233,65 @@ class SlidesFlowTest {
         openNew()
         rule.runOnUiThread { model.command("no.such.command") }
         rule.waitUntil(20_000) { model.saveFailed }
-        rule.onNodeWithTag("slides.editor.title").assertTextContains("Not saved", substring = true)
+        rule.waitUntil(5_000) { titleSays("Not saved") }
         settle()
         rule.runOnUiThread { model.command("slide.new") }
         rule.waitUntil(20_000) { !model.saveFailed && !model.busy }
-        rule.onNodeWithTag("slides.editor.title").assertTextContains("Saved", substring = true)
-        deleteFromMore()
+        rule.waitUntil(5_000) { titleSays("Saved") }
+        deleteFromMenu()
     }
 
-    /** F2/F9: Info is titled with the deck's name and lists Slides, Modified and Size (no Name or Format row). */
-    @Test fun presentationInfoListsThreeRowsUnderTheDeckName() {
+    /** Info opens in the menu, under its row: Slides, Modified and Size. */
+    @Test fun infoOpensInTheMenu() {
         openNew()
-        rule.onNodeWithTag("slides.editor.more").performClick()
-        rule.onNodeWithTag("slides.editor.info").performClick()
-        rule.onNodeWithTag("slides.editor.info.dialog").assertExists()
-        listOf("Slides", "Modified", "Size").forEach { rule.onNode(hasText(it) and hasAnyAncestor(hasTestTag("slides.editor.info.dialog"))).assertExists() }
-        rule.onAllNodes(hasText("Format") and hasAnyAncestor(hasTestTag("slides.editor.info.dialog"))).assertCountEquals(0)
-        org.junit.Assert.assertTrue("the dialog is titled with the deck's name", rule.onAllNodesWithText("Untitled Presentation", substring = true).fetchSemanticsNodes().size >= 2)
-        rule.onAllNodesWithText("Done").onLast().performClick()
-        deleteFromMore()
+        inMenu("office.menu.info")
+        rule.waitUntil(10_000) { listOf("Slides", "Modified", "Size").all { rule.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() } }
+        rule.onNodeWithTag("office.menu.close").performClick()
+        deleteFromMenu()
     }
 
-    /** F8: View replaces the menu's content in place (no detached popup) and has a back row. */
-    @Test fun viewSwitchesTheMenuInPlace() {
+    /** The view modes, what the canvas shows and the zoom are in the menu. */
+    @Test fun theMenuChangesTheView() {
         openNew()
-        rule.onNodeWithTag("slides.editor.more").performClick()
-        rule.onNodeWithTag("slides.editor.preferences").assertExists()
-        rule.onNodeWithTag("slides.editor.view").performClick()
-        rule.onNodeWithTag("slides.editor.view.back").assertExists()
-        rule.onAllNodesWithTag("slides.editor.rename").assertCountEquals(0)
-        rule.onNodeWithTag("slides.editor.view.back").performClick()
-        rule.onNodeWithTag("slides.editor.rename").assertExists()
-        rule.onNodeWithTag("slides.editor.delete").performClick()
-        rule.onNodeWithTag("slides.delete.confirm").performClick()
+        inMenu("slides.menu.sorter")
+        rule.waitUntil(10_000) { model.viewMode == "Sorter" }
+        rule.onNodeWithTag("office.title").performClick()
+        rule.waitUntil(10_000) { exists("slides.menu.normal") }
+        org.junit.Assert.assertFalse("the sorter has no zoom", exists("office.menu.zoom"))
+        rule.onNodeWithTag("slides.menu.normal").performScrollTo().performClick()
+        rule.waitUntil(10_000) { model.viewMode == "Normal" }
+        inMenu("slides.menu.notes")
+        rule.waitUntil(10_000) { exists("slides.notes") }
+        rule.onNodeWithTag("office.title").performClick()
+        rule.waitUntil(10_000) { exists("office.menu.zoomIn") }
+        org.junit.Assert.assertFalse("the slide is fitted", exists("slides.menu.fit"))
+        rule.onNodeWithTag("office.menu.zoomIn").performClick()
+        rule.onNodeWithTag("office.menu.zoom").assertTextEquals(java.text.NumberFormat.getPercentInstance().format(1.25))
+        rule.onNodeWithTag("slides.menu.fit").performScrollTo().performClick()
+        rule.waitUntil(5_000) { !exists("office.menu.zoom") }
+        rule.onNodeWithTag("office.title").performClick()
+        rule.waitUntil(10_000) { exists("office.menu.zoom") }
+        rule.onNodeWithTag("office.menu.zoom").assertTextEquals(java.text.NumberFormat.getPercentInstance().format(1.0))
+        androidx.test.espresso.Espresso.pressBack()
+        rule.waitUntil(5_000) { !exists("office.menu.zoom") }
+        rule.runOnUiThread { model.showNotes = false }
+        deleteFromMenu()
     }
 
     /**
-     * Final review I1: a phone (no ribbon) reaches the Review tools from ⋯: Show Comments, Check Spelling and Check
+     * Final review I1: a phone (no ribbon) reaches the Review tools from the Document menu: Show Comments, Check Spelling and Check
      * Accessibility each open the review dialog on their native query.
      */
-    @Test fun aPhoneReachesTheReviewToolsFromMore() {
+    @Test fun aPhoneReachesTheReviewToolsFromTheMenu() {
         openNew()
         org.junit.Assert.assertFalse("a phone: no ribbon", exists("slides.ribbon"))
         for ((tag, query) in listOf("showcomments" to "comment.list", "spelling" to "review.spelling", "accessibility" to "review.accessibility")) {
-            rule.onNodeWithTag("slides.editor.more").performClick()
-            rule.onNodeWithTag("slides.editor.$tag").performScrollTo().performClick()
+            inMenu("slides.menu.$tag")
             rule.waitUntil(10_000) { exists("slides.review") && model.reviewKind == query }
             rule.onNodeWithTag("slides.review.done").performClick()
             rule.waitUntil(5_000) { !exists("slides.review") }
         }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** F13: Delete Slide is dimmed and inert on a one-slide deck. */
@@ -287,7 +302,7 @@ class SlidesFlowTest {
         rule.onNodeWithTag("slides.rail.menu.new").assertIsEnabled()
         rule.onNodeWithTag("slides.rail.menu.new").performClick()
         rule.waitUntil(10_000) { slideExists(2) }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** F16: a long press then a drag past the next tile moves the slide. */
@@ -310,7 +325,7 @@ class SlidesFlowTest {
             up()
         }
         rule.waitUntil(10_000) { hasDescription(2, "Hidden") }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     private fun window(size: String, density: Int) {
@@ -346,12 +361,12 @@ class SlidesFlowTest {
         rule.onNodeWithTag("slides.ribbon.bold").performClick()
         settle()
         org.junit.Assert.assertTrue(model.selectionFormat.bold)
-        rule.onNodeWithTag("slides.editor.undo").performClick(); settle()
+        rule.onNodeWithTag("office.undo").performClick(); settle()
         rule.onNodeWithTag("slides.ribbon.tab.shape").performClick()
-        rule.onNodeWithTag("slides.editor.undo").performClick(); settle()
+        rule.onNodeWithTag("office.undo").performClick(); settle()
         rule.waitUntil(10_000) { !exists("slides.ribbon.tab.shape") }
         rule.onNodeWithTag("slides.ribbon.tab.home").assertIsSelected()
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Spec §7: insert a shape from the gallery (tablet ribbon popup). */
@@ -364,55 +379,53 @@ class SlidesFlowTest {
         rule.onNodeWithTag("slides.ribbon.shape.rect").performClick()
         settle()
         rule.waitUntil(10_000) { exists("slides.ribbon.tab.shape") }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Spec §7 (phone): + › Text Box, Aa on Text, Bold bolds; + › Shapes › Rectangle selects a shape. */
     @Test fun aaSheetAndInsertGridOnAPhone() {
         openNew()
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.onNodeWithTag("slides.insert.textbox").performClick()
         settle()
         rule.waitUntil(10_000) { !exists("slides.insert") }
-        rule.onNodeWithTag("slides.editor.format").performClick()
+        rule.onNodeWithTag("office.dock.format").performClick()
         rule.waitUntil(10_000) { exists("slides.format.sheet") }
         rule.onNodeWithTag(SlidesFormatTab.TEXT.testTag).assertIsSelected()
         rule.onNodeWithTag("slides.format.bold").performClick()
         settle()
         org.junit.Assert.assertTrue(model.selectionFormat.bold)
-        rule.onNodeWithTag("slides.format.close").performClick()
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.panel.close").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.onNodeWithTag("slides.insert.shape").performClick()
         rule.waitUntil(10_000) { exists("slides.insert.shape.rect") }
         rule.onNodeWithTag("slides.insert.shape.rect").performClick()
         settle()
         org.junit.Assert.assertEquals(com.usesenko.app.decks.office.SlideSelectionFormat.Kind.SHAPE, model.selectionFormat.kind)
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Review Focus 2: Aa open in portrait, rotate: the side panel shows the same tab; back to portrait: the sheet. */
     @Test fun rotatingWithAaOpenKeepsTheTab() {
         openNew()
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.onNodeWithTag("slides.insert.textbox").performClick(); settle()
-        rule.onNodeWithTag("slides.editor.format").performClick()
+        rule.onNodeWithTag("office.dock.format").performClick()
         rule.waitUntil(10_000) { exists("slides.format.sheet") }
         rule.onNodeWithTag(SlidesFormatTab.SHAPE.testTag).performClick()
         try {
             rule.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            rule.waitUntil(10_000) { exists("slides.format.panel") }
+            rule.waitUntil(10_000) { exists("slides.format.sheet") && !exists("office.panel.grabber") }
             rule.onNodeWithTag(SlidesFormatTab.SHAPE.testTag).assertIsSelected()
-            org.junit.Assert.assertFalse(exists("slides.format.sheet"))
             rule.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            rule.waitUntil(10_000) { exists("slides.format.sheet") }
+            rule.waitUntil(10_000) { exists("office.panel.grabber") }
             rule.onNodeWithTag(SlidesFormatTab.SHAPE.testTag).assertIsSelected()
-            org.junit.Assert.assertFalse(exists("slides.format.panel"))
-            rule.onNodeWithTag("slides.format.close").performClick()
+            rule.onNodeWithTag("office.panel.close").performClick()
             rule.waitUntil(10_000) { !exists("slides.format.sheet") }
         } finally {
             rule.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Spec §6: usable at font scale 1.3 (tablet ribbon: Home's first tools and More; phone: Aa's Text controls). */
@@ -429,41 +442,33 @@ class SlidesFlowTest {
             rule.waitForIdle()
             Thread.sleep(1_500)
             openNew()
-            rule.onNodeWithTag("slides.editor.insert").performClick()
+            rule.onNodeWithTag("office.dock.insert").performClick()
             rule.onNodeWithTag("slides.insert.textbox").performClick(); settle()
-            rule.onNodeWithTag("slides.editor.format").performClick()
+            rule.onNodeWithTag("office.dock.format").performClick()
             listOf("slides.format.font", "slides.format.bold", "slides.format.color", "slides.format.alignleft", "slides.format.moretools").forEach {
                 rule.onNodeWithTag(it).performScrollTo().assertIsDisplayed()
             }
-            rule.onNodeWithTag("slides.format.close").performClick()
-            // The canvas control stays usable at large text (spec §6), and the fitted slide isn't under it.
+            rule.onNodeWithTag("office.panel.close").performClick()
+            // The canvas control stays usable at large text (spec §6).
             rule.waitUntil(10_000) { !exists("slides.format.sheet") }
-            rule.onNodeWithTag("slides.canvas.tool.zoom").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-            val tools = rule.onNodeWithTag("slides.canvas.tools").fetchSemanticsNode().boundsInWindow
-            org.junit.Assert.assertFalse(rule.onNodeWithTag("slides.canvas.slide").fetchSemanticsNode().boundsInWindow.overlaps(tools))
+            rule.onNodeWithTag("slides.canvas.tool.draw").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             closeOpenDeck()
         } finally {
             fontScale(scale)
         }
     }
 
-    /**
-     * Spec §10: at the largest font scale a phone's bar still fits, Ask Senko included, and ⋯ › Share opens its page. (Share
-     * leads ⋯ on phones in portrait at every scale since Ask Senko took its place; Ask plan ruling 13.)
-     */
-    @Test fun theLargestFontScaleMovesShareIntoMore() {
+    /** At the largest font scale a phone's bar and dock still fit, and the menu's Export lists the formats. */
+    @Test fun theBarAndMenuWorkAtTheLargestFontScale() {
         val scale = com.usesenko.app.office.editor.shell("settings get system font_scale").trim().ifEmpty { "1.0" }
         try {
             fontScale("2.0")
             openNew()
-            listOf("slides.editor.done", "slides.editor.undo", "slides.editor.insert", "slides.editor.format", "slides.ask", "slides.editor.more")
+            listOf("office.close", "office.title", "office.undo", "office.redo", "office.ask", "office.dock.format", "office.dock.insert", "office.action")
                 .forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
-            rule.onAllNodesWithTag("slides.editor.share").assertCountEquals(0)
-            rule.onNodeWithTag("slides.editor.more").performClick()
-            rule.onNodeWithTag("slides.editor.share").performClick()
-            rule.onNodeWithTag("slides.editor.share.pdf").assertExists()
-            rule.onNodeWithTag("slides.editor.share.up").performClick()
-            rule.onNodeWithTag("slides.editor.rename").assertExists()
+            inMenu("office.menu.export")
+            rule.waitUntil(10_000) { exists("slides.menu.export.pdf") }
+            rule.onNodeWithTag("slides.menu.export.options").assertExists()
             // The deck is deleted by cleanUp: deleting it here would finish the activity before the scale is restored.
             closeOpenDeck()
         } finally {
@@ -471,18 +476,24 @@ class SlidesFlowTest {
         }
     }
 
-    /** Spec §4.4: ⋯ › More Tools… → search → a typed form. */
+    private fun openMoreTools() {
+        rule.onNodeWithTag("office.dock.format").performClick()
+        rule.waitUntil(10_000) { exists("slides.format.moretools") }
+        rule.onNodeWithTag("slides.format.moretools").performScrollTo().performClick()
+        rule.waitUntil(10_000) { exists("slides.moretools") }
+    }
+
+    /** Spec §4.4: Format › More Tools… → search → a typed form. */
     @Test fun moreToolsOpensATypedForm() {
         openNew()
-        rule.onNodeWithTag("slides.editor.more").performClick()
-        rule.onNodeWithTag("slides.editor.moretools").performClick()
+        openMoreTools()
         rule.onNodeWithTag("slides.moretools.search").performTextInput("Slide Size")
         // The search field holds the words too: the row is the match that is not a text field.
         rule.onAllNodes(hasText("Slide Size") and !hasSetTextAction())[0].performClick()
         rule.waitUntil(10_000) { exists("slides.form.apply") }
         rule.onNodeWithTag("slides.form.cancel").performClick()
         rule.onNodeWithTag("slides.moretools.done").performClick()
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /**
@@ -491,63 +502,65 @@ class SlidesFlowTest {
      */
     @Test fun theInsertGridHandsMoreToolsAndFormsOn() {
         openNew()
-        rule.onNodeWithTag("slides.editor.insert").performClick()
-        rule.waitUntil(10_000) { exists("slides.insert.moretools") }
+        rule.onNodeWithTag("office.dock.insert").performClick()
+        rule.waitUntil(10_000) { exists("slides.insert") }
+        // The tiles compose as they scroll into view.
+        rule.onNodeWithTag("slides.insert").performScrollToNode(hasTestTag("slides.insert.moretools"))
         rule.onNodeWithTag("slides.insert.moretools").performClick()
         rule.waitUntil(10_000) { exists("slides.moretools") }
-        org.junit.Assert.assertFalse("More Tools opened over the + grid", exists("slides.insert"))
+        org.junit.Assert.assertFalse("More Tools opened over Insert", exists("slides.insert"))
         rule.onNodeWithTag("slides.moretools.done").performClick()
         rule.waitUntil(10_000) { !exists("slides.moretools") }
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.waitUntil(10_000) { exists("slides.insert.chart") }
-        rule.onNodeWithTag("slides.insert.chart").performClick()
+        rule.onNodeWithTag("slides.insert.chart").performScrollTo().performClick()
         rule.waitUntil(10_000) { exists("slides.form") }
-        org.junit.Assert.assertFalse("the chart form opened over the + grid", exists("slides.insert"))
+        org.junit.Assert.assertFalse("the chart form opened over Insert", exists("slides.insert"))
         rule.onNodeWithTag("slides.form.cancel").performClick()
         rule.waitUntil(10_000) { !exists("slides.form") }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Aa › Edit Text on a phone: the sheet closes first, then the text editor opens (one presentation at a time). */
     @Test fun editTextFromTheAaSheetClosesItFirst() {
         openNew()
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.onNodeWithTag("slides.insert.textbox").performClick(); settle()
-        rule.onNodeWithTag("slides.editor.format").performClick()
+        rule.onNodeWithTag("office.dock.format").performClick()
         rule.waitUntil(10_000) { exists("slides.format.sheet") }
         rule.onNodeWithTag("slides.format.edittext").performScrollTo().performClick()
         rule.waitUntil(20_000) { model.textEditing && !model.busy }
-        org.junit.Assert.assertFalse("the Aa sheet stayed under the text editor", exists("slides.format.sheet"))
+        org.junit.Assert.assertFalse("the panel stayed under the text editor", exists("slides.format.sheet"))
         rule.runOnUiThread { model.textEditing = false }
         rule.waitForIdle()
         org.junit.Assert.assertFalse(exists("slides.format.sheet"))
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Phone landscape: Aa is the side panel, which stays beside the canvas while Edit Text runs (iOS: the 320 panel stays). */
     @Test fun editTextFromTheSidePanelKeepsThePanel() {
         openNew()
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.onNodeWithTag("slides.insert.textbox").performClick(); settle()
         try {
             rule.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             rule.waitUntil(10_000) { rule.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE }
             rule.waitForIdle()
-            rule.onNodeWithTag("slides.editor.format").performClick()
-            rule.waitUntil(10_000) { exists("slides.format.panel") }
+            rule.onNodeWithTag("office.dock.format").performClick()
+            rule.waitUntil(10_000) { exists("slides.format.sheet") }
             rule.onNodeWithTag("slides.format.edittext").performScrollTo().performClick()
             rule.waitUntil(20_000) { model.textEditing && !model.busy }
-            org.junit.Assert.assertTrue(exists("slides.format.panel"))
+            org.junit.Assert.assertTrue(exists("slides.format.sheet"))
             rule.runOnUiThread { model.textEditing = false }
             rule.waitForIdle()
-            rule.onNodeWithTag("slides.format.close").performClick()
-            rule.waitUntil(10_000) { !exists("slides.format.panel") }
+            rule.onNodeWithTag("office.panel.close").performClick()
+            rule.waitUntil(10_000) { !exists("slides.format.sheet") }
             rule.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             rule.waitUntil(10_000) { rule.activity.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT }
         } finally {
             rule.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /**
@@ -556,17 +569,16 @@ class SlidesFlowTest {
      */
     @Test fun goingWideWithAaOpenHandsItsTabToTheRibbon() {
         openNew()
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.onNodeWithTag("slides.insert.textbox").performClick(); settle()
         rule.waitUntil(10_000) { !exists("slides.insert") }
-        rule.onNodeWithTag("slides.editor.format").performClick()
+        rule.onNodeWithTag("office.dock.format").performClick()
         rule.waitUntil(10_000) { exists("slides.format.sheet") }
         rule.onNodeWithTag(SlidesFormatTab.SHAPE.testTag).performClick()
         rule.onNodeWithTag(SlidesFormatTab.SHAPE.testTag).assertIsSelected()
         window("2560x1600", 320)
         rule.waitUntil(10_000) { exists("slides.ribbon") }
         rule.waitUntil(10_000) { !exists("slides.format.sheet") }
-        org.junit.Assert.assertFalse(exists("slides.format.panel"))
         org.junit.Assert.assertFalse(exists("slides.insert"))
         rule.onNodeWithTag("slides.ribbon.tab.shape").assertIsSelected()
         rule.onNodeWithTag("slides.ribbon.tab.home").performClick()
@@ -576,12 +588,12 @@ class SlidesFlowTest {
         Thread.sleep(1_500)
         rule.waitUntil(10_000) { !exists("slides.ribbon") }
         org.junit.Assert.assertFalse("Aa came back by itself", exists("slides.format.sheet"))
-        rule.onNodeWithTag("slides.editor.format").performClick()
+        rule.onNodeWithTag("office.dock.format").performClick()
         rule.waitUntil(10_000) { exists("slides.format.sheet") }
         rule.onNodeWithTag(SlidesFormatTab.TEXT.testTag).assertIsSelected()
-        rule.onNodeWithTag("slides.format.close").performClick()
+        rule.onNodeWithTag("office.panel.close").performClick()
         rule.waitUntil(10_000) { !exists("slides.format.sheet") }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Review m10: Aa › Table › Edit Cells on a phone: the sheet closes first, then the table editor opens. */
@@ -596,23 +608,20 @@ class SlidesFlowTest {
             settle()
         }
         rule.waitUntil(10_000) { model.selectionFormat.kind == com.usesenko.app.decks.office.SlideSelectionFormat.Kind.TABLE }
-        rule.onNodeWithTag("slides.editor.format").performClick()
+        rule.onNodeWithTag("office.dock.format").performClick()
         rule.waitUntil(10_000) { exists("slides.format.sheet") }
         rule.onNodeWithTag(SlidesFormatTab.TABLE.testTag).performClick()
         rule.onNodeWithTag(SlidesFormatTab.TABLE.testTag).assertIsSelected()
         rule.onNodeWithTag("slides.format.editcells").performScrollTo().performClick()
         rule.waitUntil(20_000) { model.tableEditing && !model.busy }
-        org.junit.Assert.assertFalse("the Aa sheet stayed under the table editor", exists("slides.format.sheet"))
+        org.junit.Assert.assertFalse("the panel stayed under the table editor", exists("slides.format.sheet"))
         rule.runOnUiThread { model.tableEditing = false }
         rule.waitForIdle()
         org.junit.Assert.assertFalse(exists("slides.format.sheet"))
-        deleteFromMore()
+        deleteFromMenu()
     }
 
-    /**
-     * Review m8, measured: at 360 dp wide in German, every control of the phone bar lies whole inside the window, in
-     * order and without overlap, from font scale 1.0 to 2.0; Share is in ⋯ with Play (Ask plan ruling 13, as iOS).
-     */
+    /** Measured at 360 dp wide in German, from font scale 1.0 to 2.0: the bar and the dock lie whole inside the window, in order, each control at least 48 dp wide. */
     @Test fun thePhoneBarFits360dpInGerman() {
         val scale = com.usesenko.app.office.editor.shell("settings get system font_scale").trim().ifEmpty { "1.0" }
         val locales = rule.activity.getSystemService(android.app.LocaleManager::class.java)
@@ -620,42 +629,11 @@ class SlidesFlowTest {
             locales.applicationLocales = android.os.LocaleList.forLanguageTags("de")
             window("1080x2400", 480)
             openNew()
-            val density = rule.activity.resources.displayMetrics.density
-            for (step in listOf("1.0", "1.3", "1.45", "1.5", "2.0")) {
+            for (step in listOf("1.0", "1.3", "2.0")) {
                 fontScale(step)
                 rule.waitForIdle()
-                val width = rule.activity.window.decorView.width
-                org.junit.Assert.assertEquals("the window is 360 dp", 360f, width / density, 1f)
-                org.junit.Assert.assertFalse("Share is in ⋯ at $step", exists("slides.editor.share"))
-                val tags = listOf("slides.editor.done", "slides.editor.undo", "slides.editor.insert", "slides.editor.format", "slides.ask", "slides.editor.more")
-                var previous = 0f
-                val bounds = tags.map { tag -> tag to rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow }
-                for ((tag, b) in bounds) {
-                    org.junit.Assert.assertTrue("$tag at $step starts at ${b.left}, after the previous control (${previous})", b.left >= previous - 0.5f)
-                    org.junit.Assert.assertTrue("$tag at $step ends at ${b.right}, past the window ($width)", b.right <= width + 0.5f)
-                    // Never squeezed: a SenkoIconButton reports its 48 dp target (an M3 IconButton reported its 40 dp face), Done more.
-                    org.junit.Assert.assertTrue("$tag at $step is ${b.width / density} dp wide", b.width >= 40 * density - 0.5f)
-                    previous = b.right
-                }
-                // The five icon buttons (Undo, +, Aa, Ask, ⋯) each take exactly their 48 dp touch box, one after the other.
-                val icons = bounds.drop(1)
-                for ((index, pair) in icons.withIndex()) {
-                    val (tag, b) = pair
-                    org.junit.Assert.assertEquals("$tag at $step is 48 dp wide", 48f, b.width / density, 0.5f)
-                    if (index > 0) org.junit.Assert.assertEquals("$tag at $step starts where ${icons[index - 1].first} ends",
-                        icons[index - 1].second.right / density, b.left / density, 0.5f)
-                }
-                // The bar's spare width: what the window leaves after the controls (gaps and the trailing space), counting each
-                // icon button's 40 dp visual face (an M3 IconButton reported its face; a SenkoIconButton reports its 48 dp box).
-                val face = 40 * density
-                val spare = (width - bounds.first().second.width - icons.size * face - bounds.first().second.left) / density
-                // The spare German at 360 dp had when measured with Ask Senko in the bar and Share in ⋯ (Task 11 fix round 1: 91.3,
-                // 77.7, 71.0, 67.7, 56.7 dp), less a 6 dp margin: a control that grows is caught before it squeezes the others.
-                // Each control lays out 48 dp, which is why Share left the bar for Ask (Ask plan ruling 13, as iOS).
-                val floor = mapOf("1.0" to 85f, "1.3" to 71f, "1.45" to 65f, "1.5" to 61f, "2.0" to 50f).getValue(step)
-                org.junit.Assert.assertTrue("the bar keeps $floor dp to spare at $step: $spare dp", spare >= floor)
-                android.util.Log.i("SlidesBarFit", "font $step: " + bounds.joinToString { (tag, b) -> "${tag.substringAfterLast('.')} ${b.left / density}..${b.right / density}" })
-                android.util.Log.i("SlidesBarFit", "font $step: Done ${bounds.first().second.width / density} dp, spare $spare dp")
+                inOrder(step, listOf("office.close", "office.title", "office.undo", "office.redo", "office.ask"))
+                inOrder(step, listOf("office.dock.format", "office.dock.insert", "office.dock.design", "office.dock.animate", "office.action"))
             }
             closeOpenDeck()
         } finally {
@@ -664,11 +642,7 @@ class SlidesFlowTest {
         }
     }
 
-    /**
-     * Task 11 fix round 1 (iOS testThePhoneLandscapeTopBarFitsAtLargeText): a phone in landscape (800 × 360 dp) in German at
-     * font scale 2.0 keeps every control of the bar, Ask Senko, Play and Share included, whole inside the window, in order,
-     * without overlap, each with its 48 dp touch target.
-     */
+    /** The same on a phone in landscape (800 × 360 dp). */
     @Test fun thePhoneLandscapeBarFitsAtTheLargestFontScale() {
         val scale = com.usesenko.app.office.editor.shell("settings get system font_scale").trim().ifEmpty { "1.0" }
         val locales = rule.activity.getSystemService(android.app.LocaleManager::class.java)
@@ -676,31 +650,30 @@ class SlidesFlowTest {
             locales.applicationLocales = android.os.LocaleList.forLanguageTags("de")
             window("2400x1080", 480)
             openNew()
-            fontScale("2.0")
-            rule.waitForIdle()
-            val density = rule.activity.resources.displayMetrics.density
-            val width = rule.activity.window.decorView.width
-            org.junit.Assert.assertTrue("a landscape phone: ${width / density} dp", width / density in 700f..900f)
-            val tags = listOf("slides.editor.done", "slides.editor.undo", "slides.editor.redo", "slides.editor.insert", "slides.editor.format",
-                "slides.ask", "slides.editor.play", "slides.editor.share", "slides.editor.more").filter { exists(it) }
-            for (tag in listOf("slides.editor.done", "slides.ask", "slides.editor.play", "slides.editor.share", "slides.editor.more")) {
-                org.junit.Assert.assertTrue("$tag is in the landscape bar", tag in tags)
-            }
-            var previous = 0f
-            for (tag in tags) {
-                val node = rule.onNodeWithTag(tag).fetchSemanticsNode()
-                val b = node.boundsInWindow
-                val touch = node.touchBoundsInRoot
-                org.junit.Assert.assertTrue("$tag starts at ${b.left}, after the previous control's touch area ($previous)", touch.left >= previous - 0.5f)
-                org.junit.Assert.assertTrue("$tag ends at ${b.right}, past the window ($width)", touch.right <= width + 0.5f)
-                org.junit.Assert.assertTrue("$tag's touch target is ${touch.width / density} × ${touch.height / density} dp",
-                    touch.width >= 48 * density - 0.5f && touch.height >= 48 * density - 0.5f)
-                previous = touch.right
+            for (step in listOf("1.0", "1.3", "2.0")) {
+                fontScale(step)
+                rule.waitForIdle()
+                inOrder(step, listOf("office.close", "office.title", "office.undo", "office.redo", "office.ask"))
+                inOrder(step, listOf("office.dock.format", "office.dock.insert", "office.dock.design", "office.dock.animate", "office.action"))
             }
             closeOpenDeck()
         } finally {
             locales.applicationLocales = android.os.LocaleList.getEmptyLocaleList()
             fontScale(scale)
+        }
+    }
+
+    /** [tags] lie whole in the window one after the other, each at least 48 dp wide. */
+    private fun inOrder(step: String, tags: List<String>) {
+        val density = rule.activity.resources.displayMetrics.density
+        val width = rule.activity.window.decorView.width
+        var previous = 0f
+        for (tag in tags) {
+            val b = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
+            org.junit.Assert.assertTrue("$tag at $step starts at ${b.left}, before the previous control ends ($previous)", b.left >= previous - 0.5f)
+            org.junit.Assert.assertTrue("$tag at $step ends at ${b.right}, past the window ($width)", b.right <= width + 0.5f)
+            org.junit.Assert.assertTrue("$tag at $step is ${b.width / density} dp wide", b.width >= 48 * density - 0.5f)
+            previous = b.right
         }
     }
 
@@ -732,7 +705,7 @@ class SlidesFlowTest {
         return List(box.length()) { box.getDouble(it) }
     }
     private fun insertTextBox() {
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.onNodeWithTag("slides.insert.textbox").performClick(); settle()
         rule.waitUntil(10_000) { model.selectionFormat.context != null && !exists("slides.insert") }
     }
@@ -756,7 +729,7 @@ class SlidesFlowTest {
         rule.waitUntil(10_000) { shapes().size == count }
         ctrl(KeyEvent.KEYCODE_ENTER)
         rule.waitUntil(10_000) { slideExists(2) }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** A held Ctrl+B runs once: the repeat is taken but does nothing. */
@@ -767,7 +740,7 @@ class SlidesFlowTest {
         rule.waitUntil(10_000) { model.selectionFormat.bold }
         key(KeyEvent.KEYCODE_B, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON, repeat = 1)
         org.junit.Assert.assertTrue("the repeat didn't toggle Bold back", model.selectionFormat.bold)
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Ruling 21 (Docs' rule): a held Ctrl+Z repeats; the repeat is never dropped as a second delivery. */
@@ -780,7 +753,7 @@ class SlidesFlowTest {
         rule.waitUntil(10_000) { shapes().size == count - 1 }
         key(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON, repeat = 1)
         rule.waitUntil(10_000) { shapes().size == count - 2 }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Ruling 22: while a task runs a key the editor would take is taken and does nothing; one it wouldn't take stays the system's. */
@@ -822,7 +795,7 @@ class SlidesFlowTest {
                 org.junit.Assert.assertFalse("an arrow with nothing selected isn't taken, busy or not", com.usesenko.app.decks.office.SlideKeys.handle(right, model))
             }
         }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Runs [block] with the model marked busy, and always frees it after (a failed assertion must not wedge later tests). */
@@ -836,7 +809,7 @@ class SlidesFlowTest {
         openNew()
         insertTextBox()
         val start = selectedBox()
-        rule.onNodeWithTag("slides.editor.more").requestFocus()
+        rule.onNodeWithTag("office.title").requestFocus()
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         org.junit.Assert.assertEquals("the arrow moved the focus, not the box", start, selectedBox())
         val right = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -845,7 +818,7 @@ class SlidesFlowTest {
             org.junit.Assert.assertTrue(com.usesenko.app.decks.office.SlideKeys.handle(right, model, ownsFocus = true))
         }
         rule.waitUntil(10_000) { selectedBox().firstOrNull() == start[0] + 1 }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Meta+/ lists the Slides shortcuts in five groups, every listed Android key once; Meta chords stay the system's (ruling 23). */
@@ -872,13 +845,15 @@ class SlidesFlowTest {
         rule.onNodeWithTag("slides.notes").performTextInput("Hello")
         ctrl(KeyEvent.KEYCODE_Z)
         org.junit.Assert.assertEquals("Ctrl+Z in the notes field is the field's", count, shapes().size)
+        // The field may have undone its own text: type it again, so the canvas's undo has a note to leave alone.
+        rule.onNodeWithTag("slides.notes").performTextReplacement("Hello")
         rule.onNodeWithTag("slides.canvas.slide").performTouchInput { click(androidx.compose.ui.geometry.Offset(4f, 4f)) }
         settle()
         ctrl(KeyEvent.KEYCODE_Z)
         rule.waitUntil(10_000) { shapes().size == count - 1 }
         rule.onNodeWithTag("slides.notes").assertTextContains("Hello", substring = true)
         rule.runOnUiThread { model.showNotes = false }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /**
@@ -932,7 +907,7 @@ class SlidesFlowTest {
         key(KeyEvent.KEYCODE_F5)
         org.junit.Assert.assertFalse("F5 while typing doesn't play", model.presenting)
         rule.runOnUiThread { model.showNotes = false }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /**
@@ -944,11 +919,10 @@ class SlidesFlowTest {
         menuOn(1, "new")
         rule.waitUntil(10_000) { slideExists(2) }
         settle()
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.onNodeWithTag("slides.insert.textbox").performClick(); settle()
         rule.waitUntil(10_000) { model.selectionFormat.context != null && !exists("slides.insert") }
-        rule.onNodeWithTag("slides.editor.more").performClick()
-        rule.onNodeWithTag("slides.editor.moretools").performClick()
+        openMoreTools()
         rule.waitUntil(10_000) { exists("slides.moretools") }
         rule.onNodeWithTag("slides.moretools.done").performClick()
         rule.waitUntil(10_000) { !exists("slides.moretools") }
@@ -966,7 +940,7 @@ class SlidesFlowTest {
         ctrl(KeyEvent.KEYCODE_Z)
         rule.waitUntil(10_000) { model.selectionFormat.context == null }
         org.junit.Assert.assertTrue("the second Ctrl+Z undid the new slide too", slideExists(2))
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** The selected box's centre in the slide node's pixels. */
@@ -990,7 +964,7 @@ class SlidesFlowTest {
         org.junit.Assert.assertTrue("the menu ends with Ask Senko", exists("slides.menu.asksenko"))
         rule.onNodeWithTag("slides.menu.duplicate").performClick()
         rule.waitUntil(10_000) { shapes().size == count + 1 }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** A right-click on empty slide area offers Paste and Ask Senko only, and draws nothing. */
@@ -1004,7 +978,7 @@ class SlidesFlowTest {
         rule.onNodeWithTag("slides.canvas.slide").performTouchInput { click(androidx.compose.ui.geometry.Offset(6f, 6f)) }
         rule.waitUntil(5_000) { !exists("slides.menu") }
         org.junit.Assert.assertEquals(count, shapes().size)
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /**
@@ -1045,7 +1019,7 @@ class SlidesFlowTest {
         rule.onNodeWithTag("slides.menu.alttext").performClick()
         rule.waitUntil(10_000) { exists("slides.form") }
         rule.onNodeWithTag("slides.form.cancel").performClick()
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** A mouse wheel moves the slide (pre-flight D3: the pan itself is checked); it never draws or changes the selection; the Pan chip is gone. */
@@ -1066,7 +1040,7 @@ class SlidesFlowTest {
         org.junit.Assert.assertEquals(count, shapes().size)
         org.junit.Assert.assertEquals(selected, SlideContextMenu.selected(model.state))
         rule.onAllNodesWithText("Pan").assertCountEquals(0)
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /**
@@ -1106,7 +1080,7 @@ class SlidesFlowTest {
         org.junit.Assert.assertEquals("the pinch doubled the slide", 2f * width, zoomed.toFloat(), 0.05f * width)
         org.junit.Assert.assertEquals(count, shapes().size)
         org.junit.Assert.assertEquals(selected, SlideContextMenu.selected(model.state))
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Dark (text) pixels the slide node shows inside [left, top, right, bottom], in slide points. */
@@ -1159,7 +1133,7 @@ class SlidesFlowTest {
         org.junit.Assert.assertNull("no drag preview is left", model.gesturePreview)
         org.junit.Assert.assertFalse("the engine rendered the slide again", image.contentEquals(model.preview!!))
         org.junit.Assert.assertEquals("the prompt is gone from its old place on screen", 0, darkPixels(prompt[0], prompt[1], prompt[2], prompt[3]))
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /**
@@ -1190,7 +1164,7 @@ class SlidesFlowTest {
         val tolerance = maxOf(8f, w0 * 0.02f)
         org.junit.Assert.assertEquals("x of the slide point under the fingers ($w0 → $w1)", onScreen.x, landed.x, tolerance)
         org.junit.Assert.assertEquals("y of the slide point under the fingers ($h0 → $h1)", onScreen.y, landed.y, tolerance)
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /**
@@ -1235,7 +1209,7 @@ class SlidesFlowTest {
         org.junit.Assert.assertEquals("nothing committed", revision, model.state.optLong("revision"))
         org.junit.Assert.assertEquals("no box moved", boxes, shapes().map { it.optJSONArray("box")?.toString() })
         org.junit.Assert.assertNull("no drag preview is left", model.gesturePreview)
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /**
@@ -1270,7 +1244,7 @@ class SlidesFlowTest {
         rule.waitUntil(10_000) { exists("slides.menu.duplicate") }
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         rule.waitUntil(5_000) { !exists("slides.menu") }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** Review M8: zoomed to 200 %, a long press on an object selects that object and opens its menu (hit-testing scales). */
@@ -1295,7 +1269,7 @@ class SlidesFlowTest {
         org.junit.Assert.assertEquals("the press selected the box under it", listOf(id), SlideContextMenu.selected(model.state))
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         rule.waitUntil(5_000) { !exists("slides.menu") }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** The selection's text caret, if any. */
@@ -1321,7 +1295,7 @@ class SlidesFlowTest {
         org.junit.Assert.assertTrue(exists("slides.menu.edittext"))
         rule.onNodeWithTag("slides.menu.delete").performClick()
         rule.waitUntil(10_000) { shapes().size == count - 1 }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /**
@@ -1370,7 +1344,7 @@ class SlidesFlowTest {
             scope.cancel()
             rule.runOnUiThread { model.busy = false }
         }
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** iOS M3 twin: a model still busy past the wait selects nothing and offers Paste and Ask Senko only. */
@@ -1392,112 +1366,79 @@ class SlidesFlowTest {
             SlideContextMenu.items(results.single()!!, onObject = false))
         settle()
         org.junit.Assert.assertEquals("nothing was selected", selected, SlideContextMenu.selected(model.state))
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** S2 carry (drawPreset): + › Shapes › Oval inserts an ellipse. A pin for the chips' removal: it passes before and after Task 11. */
     @Test fun insertDrawsTheChosenShape() {
         openNew()
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.onNodeWithTag("slides.insert.shape").performClick()
         rule.waitUntil(10_000) { exists("slides.insert.shape.ellipse") }
         rule.onNodeWithTag("slides.insert.shape.ellipse").performClick(); settle()
         val id = com.usesenko.app.decks.office.SlideContextMenu.selected(model.state).single()
         org.junit.Assert.assertEquals("ellipse", shapes().first { it.optLong("id") == id }.optString("preset"))
-        deleteFromMore()
+        deleteFromMenu()
     }
 
-    private fun stateOf(tag: String) =
-        rule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.StateDescription) { null }
-
     /**
-     * Spec §5.1: one control replaces the chips; Draw ▾ › Pen draws ink; Zoom ▾ zooms and fits and shows its level; Select
-     * Multiple is its own toggle (On/Off, selected), Select's tap and a draw tool end it, and Select's hold offers it too.
+     * The canvas's capsule holds Select Multiple and Draw ▾ only: Draw ▾ › Pen draws ink and Select, at the head of its list
+     * while a draw tool is on, goes back; Select Multiple is a toggle, which a draw tool ends. The zoom is in the menu.
      */
-    @Test fun theCanvasToolsReplaceTheChips() {
+    @Test fun theCanvasToolsAreSelectMultipleAndDraw() {
         openNew()
         listOf("Pan", "Shape", "Multi-select", "Zoom in", "Fit").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
-        rule.onNodeWithTag("slides.canvas.tool.select").assertIsSelected()
-        rule.onNodeWithTag("slides.canvas.tool.draw").performClick()
+        listOf("slides.canvas.tool.select", "slides.canvas.tool.zoom").forEach { org.junit.Assert.assertFalse(it, exists(it)) }
+        rule.onNodeWithTag("slides.canvas.tool.draw").assertIsNotSelected().performClick()
+        rule.waitUntil(5_000) { exists("slides.canvas.tool.draw.pen") }
+        org.junit.Assert.assertFalse("nothing is being drawn: no way back to list", exists("slides.canvas.tool.select"))
         rule.onNodeWithTag("slides.canvas.tool.draw.pen").performClick()
         org.junit.Assert.assertEquals("Pen", model.touchTool)
         rule.onNodeWithTag("slides.canvas.tool.draw").assertIsSelected()
-        rule.onNodeWithTag("slides.canvas.tool.select").assertIsNotSelected()
         val count = shapes().size
         rule.onNodeWithTag("slides.canvas.slide").performTouchInput {
             swipe(androidx.compose.ui.geometry.Offset(width * 0.2f, height * 0.85f), androidx.compose.ui.geometry.Offset(width * 0.6f, height * 0.9f), 300)
         }
         rule.waitUntil(10_000) { shapes().size == count + 1 }
+        rule.onNodeWithTag("slides.canvas.tool.draw").performClick()
+        rule.waitUntil(5_000) { exists("slides.canvas.tool.select") }
         rule.onNodeWithTag("slides.canvas.tool.select").performClick()
         org.junit.Assert.assertEquals("Select", model.touchTool)
-        // Zoom shows its level, and TalkBack hears the same words.
-        val percent = java.text.NumberFormat.getPercentInstance()
-        rule.onNodeWithTag("slides.canvas.tool.zoom").assert(hasText(percent.format(1.0)))
-        rule.onNodeWithTag("slides.canvas.tool.zoom").performClick()
-        rule.onNodeWithTag("slides.canvas.tool.zoom.in").performClick()
-        rule.onNodeWithTag("slides.canvas.tool.zoom").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, percent.format(1.25)))
-        rule.onNodeWithTag("slides.canvas.tool.zoom").assert(hasText(percent.format(1.25)))
-        rule.onNodeWithTag("slides.canvas.tool.zoom").performClick()
-        rule.onNodeWithTag("slides.canvas.tool.zoom.fit").performClick()
-        rule.onNodeWithTag("slides.canvas.tool.zoom").assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, percent.format(1.0)))
-        // TalkBack: Select and Draw are one choice (radio buttons, selected); Select Multiple is a switch; Zoom is a button.
+        // TalkBack: Select Multiple is a switch; Draw is a button that says whether a draw tool is on.
         val role = { r: androidx.compose.ui.semantics.Role -> SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, r) }
-        rule.onNodeWithTag("slides.canvas.tool.select").assert(role(androidx.compose.ui.semantics.Role.RadioButton)).assertIsSelected()
-        org.junit.Assert.assertNull("Select says nothing while Select Multiple is off", stateOf("slides.canvas.tool.select"))
-        rule.onNodeWithTag("slides.canvas.tool.draw").assert(role(androidx.compose.ui.semantics.Role.RadioButton)).assertIsNotSelected()
-        rule.onNodeWithTag("slides.canvas.tool.select.multiple").assert(role(androidx.compose.ui.semantics.Role.Switch)).assertIsToggleable()
-        rule.onNodeWithTag("slides.canvas.tool.zoom").assert(role(androidx.compose.ui.semantics.Role.Button))
-            .assert(SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsProperties.Selected))
-        val selectMultiple = rule.activity.getString(com.usesenko.app.R.string.deck_canvas_select_multiple)
-        org.junit.Assert.assertEquals("Select's hold is labelled", selectMultiple,
-            rule.onNodeWithTag("slides.canvas.tool.select").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnLongClick].label)
-        // Select Multiple: one tap away, with its state; Select's tap ends it.
-        val on = rule.activity.getString(com.usesenko.app.R.string.office_toggle_on)
-        rule.onNodeWithTag("slides.canvas.tool.select.multiple").assertIsOff().performClick()
+        rule.onNodeWithTag("slides.canvas.tool.draw").assert(role(androidx.compose.ui.semantics.Role.Button)).assertIsNotSelected()
+        rule.onNodeWithTag("slides.canvas.tool.select.multiple").assert(role(androidx.compose.ui.semantics.Role.Switch)).assertIsToggleable().assertIsOff().performClick()
         org.junit.Assert.assertTrue(model.multiselect)
         rule.onNodeWithTag("slides.canvas.tool.select.multiple").assertIsOn()
-        org.junit.Assert.assertEquals(on, stateOf("slides.canvas.tool.select"))
-        rule.onNodeWithTag("slides.canvas.tool.select").performClick()
-        org.junit.Assert.assertFalse(model.multiselect)
-        rule.onNodeWithTag("slides.canvas.tool.select.multiple").assertIsOff()
-        org.junit.Assert.assertNull(stateOf("slides.canvas.tool.select"))
-        // A draw tool ends it too.
-        rule.onNodeWithTag("slides.canvas.tool.select.multiple").performClick()
-        org.junit.Assert.assertTrue(model.multiselect)
+        // A draw tool ends it, and turning it on again goes back to selecting.
         rule.onNodeWithTag("slides.canvas.tool.draw").performClick()
         rule.onNodeWithTag("slides.canvas.tool.draw.highlighter").performClick()
         org.junit.Assert.assertEquals("Highlighter", model.touchTool)
         org.junit.Assert.assertFalse(model.multiselect)
-        rule.onNodeWithTag("slides.canvas.tool.select.multiple").assertIsOff()
-        rule.onNodeWithTag("slides.canvas.tool.draw").assertIsSelected()
-        rule.onNodeWithTag("slides.canvas.tool.select").assertIsNotSelected()
-        // Select's hold is a shortcut to it, and chooses Select.
-        rule.onNodeWithTag("slides.canvas.tool.select").performTouchInput { longClick() }
-        rule.waitUntil(5_000) { rule.onAllNodes(hasText(selectMultiple) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNode(hasText(selectMultiple) and hasClickAction()).performClick()
+        rule.onNodeWithTag("slides.canvas.tool.select.multiple").assertIsOff().performClick()
         org.junit.Assert.assertTrue(model.multiselect)
         org.junit.Assert.assertEquals("Select", model.touchTool)
-        rule.onNodeWithTag("slides.canvas.tool.select").performClick()
+        rule.onNodeWithTag("slides.canvas.tool.draw").assertIsNotSelected()
+        rule.onNodeWithTag("slides.canvas.tool.select.multiple").performClick()
         org.junit.Assert.assertFalse(model.multiselect)
-        deleteFromMore()
+        deleteFromMenu()
     }
 
     /** The control's bounds and the slide's, in the window. */
     private fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
 
     /**
-     * Spec §6 and the band rule, measured at 360 dp and font scale 2.0: the control's glyphs stop growing at the cap (it is
-     * as wide as at 1.3), it lies inside the window with 48 dp targets, and the fitted slide never sits under it nor under the
-     * path row, which keeps the full font scale and wraps in portrait; in
-     * landscape, with a path tool chosen and while a path is drawn, the slide stays clear of the control and the path row.
+     * Spec §6, measured at 360 dp and font scale 2.0: the control keeps its size (its glyphs are fixed) and lies inside the
+     * window with 48 dp targets; the path row keeps the full font scale, wraps in portrait and stays inside the window. No
+     * room is kept for either: the slide has the same frame before, with and after the path row, in landscape too.
      */
     @Test fun theCanvasToolsFitASmallPhoneAtTheLargestFontScale() {
         val scale = com.usesenko.app.office.editor.shell("settings get system font_scale").trim().ifEmpty { "1.0" }
         try {
             window("1080x2400", 480)
-            fontScale("1.3")
+            fontScale("1.0")
             openNew()
-            val capped = bounds("slides.canvas.tools").width
+            val usual = bounds("slides.canvas.tools").width
             closeOpenDeck()
             fontScale("2.0")
             openNew()
@@ -1505,42 +1446,15 @@ class SlidesFlowTest {
             val windowWidth = rule.activity.window.decorView.width
             org.junit.Assert.assertEquals("the window is 360 dp", 360f, windowWidth / density, 1f)
             val tools = bounds("slides.canvas.tools")
-            org.junit.Assert.assertEquals("the control stops growing past the cap", capped, tools.width, 1f)
+            org.junit.Assert.assertEquals("the control keeps its size", usual, tools.width, 1f)
             org.junit.Assert.assertTrue("the control is inside the window: $tools", tools.left >= 0f && tools.right <= windowWidth + 0.5f)
-            listOf("slides.canvas.tool.select", "slides.canvas.tool.select.multiple", "slides.canvas.tool.draw", "slides.canvas.tool.zoom")
+            listOf("slides.canvas.tool.select.multiple", "slides.canvas.tool.draw")
                 .forEach { rule.onNodeWithTag(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp) }
-            org.junit.Assert.assertFalse("the slide is under the control", bounds("slides.canvas.slide").overlaps(tools))
-            // The path row keeps the full font scale and wraps at 360 dp; the band counts its taller, wrapped height.
-            rule.onNodeWithTag("slides.canvas.tool.draw").performClick()
-            rule.onNodeWithTag("slides.canvas.tool.draw.freeform").performClick()
-            rule.waitForIdle()
-            rule.onNodeWithTag("slides.canvas.slide").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.3f, height * 0.5f)) }
-            settle()
-            rule.waitUntil(10_000) { exists("slides.canvas.tool.path.cancel") }
-            val wrapped = listOf("finish", "close", "cancel").map { bounds("slides.canvas.tool.path.$it") }
+            val wrapped = drawPath("portrait")
             org.junit.Assert.assertTrue("the path row wraps at 360 dp and 2.0: $wrapped", wrapped.map { it.top }.distinct().size > 1)
-            wrapped.forEach {
-                org.junit.Assert.assertFalse("portrait: the slide is under the path row: $it", bounds("slides.canvas.slide").overlaps(it))
-                org.junit.Assert.assertTrue("portrait: the path row is inside the window: $it", it.left >= 0f && it.right <= windowWidth + 0.5f)
-            }
-            rule.onNodeWithTag("slides.canvas.tool.path.cancel").performClick(); settle()
-            // Landscape: little height, so the slide fits below the control's band.
             window("2400x1080", 480)
             rule.waitUntil(10_000) { exists("slides.canvas.slide") }
-            org.junit.Assert.assertFalse("landscape: the slide is under the control", bounds("slides.canvas.slide").overlaps(bounds("slides.canvas.tools")))
-            rule.onNodeWithTag("slides.canvas.tool.draw").performClick()
-            rule.onNodeWithTag("slides.canvas.tool.draw.freeform").performClick()
-            rule.waitForIdle()
-            // The row's room is kept from the moment Freeform is chosen: the slide doesn't move when the path starts.
-            val chosen = bounds("slides.canvas.slide")
-            rule.onNodeWithTag("slides.canvas.slide").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.3f, height * 0.5f)) }
-            settle()
-            rule.waitUntil(10_000) { exists("slides.canvas.tool.path.cancel") }
-            org.junit.Assert.assertEquals("the slide stays put when the path starts", chosen, bounds("slides.canvas.slide"))
-            val row = listOf("finish", "close", "cancel").map { bounds("slides.canvas.tool.path.$it") }
-            row.forEach { org.junit.Assert.assertFalse("the slide is under the path row: $it", bounds("slides.canvas.slide").overlaps(it)) }
-            row.forEach { org.junit.Assert.assertTrue("the path row is inside the window: $it", it.right <= rule.activity.window.decorView.width + 0.5f) }
-            rule.onNodeWithTag("slides.canvas.tool.path.cancel").performClick(); settle()
+            drawPath("landscape")
             closeOpenDeck()
         } finally {
             // The window and orientation as well as the font scale (the next test starts from the device's own).
@@ -1548,6 +1462,24 @@ class SlidesFlowTest {
             rule.activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             fontScale(scale)
         }
+    }
+
+    /** Starts a freeform path with a tap, checks that its row is inside the window and the slide stays put, and cancels it: the row's buttons. */
+    private fun drawPath(where: String): List<androidx.compose.ui.geometry.Rect> {
+        val slide = bounds("slides.canvas.slide")
+        rule.onNodeWithTag("slides.canvas.tool.draw").performClick()
+        rule.onNodeWithTag("slides.canvas.tool.draw.freeform").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("slides.canvas.slide").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.1f, height * 0.9f)) }
+        settle()
+        rule.waitUntil(10_000) { exists("slides.canvas.tool.path.cancel") }
+        org.junit.Assert.assertEquals("$where: the slide stays put when the path starts", slide, bounds("slides.canvas.slide"))
+        val row = listOf("finish", "close", "cancel").map { bounds("slides.canvas.tool.path.$it") }
+        val window = rule.activity.window.decorView.width
+        row.forEach { org.junit.Assert.assertTrue("$where: the path row is inside the window: $it", it.left >= 0f && it.right <= window + 0.5f) }
+        rule.onNodeWithTag("slides.canvas.tool.path.cancel").performClick(); settle()
+        org.junit.Assert.assertEquals("$where: the slide stays put when the path ends", slide, bounds("slides.canvas.slide"))
+        return row
     }
 
     /** Opens the text editor on a new text box (+ › Text Box, then the editor as Aa › Edit Text opens it). */
@@ -2006,7 +1938,7 @@ class SlidesFlowTest {
 
     @Test fun theKeyboardBarsPendingBoldSurvivesDoneWithinThePause() = pendingBoldThen("Done", then = {
         // The text editor's Done, not the Slides top bar's behind it.
-        val done = rule.onNode(hasText("Done") and hasClickAction() and !hasTestTag("slides.editor.done"))
+        val done = rule.onNode(hasText("Done") and hasClickAction() and !hasTestTag("office.close"))
             .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
         rule.runOnUiThread { done() }
     }, check = { rule.waitUntil(10_000) { !model.textEditing } })
@@ -2129,12 +2061,12 @@ class SlidesFlowTest {
             bar("bold").performClick()
             press(KeyEvent.KEYCODE_X)
             rule.waitUntil(5_000) { onField { it.text.toString() } == "plainx" }
-            val done = rule.onNode(hasText("Done") and hasClickAction() and !hasTestTag("slides.editor.done"))
+            val done = rule.onNode(hasText("Done") and hasClickAction() and !hasTestTag("office.close"))
                 .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
             rule.runOnUiThread { model.busy = true; done(); done() }
             rule.waitForIdle()
             rule.onNodeWithTag("slides.textedit.saving").assertExists()
-            rule.onNode(hasText("Done") and hasClickAction() and !hasTestTag("slides.editor.done")).assertIsNotEnabled()
+            rule.onNode(hasText("Done") and hasClickAction() and !hasTestTag("office.close")).assertIsNotEnabled()
             rule.mainClock.advanceTimeBy(25_000)                                   // past the bound: the flush fails
             rule.waitUntil(5_000) { !exists("slides.textedit.saving") }
             val message = rule.activity.getString(com.usesenko.app.R.string.deck_error_lead)
@@ -2229,9 +2161,11 @@ class SlidesFlowTest {
         }
     }
 
-    private fun deleteFromMore() {
-        rule.onNodeWithTag("slides.editor.more").performClick()
-        rule.onNodeWithTag("slides.editor.delete").performClick()
+    private fun deleteFromMenu() {
+        inMenu("office.menu.delete")
         rule.onNodeWithTag("slides.delete.confirm").performClick()
     }
+
+    /** The editor is closing or already gone: [rule]'s activity can't be asked once it is destroyed. */
+    private fun closed() = rule.activityRule.scenario.state == androidx.lifecycle.Lifecycle.State.DESTROYED || rule.activity.isFinishing
 }

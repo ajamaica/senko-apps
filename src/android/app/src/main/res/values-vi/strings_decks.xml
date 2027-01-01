@@ -19,20 +19,16 @@
     <string name="deck_play">Phát</string>
     <string name="deck_play_current">Phát từ trang chiếu hiện tại</string>
     <string name="deck_play_start">Phát từ đầu</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Các hình ảnh</string>
-    <string name="deck_share_more_formats">Định dạng khác</string>
     <string name="deck_text_outline">Viền văn bản</string>
     <string name="deck_export_options">Tùy chọn xuất và In…</string>
-    <string name="deck_info">Thông tin bản trình bày</string>
     <string name="deck_view">Xem</string>
     <string name="deck_format">Định dạng</string>
     <string name="deck_slide_show">Trình chiếu</string>
     <string name="deck_rehearse">Diễn tập thời gian</string>
     <string name="deck_delete_title">Xóa bản trình bày?</string>
     <string name="deck_delete_message">Bản trình bày này sẽ bị xóa khỏi Tài liệu.</string>
-    <string name="deck_saved">Đã lưu</string>
     <string name="deck_saving">Đang lưu…</string>
     <string name="deck_unavailable_title">Bản trình bày này không khả dụng</string>
     <string name="deck_unavailable_message">Có thể tệp đã bị xóa hoặc đổi tên trong Tài liệu.</string>
@@ -49,7 +45,6 @@
     <string name="deck_move_up">Di chuyển lên</string>
     <string name="deck_move_down">Di chuyển xuống</string>
     <string name="deck_delete_slide_menu">Xóa trang chiếu</string>
-    <string name="deck_rename_title">Đổi tên bản trình bày</string>
     <string name="deck_share_potx">Mẫu PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">Trình chiếu PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">Tệp Trang chiếu (.deckcraft)</string>
@@ -227,7 +222,6 @@
     <string name="deck_section_motionpath">Đường chuyển động</string>
     <string name="deck_gallery_empty">Không có mục nào</string>
     <string name="deck_moretools_find">Tìm công cụ</string>
-    <string name="deck_moretools_menu">Công cụ khác…</string>
     <string name="deck_picture_menu">Hình ảnh…</string>
     <string name="deck_audio_menu">Âm thanh…</string>
     <string name="deck_video_menu">Video…</string>
@@ -406,7 +400,6 @@
     <string name="deck_prefs_duplicate_offset">Độ lệch nhân bản: %1$d pt</string>
     <string name="deck_prefs_undo_history">Lịch sử hoàn tác: %1$d</string>
     <string name="deck_prefs_note">Mỗi lần sửa đều được lưu trên thiết bị này. Kích thước giao diện theo cài đặt thiết bị; chủ đề theo cài đặt Giao diện của Senko.</string>
-    <string name="deck_about">Giới thiệu về Trang chiếu</string>
     <string name="deck_about_title">Senko Slides</string>
     <string name="deck_about_powered">Được hỗ trợ bởi DeckCraft 0.20.0. Trình chiếu và chỉnh sửa chạy trên thiết bị này.</string>
     <string name="deck_about_notices">Thông báo nguồn và giấy phép</string>

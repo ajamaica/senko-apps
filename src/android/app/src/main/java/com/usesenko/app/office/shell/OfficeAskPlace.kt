@@ -32,12 +32,11 @@ class OfficeAskPlace internal constructor(
  * The phone's sheet over the editor below the bar; a side column on the trailing edge of a tablet-sized window, with the
  * editor narrowed beside it; beyond a vertical hinge, the pane after it in reading order, with the editor in the
  * reading-start pane. The editor only gets narrower on the panel's side, so its canvas keeps its place and its scroll; the
- * bar stays reachable throughout.
+ * bar stays reachable throughout. [hinge]: null for an editor that keeps clear of the fold itself.
  */
 @Composable
-fun rememberOfficeAskPlace(open: Boolean): OfficeAskPlace {
+fun rememberOfficeAskPlace(open: Boolean, hinge: IntRange? = rememberVerticalHinge()): OfficeAskPlace {
     val configuration = LocalConfiguration.current
-    val hinge = rememberVerticalHinge()
     val rtl = LocalLayoutDirection.current.startsOnRight
     val window = LocalView.current.rootView.width
     val placement = EditorChatPanelPlacement.resolve(configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(), hinge, window, rtl)

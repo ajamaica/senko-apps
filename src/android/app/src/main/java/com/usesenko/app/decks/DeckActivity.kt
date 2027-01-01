@@ -51,12 +51,7 @@ class DeckActivity : ComponentActivity() {
             val displays=remember { DeckExternalDisplay(this@DeckActivity,model) }
             DisposableEffect(model.presenting) {if(model.presenting) displays.start() else displays.stop();onDispose {displays.stop()}}
             val content: @Composable () -> Unit = {
-                // enableEdgeToEdge follows the system night mode; the bar icons must follow Senko's own theme instead (spec §3.4).
-                val dark = com.usesenko.app.ui.theme.ChatColors.isDark
-                val view = androidx.compose.ui.platform.LocalView.current
-                SideEffect {
-                    androidx.core.view.WindowCompat.getInsetsController(window, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
-                }
+                com.usesenko.app.ui.shell.ShellSystemBars()
                 CompositionLocalProvider(LocalDeckHinges provides hinges) {
                     DeckScreen(model,hinges) { finish() }
                     com.usesenko.app.ui.chat.OffloadPermissionHost()

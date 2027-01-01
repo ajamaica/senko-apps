@@ -66,7 +66,7 @@ class StyleGalleryTest {
                 "SenkoModeControl", "SenkoSegmented", "SenkoMenu", "SenkoSliderRow", "SenkoFitText", "SenkoAdjustRuler", "SenkoField", "SenkoSearchField",
                 "SenkoSheetHeader", "SenkoSheetScaffold", "SenkoDialog", "SenkoDialogCard", "SenkoEmptyState", "SenkoSectionEmpty", "SenkoSpinner",
                 "SenkoProgressBar", "SenkoBanner", "SenkoPassingNote", "SenkoBadge", "senkoCard", "SenkoChoiceRow", "SenkoCheckbox",
-                "SenkoMark", "SenkoEditorHeader", "SenkoKeyboardBar", "SenkoToolButton", "SenkoPanelHeader", "SenkoFindBar",
+                "SenkoMark", "SenkoEditorTitleButton", "SenkoKeyboardBar", "SenkoToolButton", "SenkoPanelHeader", "SenkoFindBar",
                 "SenkoActionTile", "SenkoToolDock", "ShellBar",
             ),
             StyleGalleryContent.componentNames,

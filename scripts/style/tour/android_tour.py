@@ -2256,28 +2256,26 @@ def clean_office(w, fixtures_too=False):
 def sec_slides(w):
     S = w.screen
     wide = w.d.device == "tablet"
-    DECK = NEW + ("New Presentation", "wait:3", "is:r=slides.editor.more|New Presentation did not open the editor")
-    MORE_ = DECK + ("r=slides.editor.more", "wait:1")
+    DECK = NEW + ("New Presentation", "wait:3", "is:r=office.title|New Presentation did not open the editor")
+    MENU = ("r=office.title", "wait:1", "is:r=office.menu|the title opened no Document menu")
+    SHARE = DECK + MENU + ("r=office.menu.export", "wait:1")
+    REVIEW = DECK + MENU + ("r=slides.menu.spelling", "wait:2")
     if wide:
         INSERT = ("r=slides.ribbon.tab.insert", "wait:1")
         TEXT = DECK + INSERT + ("r=slides.ribbon.textbox", "wait:2")
         TABLE = DECK + INSERT + ("r=slides.ribbon.table", "wait:1", "r=slides.ribbon.table.insert", "wait:2")
         EDIT_TEXT = TEXT + ("t=Edit Text", "wait:1.5")  # the new text box opens the Shape tab, Edit Text first
         EDIT_CELLS = TABLE + ("?r=slides.ribbon.tab.table", "wait:1", "r=slides.ribbon.editcells", "wait:1.5")
-        SHARE = DECK + ("r=slides.editor.share", "wait:1")
-        REVIEW = DECK + ("r=slides.ribbon.tab.review", "wait:1", "~Spelling", "wait:2")
+        TOOLS = ("r=slides.ribbon.tab.home", "wait:1", "r=slides.ribbon.moretools")
     else:
-        INSERT = ("r=slides.editor.insert", "wait:1", "is:r=slides.insert|the + button did not open the Insert sheet")
+        INSERT = ("r=office.dock.insert", "wait:1", "is:r=slides.insert|Insert in the dock did not open its panel")
         TEXT = DECK + INSERT + ("r=slides.insert.textbox", "wait:2")
         TABLE = DECK + INSERT + ("r=slides.insert.table", "wait:1", "r=slides.insert.table.insert", "wait:2")
-        FORMAT = ("r=slides.editor.format", "wait:1.5", "is:r=slides.format.sheet|Aa did not open the format sheet")
+        FORMAT = ("?r=office.dock.format", "wait:1.5", "is:r=slides.format.sheet|Format in the dock did not open its panel")
         EDIT_TEXT = TEXT + FORMAT + ("?r=slides.format.tab.text", "wait:1", "r=slides.format.edittext", "wait:1.5")
         EDIT_CELLS = TABLE + FORMAT + ("?r=slides.format.tab.table", "wait:1", "r=slides.format.editcells", "wait:1.5")
-        # below 480 dp Play and Share are items of ⋯ (SlidesTopBar): Share opens its own page of the menu
-        SHARE = MORE_ + ("r=slides.editor.share", "wait:1")
-        # the phone ⋯ menu carries the Review tab's tools (SlideRibbon.PHONE_MENU): Check Spelling is its own item
-        REVIEW = MORE_ + ("r=slides.editor.spelling", "wait:2")
-    MORE_TOOL = MORE_ + ("r=slides.editor.moretools", "wait:1.5", "is:r=slides.moretools.search",
+        TOOLS = FORMAT + ("r=slides.format.moretools",)
+    MORE_TOOL = DECK + TOOLS + ("wait:1.5", "is:r=slides.moretools.search",
                          "r=slides.moretools.search", "type:Custom slide size", "wait:1", "Custom slide size#1",
                          "wait:1.5", "is:r=slides.form|Custom slide size did not open its control form")
     S("slides-editor", "empty", *DECK)
@@ -2310,26 +2308,23 @@ def sec_slides(w):
     S("slides-export-options", "populated", *SHARE, "~Export Options", "wait:1.5", "is:Export presentation")
     S("slides-export-options", "loading", *SHARE, "~Export Options", "wait:1.5", "is:Export presentation",
       "t=Export", "wait:0.3", quick=True)
-    S("slides-more-menu", "populated", *MORE_)
-    S("slides-more-tools", "populated", *MORE_, "r=slides.editor.moretools", "wait:1.5", "is:r=slides.moretools.search")
-    S("slides-preferences", "populated", *MORE_, "r=slides.editor.preferences", "wait:1.5")
-    S("slides-about", "populated", *MORE_, "r=slides.editor.about", "wait:1.5")
-    S("slides-info", "populated", *MORE_, "r=slides.editor.info", "wait:1.5", "is:Modified")
-    S("slides-rename", "populated", *MORE_, "r=slides.editor.rename", "wait:1", "is:r=slides.rename.field", "esc")
-    S("slides-rename", "keyboard", *MORE_, "r=slides.editor.rename", "wait:1", "r=slides.rename.field", "wait:1")
-    # ⋯ › View lists view modes and toggles only (DeckViewMenuItems); Slide Master is a More Tools form (master index),
+    S("slides-more-menu", "populated", *DECK, *MENU)
+    S("slides-more-tools", "populated", *DECK, *TOOLS, "wait:1.5", "is:r=slides.moretools.search")
+    S("slides-preferences", "populated", *DECK, *MENU, "r=office.menu.preferences", "wait:1.5")
+    S("slides-about", "populated", *DECK, *MENU, "r=office.menu.about", "wait:1.5")
+    S("slides-info", "populated", *DECK, *MENU, "r=office.menu.info", "wait:1", "is:Modified")
+    S("slides-rename", "populated", *DECK, *MENU, "is:r=office.menu.name")
+    S("slides-rename", "keyboard", *DECK, *MENU, "r=office.menu.name", "wait:1")
+    # The menu lists view modes and toggles only (DeckViewMenuItems); Slide Master is a More Tools form (master index),
     # and Apply opens the master bar (DeckMasterRail): Editing master, Close master, then one button per master
-    MASTER = MORE_ + ("r=slides.editor.moretools", "wait:1.5", "r=slides.moretools.search", "type:Slide Master",
+    MASTER = DECK + TOOLS + ("wait:1.5", "r=slides.moretools.search", "type:Slide Master",
                       "wait:1", "Slide Master#1", "wait:1.5", "is:r=slides.form", "r=slides.form.apply", "wait:1.5",
                       "?r=slides.moretools.done", "wait:2")
     S("slides-master-menu", "populated", *MASTER, "is:Close master",
       "tapin:Close master@1.8,0.5", "wait:1", "is:Edit master|the master's button opened no menu")
-    if wide:
-        S("slides-play-menu", "populated", *DECK, "lp:r=slides.editor.play", "wait:1",
-          "is:r=slides.editor.play.start")
-        S("slides-show", "populated", *DECK, "r=slides.editor.play", "wait:2", "not:r=slides.editor.more")
-    else:
-        S("slides-show", "populated", *MORE_, "r=slides.editor.play", "wait:2", "not:r=slides.editor.more")
+    PLAY = "r=office.action"  # in the bar on wide, the last item of the dock on a phone
+    S("slides-play-menu", "populated", *DECK, "lp:" + PLAY, "wait:1", "is:r=slides.play.start")
+    S("slides-show", "populated", *DECK, PLAY, "wait:2", "not:r=office.title")
 
 
 def sec_editor_panel(w):
@@ -2867,9 +2862,8 @@ REASONS = {
 # causes that hold on one device only: a control or sheet the other layout draws differently
 REASONS_BY_DEVICE = {
     "tablet": {
-        ("slides-format-sheet", "*"): "the Aa button and its format sheet are drawn only below the wide breakpoint "
-                                      "(SlidesTopBar: + and Aa when !chrome.wide); the tablet's inner display shows "
-                                      "the ribbon instead (slides-controls)",
+        ("slides-format-sheet", "*"): "the dock and its tool panel are on phones only (OfficeShell: the wide form has the "
+                                      "ribbon); the tablet's inner display shows the ribbon instead (slides-controls)",
         ("sheets-format-sheet", "*"): "Format… is a cell-menu item on phones only (SheetMenu.items: format = "
                                       "formatInMenu, 'wide windows have the ribbon'); the tablet formats from the "
                                       "ribbon",
@@ -2880,9 +2874,6 @@ REASONS_BY_DEVICE = {
         ("images-color-picker", "*"): "the colour wells and their picker sheet are drawn only in the wide editor's "
                                       "tool column (ImagesScreen: if (wide) … ImagesColorPair); the phone's tools pick "
                                       "colours from their own options rows",
-        ("slides-play-menu", "*"): "below 480 dp wide Play is an item of ⋯ rather than a bar button (SlidesTopBar), "
-                                   "so there is no Play button to long-press; ⋯ lists Play from Current Slide and Play "
-                                   "from Start (slides-more-menu)",
     },
 }
 

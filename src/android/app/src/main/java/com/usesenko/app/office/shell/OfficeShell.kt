@@ -47,16 +47,22 @@ import com.usesenko.app.ui.shell.ShellIds
 import com.usesenko.app.ui.shell.ShellMenu
 import com.usesenko.app.ui.shell.ShellMenuState
 import com.usesenko.app.ui.shell.ShellSystemBars
+import com.usesenko.app.ui.shell.holdsPlace
 import com.usesenko.app.ui.shell.ShellTopForm
 import com.usesenko.app.ui.theme.SenkoBorder
 import androidx.compose.ui.platform.testTag
 
-/** An editor's tool groups and the one that is open. [onTop] gets where the panel's sheet rests on screen (px), 0: none. */
+/**
+ * An editor's tool groups and the one that is open. [onTop] gets where the panel's sheet rests on screen (px), 0: none.
+ * [elsewhere]: the editor draws the panel itself, in a place of its own (Slides' second pane on a fold), so the shell
+ * neither shows nor closes it.
+ */
 class OfficeTools(
     val groups: List<OfficeToolGroup>,
     val open: String?,
     val onOpen: (String?) -> Unit,
     val onTop: (Float) -> Unit = {},
+    val elsewhere: Boolean = false,
     val body: @Composable (String) -> Unit,
 )
 
@@ -96,9 +102,9 @@ fun OfficeShell(
             menu, menuState, Modifier.onSizeChanged { bar = it.height }.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)), action)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val place = OfficeShellRules.panelPlace(form, maxWidth.value.toDouble())
-            val gives = OfficeShellRules.closesPanel(place, isEditingText, commands.askOpen)
+            val gives = tools?.elsewhere != true && OfficeShellRules.closesPanel(place, isEditingText, commands.askOpen)
             LaunchedEffect(gives) { if (gives && tools?.open != null) tools.onOpen(null) }
-            val open = tools?.open?.takeIf { !gives }
+            val open = tools?.open?.takeIf { !gives && !tools.elsewhere }
             // While Ask Senko is open only its panel avoids the keyboard: the canvas keeps its size under it.
             BoxWithConstraints(Modifier.fillMaxSize().then(beside).then(if (commands.askOpen) Modifier else Modifier.imePadding())) {
                 val room = maxHeight
@@ -109,7 +115,11 @@ fun OfficeShell(
                             if (topStrip != null) { topStrip(); line() }
                             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), content = canvas)
                             if (bottomStrip != null) { line(); bottomStrip() }
-                            if (tools != null && OfficeShellRules.showsDock(form, isEditingText, commands.askOpen)) Dock(tools, action)
+                            // Under Ask Senko's sheet the dock goes but keeps its room, so the canvas doesn't move; beside a
+                            // panel the canvas has that room.
+                            val dock = OfficeShellRules.showsDock(form, isEditingText, commands.askOpen)
+                            val covered = commands.askOpen && beside == Modifier && OfficeShellRules.showsDock(form, isEditingText, askOpen = false)
+                            if (tools != null && (dock || covered)) Dock(tools, action, Modifier.holdsPlace(dock))
                         }
                         if (open != null && place == OfficeShellRules.PanelPlace.Side) OfficeSideTools(tools.groups, open, tools.onOpen, tools.body)
                     }
@@ -130,7 +140,7 @@ fun OfficeShell(
 }
 
 @Composable
-private fun Dock(tools: OfficeTools, action: ShellAction?) = SenkoToolDock(
+private fun Dock(tools: OfficeTools, action: ShellAction?, modifier: Modifier) = SenkoToolDock(
     tools.groups.map { group ->
         SenkoToolDockItem(group.title, group.icon, group.tag, selected = tools.open == group.id, enabled = group.enabled) {
             tools.onOpen(if (tools.open == group.id) null else group.id)
@@ -140,5 +150,5 @@ private fun Dock(tools: OfficeTools, action: ShellAction?) = SenkoToolDock(
             for (row in it.menu) SenkoMenuItem(row.title, { close(); row.action() }, Modifier.testTag(row.id), row.icon, row.enabled)
         }, onClick = it.action)
     }),
-    Modifier.testTag("office.toolBar"),
+    modifier.testTag("office.toolBar"),
 )

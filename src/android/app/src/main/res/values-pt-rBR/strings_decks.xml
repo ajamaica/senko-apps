@@ -18,20 +18,16 @@
     <string name="deck_play">Reproduzir</string>
     <string name="deck_play_current">Reproduzir do slide atual</string>
     <string name="deck_play_start">Reproduzir do início</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Imagens</string>
-    <string name="deck_share_more_formats">Mais formatos</string>
     <string name="deck_text_outline">Estrutura de tópicos do texto</string>
     <string name="deck_export_options">Opções de exportação e impressão…</string>
-    <string name="deck_info">Informações da apresentação</string>
     <string name="deck_view">Exibir</string>
     <string name="deck_format">Formato</string>
     <string name="deck_slide_show">Apresentação de slides</string>
     <string name="deck_rehearse">Ensaiar intervalos</string>
     <string name="deck_delete_title">Excluir apresentação?</string>
     <string name="deck_delete_message">Esta apresentação será excluída de Documentos.</string>
-    <string name="deck_saved">Salvo</string>
     <string name="deck_saving">Salvando…</string>
     <string name="deck_unavailable_title">Esta apresentação não está disponível</string>
     <string name="deck_unavailable_message">Ela pode ter sido excluída ou renomeada em Documentos.</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">Mover para cima</string>
     <string name="deck_move_down">Mover para baixo</string>
     <string name="deck_delete_slide_menu">Excluir slide</string>
-    <string name="deck_rename_title">Renomear apresentação</string>
     <string name="deck_share_potx">Modelo do PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">Apresentação do PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">Arquivo do Slides (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">Trajetórias de animação</string>
     <string name="deck_gallery_empty">Nenhum item</string>
     <string name="deck_moretools_find">Encontrar uma ferramenta</string>
-    <string name="deck_moretools_menu">Mais ferramentas…</string>
     <string name="deck_picture_menu">Imagem…</string>
     <string name="deck_audio_menu">Áudio…</string>
     <string name="deck_video_menu">Vídeo…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">Deslocamento ao duplicar: %1$d pt</string>
     <string name="deck_prefs_undo_history">Histórico de desfazer: %1$d</string>
     <string name="deck_prefs_note">Cada edição é salva neste dispositivo. O tamanho da interface segue os ajustes do dispositivo; o tema segue o ajuste Aparência do Senko.</string>
-    <string name="deck_about">Sobre o Slides</string>
     <string name="deck_about_title">Senko Slides</string>
     <string name="deck_about_powered">Com tecnologia DeckCraft 0.20.0. As apresentações e a edição são executadas neste dispositivo.</string>
     <string name="deck_about_notices">Código-fonte e avisos de licença</string>

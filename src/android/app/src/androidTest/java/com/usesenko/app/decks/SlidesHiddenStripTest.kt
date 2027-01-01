@@ -1,5 +1,6 @@
 package com.usesenko.app.decks
 
+import com.usesenko.app.ui.shell.holdsPlace
 import android.view.KeyEvent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -39,7 +40,7 @@ class SlidesHiddenStripTest {
         rule.setContent {
             Column {
                 Box(Modifier.size(48.dp).focusRequester(start).onFocusChanged { if (it.isFocused) focused += "above" }.clickable {}.testTag("above")) { Text("A") }
-                Box(Modifier.slidesStripVisibility(shown)) {
+                Box(Modifier.holdsPlace(shown)) {
                     Column {
                         for (n in 1..3) Box(Modifier.size(48.dp).onFocusChanged { if (it.isFocused) focused += "slide.$n" }.clickable {}.testTag("strip.slide.$n")) { Text("$n") }
                     }

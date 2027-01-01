@@ -117,7 +117,7 @@ class SlidesAskFlowTest {
         val project = model.office { officeCreate() }
         created += project
         rule.runOnUiThread { model.openID(project.id) }
-        rule.waitUntil(20_000) { exists("slides.editor.title") || exists("slides.editor.done") }
+        rule.waitUntil(20_000) { exists("office.title") || exists("office.close") }
         settle()
         return project
     }
@@ -140,7 +140,7 @@ class SlidesAskFlowTest {
     private fun waitForChat() = rule.waitUntil(20_000) { exists("slides.ask.field") && chat != null && model.askPanel.session?.isOpen?.value == true }
 
     private fun openPanelFromTheTopBar() {
-        rule.onNodeWithTag("slides.ask").performClick()
+        rule.onNodeWithTag("office.ask").performClick()
         rule.waitUntil(10_000) { exists("slides.ask.panel") }
         waitForChat()
     }
@@ -214,15 +214,15 @@ class SlidesAskFlowTest {
         assertFalse("the top bar opens it empty", exists("slides.ask.chip"))
         assertEquals("Slide 1 of 1", model.askPanel.host?.state?.contextLine?.value)
         assertTrue("Minimize is a 48 dp target", heightDp("slides.ask.minimize") >= 47.5f)
-        // The editor's Done and the panel's Minimize are told apart (ruling R5).
-        rule.onNodeWithTag("slides.editor.done").assert(androidx.compose.ui.test.hasContentDescription(rule.activity.getString(R.string.office_done)))
+        // The editor's Close and the panel's Minimize are told apart (ruling R5).
+        rule.onNodeWithTag("office.close").assert(androidx.compose.ui.test.hasContentDescription(rule.activity.getString(R.string.common_close)))
         rule.onNodeWithTag("slides.ask.minimize").assert(androidx.compose.ui.test.hasContentDescription(rule.activity.getString(R.string.editor_chat_minimize)))
         askAndWait("Add a box that says Senko")
         assertEquals(before + 1, shapes().size)
         assertEquals("Senko edit", undoLabel())
         assertEquals("the panel collapsed while Senko edited", rule.activity.getString(R.string.editor_chat_collapsed), detent())
         // The editor's own bar stays reachable with the panel open.
-        rule.onNodeWithTag("slides.editor.done").assertIsDisplayed()
+        rule.onNodeWithTag("office.close").assertIsDisplayed()
         node("slides.ask.expand").performClick()
         rule.waitUntil(10_000) { exists("slides.ask.undo") }
         assertTrue("Undo is a 48 dp target", heightDp("slides.ask.undo") >= 47.5f)
@@ -259,8 +259,8 @@ class SlidesAskFlowTest {
         window("2560x1600", 320)
         openNew()
         script(ScriptedEditorTurns.Turn("Hello."))
-        rule.waitUntil(10_000) { exists("slides.ribbon.asksenko") }
-        rule.onNodeWithTag("slides.ribbon.asksenko").performClick()
+        rule.waitUntil(10_000) { exists("office.ask") }
+        rule.onNodeWithTag("office.ask").performClick()
         rule.waitUntil(10_000) { exists("slides.ask.panel") }
         waitForChat()
         assertFalse("the ribbon opens it empty", exists("slides.ask.chip"))
@@ -268,16 +268,16 @@ class SlidesAskFlowTest {
         val panel = node("slides.ask.panel").fetchSemanticsNode().boundsInWindow
         val canvas = rule.onNodeWithTag("slides.canvas").fetchSemanticsNode().boundsInWindow
         assertTrue("beside the canvas on the trailing edge: $panel $canvas", canvas.right <= panel.left + 1f)
-        val selected = rule.onNodeWithTag("slides.ribbon.asksenko").fetchSemanticsNode().config
+        val selected = rule.onNodeWithTag("office.ask").fetchSemanticsNode().config
             .getOrElseNullable(SemanticsProperties.Selected) { null }
         assertEquals("the pill reads as selected while the panel is open", true, selected)
-        rule.onNodeWithTag("slides.editor.done").assertIsDisplayed()
+        rule.onNodeWithTag("office.close").assertIsDisplayed()
     }
 
     @Test fun askSenkoFromTheCanvasMenuShowsTheChip() {
         openNew()
         script(ScriptedEditorTurns.Turn("Hello."))
-        rule.onNodeWithTag("slides.editor.insert").performClick()
+        rule.onNodeWithTag("office.dock.insert").performClick()
         rule.onNodeWithTag("slides.insert.textbox").performClick()
         settle()
         rule.waitUntil(10_000) { model.selectionFormat.context != null && !exists("slides.insert") }
@@ -297,7 +297,7 @@ class SlidesAskFlowTest {
         Thread.sleep(2_500)
         openNew()
         script(edit("Senko"), ScriptedEditorTurns.Turn("Added."))
-        rule.onNodeWithTag("slides.ask").assertIsDisplayed()
+        rule.onNodeWithTag("office.ask").assertIsDisplayed()
         openPanelFromTheTopBar()
         node("slides.ask.minimize").assertIsDisplayed()
         node("slides.ask.field").performClick()
@@ -347,7 +347,7 @@ class SlidesAskFlowTest {
         val project = openNew()
         askAndHold()
         // Done stays usable while Ask holds the deck (plan ruling 4): it stops Ask, waits for the squash, then closes.
-        rule.onNodeWithTag("slides.editor.done").assertIsEnabled()
+        rule.onNodeWithTag("office.close").assertIsEnabled()
         rule.runOnUiThread { model.back() }
         rule.waitUntil(20_000) { !model.opened && !model.busy && !model.askHolding }
         assertNull(model.askPanel.host)
@@ -361,7 +361,7 @@ class SlidesAskFlowTest {
     @Test fun doneWhileAskRunsClosesAfterTheSquash() {
         val project = openNew()
         askAndHold()
-        rule.onNodeWithTag("slides.editor.done").performClick()
+        rule.onNodeWithTag("office.close").performClick()
         until(5_000, "back() to start") { model.closing || !model.opened }
         until(20_000, "the deck to close after the squash") { !model.opened && !model.busy && !model.askHolding }
         assertNull(model.askPanel.host)
@@ -384,13 +384,16 @@ class SlidesAskFlowTest {
         assertTrue("the same host and chat, still open", model.askPanel.host === host && model.askPanel.session === session && model.askOpen)
     }
 
-    /** Android's Back with the panel open closes it, which is Stop; what landed is one step (preflight 13). */
-    @Test fun backWithThePanelOpenStopsAskAndKeepsTheEditor() {
+    /** Android's Back with the panel open minimizes it: the editor stays and the message goes on; stopped, what landed is one step. */
+    @Test fun backWithThePanelOpenMinimizesAskAndKeepsTheEditor() {
         openNew()
         askAndHold()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.waitUntil(20_000) { !exists("slides.ask.panel") && !model.askHolding && !model.busy }
+        rule.waitUntil(20_000) { !exists("slides.ask.panel") }
         assertTrue("the editor stays", model.opened)
+        assertTrue("the message goes on", answering)
+        rule.runOnUiThread { model.closeAsk() }
+        rule.waitUntil(20_000) { !model.askHolding && !model.busy }
         assertFalse(answering)
         assertEquals("Senko edit", undoLabel())
     }
@@ -425,12 +428,11 @@ class SlidesAskFlowTest {
         openPanelFromTheTopBar()
         val session = model.askPanel.session
         assertNotNull(session)
-        rule.onNodeWithTag("slides.editor.more").performClick()
-        rule.onNodeWithTag("slides.editor.rename").performClick()
-        rule.waitUntil(5_000) { exists("slides.rename.field") }
-        assertTrue("the panel's chat stays under the rename dialog", model.askPanel.session === session && model.askOpen)
-        rule.onNodeWithText(rule.activity.getString(R.string.deck_cancel)).performClick()
-        rule.waitUntil(5_000) { !exists("slides.rename.field") }
+        rule.onNodeWithTag("office.title").performClick()
+        rule.waitUntil(5_000) { exists("office.menu.name") }
+        assertTrue("the panel's chat stays under the Document menu", model.askPanel.session === session && model.askOpen)
+        rule.onNodeWithTag("office.menu.close").performClick()
+        rule.waitUntil(5_000) { !exists("office.menu.name") }
         // The editor's own activity stopping (another activity of Senko's over it: the panel's pickers, a link's browser) runs
         // DeckActivity.onStop's suspendPlayback; the panel and its chat stay. Only the app going to the background stops Ask
         // (backgroundingStopsAskAndSquashes). ActivityScenario's CREATED leaves no activity started, which the process
@@ -442,19 +444,23 @@ class SlidesAskFlowTest {
         rule.waitUntil(5_000) { exists("slides.ask.panel") }
     }
 
-    /** Phone landscape: Aa beside the canvas and the panel are never both up; the panel's chat stays while Aa has the room. */
-    @Test fun aaBesideTheCanvasAndThePanelAreExclusive() {
+    /** Phone landscape: the tool panel and Ask Senko are never both up; the chat stays while the tools have the room. */
+    @Test fun theToolPanelAndAskSenkoAreExclusive() {
         window("2400x1080", 420)
         openNew()
         script(ScriptedEditorTurns.Turn("Hello."))
-        rule.waitUntil(10_000) { exists("slides.editor.format") }
-        rule.onNodeWithTag("slides.editor.format").performClick()
-        rule.waitUntil(10_000) { exists("slides.format.panel") }
+        rule.waitUntil(10_000) { exists("office.dock.format") }
+        rule.onNodeWithTag("office.dock.format").performClick()
+        rule.waitUntil(10_000) { exists("slides.format.sheet") }
         openPanelFromTheTopBar()
-        rule.waitUntil(5_000) { !exists("slides.format.panel") }
+        rule.waitUntil(5_000) { !exists("slides.format.sheet") }
+        // It keeps its room under the sheet, out of reach: only the unmerged tree still has it.
+        rule.onNodeWithTag("office.dock.format").assertDoesNotExist()
         val session = model.askPanel.session
-        rule.onNodeWithTag("slides.editor.format").performClick()
-        rule.waitUntil(10_000) { exists("slides.format.panel") && !exists("slides.ask.panel") }
+        node("slides.ask.minimize").performClick()
+        rule.waitUntil(5_000) { exists("office.dock.format") }
+        rule.onNodeWithTag("office.dock.format").performClick()
+        rule.waitUntil(10_000) { exists("slides.format.sheet") && !exists("slides.ask.panel") }
         assertSame("the chat stays attached", session, model.askPanel.session)
         assertTrue(session!!.isOpen.value)
     }
@@ -511,12 +517,12 @@ class SlidesAskFlowTest {
     @Test fun onAFoldThePanelTakesTheSecondPane() {
         openNew()
         rule.waitForIdle()
-        assumeTrue("an unfolded fold: the format panel shows in the second pane", exists("slides.format.panel"))
+        assumeTrue("an unfolded fold: the format panel shows in the second pane", exists("slides.format.sheet"))
         script(ScriptedEditorTurns.Turn("Hello."))
-        val pane = rule.onNodeWithTag("slides.format.panel").fetchSemanticsNode().boundsInWindow
+        val pane = rule.onNodeWithTag("slides.format.sheet").fetchSemanticsNode().boundsInWindow
         val canvas = rule.onNodeWithTag("slides.canvas").fetchSemanticsNode().boundsInWindow
         openPanelFromTheTopBar()
-        rule.waitUntil(5_000) { !exists("slides.format.panel") }
+        rule.waitUntil(5_000) { !exists("slides.format.sheet") }
         val panel = node("slides.ask.panel").fetchSemanticsNode().boundsInWindow
         android.util.Log.i("SlidesAskFlow", "fold: format pane $pane, canvas $canvas, panel $panel")
         assertTrue("the panel is in the second pane: $panel vs $pane", panel.left >= pane.left - 2f && panel.width > 0f)
@@ -525,6 +531,6 @@ class SlidesAskFlowTest {
         val kept = rule.onNodeWithTag("slides.canvas").fetchSemanticsNode().boundsInWindow
         assertTrue("the canvas keeps its pane: $kept (was $canvas)", kept == canvas && if (rtl) kept.left >= panel.right - 1f else kept.right <= panel.left + 1f)
         node("slides.ask.minimize").performClick()
-        rule.waitUntil(5_000) { exists("slides.format.panel") && !exists("slides.ask.panel") }
+        rule.waitUntil(5_000) { exists("slides.format.sheet") && !exists("slides.ask.panel") }
     }
 }

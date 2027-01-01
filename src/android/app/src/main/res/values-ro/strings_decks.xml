@@ -18,20 +18,16 @@
     <string name="deck_play">Redă</string>
     <string name="deck_play_current">Redă de la diapozitivul curent</string>
     <string name="deck_play_start">Redă de la început</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Imagini</string>
-    <string name="deck_share_more_formats">Mai multe formate</string>
     <string name="deck_text_outline">Schița textului</string>
     <string name="deck_export_options">Opțiuni de export și tipărire…</string>
-    <string name="deck_info">Informații despre prezentare</string>
     <string name="deck_view">Vizualizare</string>
     <string name="deck_format">Format</string>
     <string name="deck_slide_show">Expunere de diapozitive</string>
     <string name="deck_rehearse">Repetă temporizările</string>
     <string name="deck_delete_title">Ștergi prezentarea?</string>
     <string name="deck_delete_message">Această prezentare va fi ștearsă din Documente.</string>
-    <string name="deck_saved">Salvat</string>
     <string name="deck_saving">Se salvează…</string>
     <string name="deck_unavailable_title">Această prezentare nu este disponibilă</string>
     <string name="deck_unavailable_message">Poate fi ștearsă sau redenumită în Documente.</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">Mută în sus</string>
     <string name="deck_move_down">Mută în jos</string>
     <string name="deck_delete_slide_menu">Șterge diapozitivul</string>
-    <string name="deck_rename_title">Redenumește prezentarea</string>
     <string name="deck_share_potx">Șablon PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">Prezentare PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">Fișier Slides (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">Căi de mișcare</string>
     <string name="deck_gallery_empty">Niciun element</string>
     <string name="deck_moretools_find">Găsește un instrument</string>
-    <string name="deck_moretools_menu">Mai multe instrumente…</string>
     <string name="deck_picture_menu">Imagine…</string>
     <string name="deck_audio_menu">Audio…</string>
     <string name="deck_video_menu">Video…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">Decalaj la duplicare: %1$d pct</string>
     <string name="deck_prefs_undo_history">Istoric anulare: %1$d</string>
     <string name="deck_prefs_note">Fiecare modificare se salvează pe acest dispozitiv. Dimensiunea interfeței urmează setările dispozitivului; tema urmează setarea Aspect din Senko.</string>
-    <string name="deck_about">Despre Diapozitive</string>
     <string name="deck_about_title">Senko Diapozitive</string>
     <string name="deck_about_powered">Funcționează cu DeckCraft 0.20.0. Prezentările și editarea rulează pe acest dispozitiv.</string>
     <string name="deck_about_notices">Sursă și notificări de licență</string>

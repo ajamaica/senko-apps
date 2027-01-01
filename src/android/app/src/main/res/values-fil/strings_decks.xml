@@ -18,20 +18,16 @@
     <string name="deck_play">I-play</string>
     <string name="deck_play_current">I-play mula sa Kasalukuyang Slide</string>
     <string name="deck_play_start">I-play mula sa Simula</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Mga Larawan</string>
-    <string name="deck_share_more_formats">Iba Pang Format</string>
     <string name="deck_text_outline">Balangkas ng Teksto</string>
     <string name="deck_export_options">Mga Opsyon sa Pag-export at Pag-print…</string>
-    <string name="deck_info">Impormasyon ng Presentation</string>
     <string name="deck_view">Tingnan</string>
     <string name="deck_format">Format</string>
     <string name="deck_slide_show">Slide Show</string>
     <string name="deck_rehearse">I-rehearse ang mga Timing</string>
     <string name="deck_delete_title">Burahin ang Presentation?</string>
     <string name="deck_delete_message">Buburahin ang presentation na ito sa Mga Dokumento.</string>
-    <string name="deck_saved">Na-save</string>
     <string name="deck_saving">Sine-save…</string>
     <string name="deck_unavailable_title">Hindi available ang presentation na ito</string>
     <string name="deck_unavailable_message">Maaaring nabura o napalitan ito ng pangalan sa Mga Dokumento.</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">Ilipat Pataas</string>
     <string name="deck_move_down">Ilipat Pababa</string>
     <string name="deck_delete_slide_menu">Burahin ang Slide</string>
-    <string name="deck_rename_title">Palitan ang Pangalan ng Presentasyon</string>
     <string name="deck_share_potx">Template ng PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">PowerPoint Show (.ppsx)</string>
     <string name="deck_share_deckcraft">File ng Slides (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">Mga Path ng Paggalaw</string>
     <string name="deck_gallery_empty">Walang item</string>
     <string name="deck_moretools_find">Maghanap ng tool</string>
-    <string name="deck_moretools_menu">Higit Pang Tool…</string>
     <string name="deck_picture_menu">Larawan…</string>
     <string name="deck_audio_menu">Audio…</string>
     <string name="deck_video_menu">Video…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">Offset ng duplicate: %1$d pt</string>
     <string name="deck_prefs_undo_history">History ng pag-undo: %1$d</string>
     <string name="deck_prefs_note">Sine-save sa device na ito ang bawat pag-edit. Sumusunod ang laki ng interface sa mga setting ng device mo; sumusunod ang tema sa setting na Hitsura ng Senko.</string>
-    <string name="deck_about">Tungkol sa Mga Slide</string>
     <string name="deck_about_title">Senko Slides</string>
     <string name="deck_about_powered">Pinapagana ng DeckCraft 0.20.0. Tumatakbo sa device na ito ang mga presentasyon at pag-edit.</string>
     <string name="deck_about_notices">Source at mga abiso ng lisensya</string>

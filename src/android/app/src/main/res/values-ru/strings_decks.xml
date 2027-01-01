@@ -18,20 +18,16 @@
     <string name="deck_play">Воспроизвести</string>
     <string name="deck_play_current">С текущего слайда</string>
     <string name="deck_play_start">С начала</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Изображения</string>
-    <string name="deck_share_more_formats">Другие форматы</string>
     <string name="deck_text_outline">Структура текста</string>
     <string name="deck_export_options">Параметры экспорта и печать…</string>
-    <string name="deck_info">Сведения о презентации</string>
     <string name="deck_view">Вид</string>
     <string name="deck_format">Формат</string>
     <string name="deck_slide_show">Показ слайдов</string>
     <string name="deck_rehearse">Репетиция времени</string>
     <string name="deck_delete_title">Удалить презентацию?</string>
     <string name="deck_delete_message">Эта презентация будет удалена из «Документов».</string>
-    <string name="deck_saved">Сохранено</string>
     <string name="deck_saving">Сохранение…</string>
     <string name="deck_unavailable_title">Эта презентация недоступна</string>
     <string name="deck_unavailable_message">Возможно, она была удалена или переименована в «Документах».</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">Переместить вверх</string>
     <string name="deck_move_down">Переместить вниз</string>
     <string name="deck_delete_slide_menu">Удалить слайд</string>
-    <string name="deck_rename_title">Переименовать презентацию</string>
     <string name="deck_share_potx">Шаблон PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">Показ PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">Файл Slides (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">Пути перемещения</string>
     <string name="deck_gallery_empty">Нет элементов</string>
     <string name="deck_moretools_find">Найти инструмент</string>
-    <string name="deck_moretools_menu">Другие инструменты…</string>
     <string name="deck_picture_menu">Изображение…</string>
     <string name="deck_audio_menu">Звук…</string>
     <string name="deck_video_menu">Видео…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">Смещение копии: %1$d пт</string>
     <string name="deck_prefs_undo_history">История отмены: %1$d</string>
     <string name="deck_prefs_note">Каждое изменение сохраняется на этом устройстве. Размер интерфейса соответствует настройкам устройства, а тема — настройке «Внешний вид» в Senko.</string>
-    <string name="deck_about">О «Слайдах»</string>
     <string name="deck_about_title">Senko Слайды</string>
     <string name="deck_about_powered">На базе DeckCraft 0.20.0. Презентации и редактирование работают на этом устройстве.</string>
     <string name="deck_about_notices">Исходный код и лицензии</string>

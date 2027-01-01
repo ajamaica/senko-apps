@@ -722,14 +722,14 @@ private fun catalogControl(catalog: JSONObject, key: String, value: String): JSO
 }
 
 /**
- * A catalog control: its form when it has fields, else a direct run with its preset params. With [scope] and [ran]
- * (the + grid's close), [ran] follows the hand-off to a form at once, but a direct run only once it ran and succeeded:
- * a run dropped while busy or one that failed leaves the grid open (runThen).
+ * A catalog control: its form when it has fields (the router closes the + grid first), else a direct run with its preset
+ * params. With [scope] and [ran] (the + grid's close), [ran] follows a direct run only once it succeeded: a run dropped
+ * while busy or one that failed leaves the grid open (runThen).
  */
 private fun openControl(
     model: DeckModel, router: SlidesRouter, control: JSONObject, scope: kotlinx.coroutines.CoroutineScope? = null, ran: (() -> Unit)? = null,
 ) {
-    if (SlideMoreTools.needsForm(control)) { router.form(control); ran?.invoke(); return }
+    if (SlideMoreTools.needsForm(control)) return router.form(control)
     val id = control.opt("id") as? String ?: return
     val params = control.optJSONObject("params")?.let { JSONObject(it.toString()) } ?: JSONObject()
     if (scope == null || ran == null) model.command(id, params) else runThen(model, scope, { model.command(id, params) }, ran)
@@ -779,7 +779,7 @@ fun SlidesToolView(
         SlideRibbon.Action.SWATCH -> SwatchTool(model, tool, tool.swatch!!, style, tag, enabled, if (tool.swatch == SlideSwatches.Kind.FILL) format.fill else null)
         SlideRibbon.Action.GALLERY -> GalleryTool(model, tool, tool.gallery!!, style, tag, enabled)
         SlideRibbon.Action.FIND, SlideRibbon.Action.REUSE, SlideRibbon.Action.ALBUM, SlideRibbon.Action.COMPARE ->
-            ToolFace(tool, style, tag, enabled) { SlideRibbon.sheet(tool.action)?.let { router.sheet(it) }; handOff() }
+            ToolFace(tool, style, tag, enabled) { SlideRibbon.sheet(tool.action)?.let { router.sheet(it) } }
         SlideRibbon.Action.MENU -> MenuTool(model, tool, style, tag, enabled)
         SlideRibbon.Action.ENTRIES -> MenuButton(tool, style, tag, enabled) { close -> EntryItems(model, tool.commands, tag, close, scope) { handOff() } }
         SlideRibbon.Action.FORM -> {
@@ -793,11 +793,11 @@ fun SlidesToolView(
         SlideRibbon.Action.PICKER -> PickerTool(model, tool, style, tag, enabled)
         SlideRibbon.Action.IMPORTER -> if (tool == Tool.MEDIA) {
             MenuButton(tool, style, tag, enabled) { close ->
-                SlidesMenuItem(stringResource(R.string.deck_audio_menu), "$tag.audio") { close(); router.importer("insert.audio", null); handOff() }
-                SlidesMenuItem(stringResource(R.string.deck_video_menu), "$tag.video") { close(); router.importer("insert.video", null); handOff() }
+                SlidesMenuItem(stringResource(R.string.deck_audio_menu), "$tag.audio") { close(); router.importer("insert.audio", null) }
+                SlidesMenuItem(stringResource(R.string.deck_video_menu), "$tag.video") { close(); router.importer("insert.video", null) }
             }
         } else {
-            ToolFace(tool, style, tag, enabled) { router.importer(tool.native[0], null); handOff() }
+            ToolFace(tool, style, tag, enabled) { router.importer(tool.native[0], null) }
         }
         SlideRibbon.Action.POPOVER -> PlaybackTool(model, tool, style, tag)
         SlideRibbon.Action.REVIEW -> ToolFace(tool, style, tag, enabled) { router.review(tool.native[0]) }
@@ -828,7 +828,7 @@ fun SlidesToolView(
                 }
             }
         }
-        SlideRibbon.Action.MORE_TOOLS -> ToolFace(tool, style, tag, true) { router.moreTools(moreGroup); handOff() }
+        SlideRibbon.Action.MORE_TOOLS -> ToolFace(tool, style, tag, true) { router.moreTools(moreGroup) }
         SlideRibbon.Action.EDIT -> {
             val can = if (tool == Tool.EDIT_CELLS) format.kind == SlideSelectionFormat.Kind.TABLE
                 else format.kind == SlideSelectionFormat.Kind.TEXT || format.kind == SlideSelectionFormat.Kind.SHAPE

@@ -1,16 +1,8 @@
 package com.usesenko.app.decks
 
-import androidx.compose.foundation.focusGroup
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.draw.alpha
 import android.content.Intent
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,7 +16,6 @@ import com.usesenko.app.decks.office.SlideKeys
 import com.usesenko.app.office.editor.hand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -36,21 +27,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusTarget
 import com.usesenko.app.decks.office.LocalSlidesRouter
 import com.usesenko.app.decks.office.SlideRibbon
-import com.usesenko.app.decks.office.SlidesFormatPanel
-import com.usesenko.app.decks.office.SlidesFormatSheet
 import com.usesenko.app.decks.office.SlidesFormatTab
-import com.usesenko.app.decks.office.SlidesInsertGrid
-import com.usesenko.app.decks.office.SlidesInsertPanel
 import com.usesenko.app.decks.office.SlidesRibbon
 import com.usesenko.app.decks.office.SlidesRouterHost
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.MotionPhotosOn
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.TextFormat
-import com.usesenko.app.office.editor.OfficeToolBar
-import com.usesenko.app.office.editor.OfficeToolBarItem
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -60,7 +40,6 @@ import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoBanner
 import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoEmptyState
-import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoSpinner
 import com.usesenko.app.ui.theme.SenkoIconSize
@@ -72,12 +51,29 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.usesenko.app.ui.direction.startsOnRight
 import com.usesenko.app.ui.editor.panel.EditorChatPanel
-import com.usesenko.app.ui.editor.panel.EditorChatPanelPlacement
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.usesenko.app.ui.direction.physicalPosition
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.usesenko.app.decks.office.SlidesPanel
+import com.usesenko.app.decks.office.formatTabs
+import com.usesenko.app.office.shell.OfficeShell
+import com.usesenko.app.office.shell.OfficeShellRules
+import com.usesenko.app.office.shell.OfficeToolPanel
+import com.usesenko.app.office.shell.OfficeTools
+import com.usesenko.app.office.shell.rememberOfficeAskPlace
+import com.usesenko.app.ui.components.SenkoPassingNoteHost
+import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
+import com.usesenko.app.ui.editor.panel.EditorChatSheetMetrics
+import com.usesenko.app.ui.shell.holdsPlace
+import com.usesenko.app.ui.shell.ShellAsk
+import com.usesenko.app.ui.shell.ShellIds
+import com.usesenko.app.ui.shell.ShellTopForm
+import com.usesenko.app.ui.shell.rememberShellMenuState
+import com.usesenko.app.ui.theme.SenkoBorder
+import com.usesenko.app.ui.theme.SenkoMotion
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DeckScreen(model: DeckModel, hinges: List<DeckLayout.Rect>, close: () -> Unit) {
     // Opened for one presentation: its library is Documents > Slides, so leaving the editor closes Slides.
@@ -89,9 +85,7 @@ fun DeckScreen(model: DeckModel, hinges: List<DeckLayout.Rect>, close: () -> Uni
     val scope = rememberCoroutineScope()
     // "load requested", not "listing done": model.busy covers the gap until the listing or open finishes.
     var loaded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf(false) }
-    var showingInfo by remember { mutableStateOf(false) }
-    var confirmingDelete by remember { mutableStateOf(false) }
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { model.audio.onFailure = {model.error=it};model.audio.onInterruption=model::interruptPlayback; model.load(); loaded = true }
     LaunchedEffect(model.opened) { while(model.opened) { model.pollMedia(); kotlinx.coroutines.delay(100) } }
     LaunchedEffect(model.export) {
@@ -142,11 +136,13 @@ fun DeckScreen(model: DeckModel, hinges: List<DeckLayout.Rect>, close: () -> Uni
         val wanted = model.askWhenOpened ?: return@LaunchedEffect
         if (model.opened && model.project?.id == wanted) { model.askWhenOpened = null; model.openAsk(withSelection = false) }
     }
-    // The ribbon's tab and the Aa tab are saved per window and carried across width changes (iOS: @SceneStorage).
+    val menuState = rememberShellMenuState()
+    val viewport = rememberSlideViewport()
+    /** The open tool group ([SlidesGroup]), kept through a fold, an unfold and a rotation. */
+    var openGroup by rememberSaveable { mutableStateOf<String?>(null) }
+    // The ribbon's tab and Format's own tab carry over when the window turns wide and back (iOS: @SceneStorage).
     var ribbonTab by rememberSaveable { mutableStateOf(SlideRibbon.Tab.HOME) }
     var formatTab by rememberSaveable { mutableStateOf(SlidesFormatTab.TEXT) }
-    var formatOpen by rememberSaveable { mutableStateOf(false) }
-    var insertOpen by rememberSaveable { mutableStateOf(false) }
     // Hardware keys reach the editor through a focus target at its root (the strip and inspector fields that used to
     // hold focus are gone): it takes focus back when the editor opens and whenever something over it closes.
     val keys = remember { FocusRequester() }
@@ -163,149 +159,131 @@ fun DeckScreen(model: DeckModel, hinges: List<DeckLayout.Rect>, close: () -> Uni
                 SlideKeys.handle(event.nativeKeyEvent, model, ownsFocus = ownsKeys, typing = !ownsKeys && view.onCheckIsTextEditor())
         }.focusRequester(keys).onFocusChanged { ownsKeys = it.isFocused }.focusTarget().semantics { testTagsAsResourceId = true }) {
             val regions = DeckLayout.regions(with(density) { maxWidth.roundToPx() },with(density) { maxHeight.roundToPx() },hinges)
-            // A fold's hinge splits the window: pane 0 has the bar (and the ribbon when that pane is wide) and the canvas,
-            // pane 1 the strip and the format panel, or the + grid while it is open (plan ruling 10; nothing spans the hinge).
+            // A fold's hinge splits the window: the first pane has the bar, the canvas and the dock (or the ribbon when it is
+            // wide), the second the strip and the tool panel (plan ruling 10; nothing spans the hinge).
             val hinged = model.opened && hinges.isNotEmpty() && regions.size == 2 && regions.all { with(density) { it.width.toDp() } >= 300.dp && with(density) { it.height.toDp() } >= 180.dp }
             val safe = DeckLayout.safeRegion(with(density) { maxWidth.roundToPx() },with(density) { maxHeight.roundToPx() },hinges)
             val chrome = if (hinged) SlidesLayout.chrome(with(density) { regions[0].width.toDp() }.value.toDouble(),with(density) { regions[0].height.toDp() }.value.toDouble())
                 else SlidesLayout.chrome(with(density) { safe.width.toDp() }.value.toDouble(),with(density) { safe.height.toDp() }.value.toDouble())
-            /** Aa as the bottom sheet: phones in portrait (the side panel otherwise, nothing with the ribbon or a hinge). */
-            val formatSheetWanted = formatOpen && !chrome.wide && !chrome.formatBeside && !hinged
-            val moreToolsGroup = { if (chrome.wide) SlideRibbon.moreToolsGroup(ribbonTab,model.selectionFormat.kind) else SlideRibbon.moreToolsGroup(formatTab,model.selectionFormat.kind) }
-            // Into the ribbon with Aa open: the ribbon takes its tab and Aa and + close; out of it, Aa keeps the ribbon's tab
-            // for its next opening (iOS: onChange(of: chrome.wide)). The first composition only closes what the ribbon replaces.
-            var wasWide by remember { mutableStateOf<Boolean?>(null) }
+            val form = if (chrome.wide) ShellTopForm.Wide else ShellTopForm.Phone
+            val width = with(density) { (if (hinged) regions[0] else safe).width.toDp() }.value.toDouble()
+            /** The panel lies over the canvas: what its tools open waits for it to go. */
+            val panelCovers = !hinged && OfficeShellRules.panelPlace(form, width) == OfficeShellRules.PanelPlace.Sheet
+            fun openTools(group: String?) {
+                // Into the ribbon with the panel open: the ribbon takes its place, on the same tools.
+                if (group == null && chrome.wide) openGroup?.let { ribbonTab = SlidesGroup.ribbonTab(it, formatTab) }
+                openGroup = group
+            }
+            // Out of the ribbon: Format's next opening is on the ribbon's tab.
+            var wasWide by remember { mutableStateOf(chrome.wide) }
             LaunchedEffect(chrome.wide) {
-                val changed = wasWide != null && wasWide != chrome.wide
+                if (wasWide && !chrome.wide) SlidesFormatTab.carrying(ribbonTab)?.let { formatTab = it }
                 wasWide = chrome.wide
-                if (chrome.wide) {
-                    if (changed && formatOpen) ribbonTab = SlideRibbon.Tab.carrying(formatTab)
-                    formatOpen = false
-                    insertOpen = false
-                } else if (changed) SlidesFormatTab.carrying(ribbonTab)?.let { formatTab = it }
             }
-            // Aa opens on the kept tab while the selection has it (Review Focus 2), else on the selection's own.
-            LaunchedEffect(formatOpen) {
+            // The second pane always shows a group; flattened again, no panel opens by itself.
+            var wasHinged by remember { mutableStateOf(hinged) }
+            LaunchedEffect(hinged) {
+                if (wasHinged && !hinged) openGroup = null
+                wasHinged = hinged
+            }
+            // Format opens on the kept tab while the selection has it (Review Focus 2), else on the selection's own.
+            LaunchedEffect(openGroup) {
                 val format = model.selectionFormat
-                if (formatOpen && (format.editingText || formatTab !in format.phoneTabs)) formatTab = format.phoneTab
+                if (openGroup == SlidesGroup.FORMAT && (format.editingText || formatTab !in format.formatTabs)) formatTab = format.phoneTab
             }
-            // The engine's "pane" request: Home on the ribbon; on a hinge, the second pane's format panel (it is always
-            // there, so no Aa flag is left behind to pop the sheet after unfolding); else Aa.
+            // The engine's "pane" request: Home on the ribbon, else Format.
             var seenRequests by remember { mutableIntStateOf(model.formatRequests) }
             LaunchedEffect(model.formatRequests) {
                 if (model.formatRequests == seenRequests) return@LaunchedEffect
                 seenRequests = model.formatRequests
-                when (SlidesLayout.paneTarget(chrome, hinged)) {
-                    SlidesLayout.PaneTarget.RIBBON_HOME -> ribbonTab = SlideRibbon.Tab.HOME
-                    SlidesLayout.PaneTarget.HINGE_PANEL -> { insertOpen = false; formatTab = model.selectionFormat.phoneTab }
-                    SlidesLayout.PaneTarget.AA -> formatOpen = true
+                if (chrome.wide) ribbonTab = SlideRibbon.Tab.HOME
+                if (!chrome.wide || hinged) { formatTab = model.selectionFormat.phoneTab; openGroup = SlidesGroup.FORMAT }
+            }
+            val askShown = model.opened && model.askOpen
+            // The notes have the keyboard (a dialog is a window of its own, with a keyboard of its own), or an editor is up.
+            val typing = WindowInsets.isImeVisible && LocalWindowInfo.current.isWindowFocused
+            val isEditingText = (typing && !askShown) || model.textEditing || model.tableEditing
+            val commands = slidesCommands(model, leave)
+            val groups = slidesToolGroups(model)
+            val ask = rememberOfficeAskPlace(askShown && !hinged, hinge = null)
+            val shell: @Composable (@Composable BoxScope.() -> Unit, @Composable BoxScope.() -> Unit) -> Unit = { over, canvas ->
+                OfficeShell(
+                    form = form,
+                    document = slidesDocument(model),
+                    commands = commands,
+                    menu = model.shellMenu(context, viewport, router) { confirmingDelete = true },
+                    menuState = menuState,
+                    tools = OfficeTools(groups, openGroup, ::openTools, elsewhere = hinged) { group ->
+                        SlidesPanel(model, group, formatTab, { formatTab = it }, if (panelCovers) ({ openTools(null) }) else null)
+                    },
+                    action = model.shellAction(context),
+                    isEditingText = isEditingText,
+                    beside = ask.beside,
+                    overBar = ask.isSheet && typing && maxHeight.value < EditorChatSheetMetrics.SHORT_WINDOW_HEIGHT,
+                    ribbon = { SlidesRibbon(model, ribbonTab, { ribbonTab = it }) { ShellAsk(commands, ShellIds.office.ask, labelled = true) } },
+                    topStrip = model.error?.let { message -> { SlidesErrorBanner(message) { model.error = null } } },
+                    over = over,
+                ) {
+                    canvas()
+                    val notes = rememberSenkoPassingNoteState()
+                    model.copied?.let { name ->
+                        val text = stringResource(R.string.office_saved_copy, name)
+                        LaunchedEffect(name) {
+                            notes.show(text, Icons.Outlined.ContentCopy, SenkoMotion.TOAST_LONG.toLong())
+                            model.copied = null
+                        }
+                    }
+                    // At the canvas's top while a panel covers its foot.
+                    SenkoPassingNoteHost(notes, Modifier.align(if (openGroup != null || askShown) Alignment.TopCenter else Alignment.BottomCenter)
+                        .padding(SenkoSpace.s16).testTag("office.editor.note"))
                 }
             }
-            // Folding into the two-pane posture: the second pane shows the format panel, so Aa's flag is cleared there.
-            LaunchedEffect(hinged) { if (hinged) formatOpen = false }
-            // A text or table edit that starts while the Aa sheet is up (a canvas edit, the engine): Aa closes first.
-            LaunchedEffect(model.textEditing || model.tableEditing) { if ((model.textEditing || model.tableEditing) && formatSheetWanted) formatOpen = false }
-            val actions: @Composable (SlidesLayout.Chrome) -> Unit = { paneChrome ->
-                SlidesTopBar(model,paneChrome,onDone = leave,onRename = { renaming = true },onInfo = { showingInfo = true },onDelete = { confirmingDelete = true },
-                    onMoreTools = { router.moreTools(moreToolsGroup()) },onReview = { router.review(it) },onSheet = { router.sheet(it) })
-                // Docs' order: the ribbon under the top bar, then the title row (S1 critique).
-                if (paneChrome.wide) SlidesRibbon(model,ribbonTab,{ ribbonTab = it })
-                if (paneChrome.showsTitleRow) { SlidesTitleRow(model) { renaming = true }; HorizontalDivider() }
-            }
-            // Ask Senko's panel (phase 3): beyond a vertical hinge it takes the second pane in place of the strip and the
-            // format panel (panes in reading order: the editor keeps the reading-start pane, open or not, so the canvas
-            // never moves; SlidesLayout.hingePanes); otherwise it hangs over the editor below the bar (phones) or runs beside it
-            // on the trailing edge (tablet-sized windows), with the editor moved over. The bar stays reachable throughout.
-            val askShown = model.opened && model.askOpen
-            val rtl = LocalLayoutDirection.current.startsOnRight
-            val verticalHinge = if (hinged) hinges.firstOrNull { it.height >= it.width }?.let { it.left until it.right } else null
-            val (editorPane, panelPane) = SlidesLayout.hingePanes(rtl && verticalHinge != null, askShown && verticalHinge != null)
-            val configuration = LocalConfiguration.current
-            val askPlacement = EditorChatPanelPlacement.resolve(configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(), null)
-            // Aa beside the canvas and the panel never sit side by side: the latest one opened stays, the panel's chat with it.
-            LaunchedEffect(formatOpen) { if (formatOpen && chrome.formatBeside && model.askOpen) model.hideAsk() }
-            LaunchedEffect(model.askOpen) { if (model.askOpen && chrome.formatBeside && formatOpen) formatOpen = false }
-            // Phones (the editors' shared shell): the ribbon's tabs at the bottom. Format, Design and Animate open Aa on
-            // their tab (beside a hinge, the second pane's format panel, which is always there); Insert the + grid or panel.
-            val toolBar: @Composable () -> Unit = {
-                val current = model.state.optJSONObject("document")?.optJSONObject("selection")?.optInt("slide") ?: 0
-                val styleTab = formatTab == SlidesFormatTab.DESIGN || formatTab == SlidesFormatTab.ANIMATE
-                val aaShown = formatOpen || (hinged && !insertOpen)
-                fun format(tab: SlidesFormatTab) { formatTab = tab; insertOpen = false; if (!hinged) formatOpen = true }
-                OfficeToolBar(listOf(
-                    OfficeToolBarItem(Icons.Outlined.TextFormat, stringResource(R.string.deck_format), "slides.editor.format",
-                        selected = aaShown && !styleTab) {
-                        if (formatOpen && !styleTab) formatOpen = false else format(if (styleTab) model.selectionFormat.phoneTab else formatTab)
-                    },
-                    OfficeToolBarItem(Icons.Outlined.Add, stringResource(R.string.office_format_insert), "slides.editor.insert",
-                        selected = insertOpen, enabled = !model.busy) { formatOpen = false; insertOpen = true },
-                    OfficeToolBarItem(Icons.Outlined.Palette, stringResource(R.string.deck_ribbon_tab_design), "slides.tool.design",
-                        selected = aaShown && formatTab == SlidesFormatTab.DESIGN) { format(SlidesFormatTab.DESIGN) },
-                    OfficeToolBarItem(Icons.Outlined.MotionPhotosOn, stringResource(R.string.deck_ribbon_tab_animate), "slides.tool.animate",
-                        selected = aaShown && formatTab == SlidesFormatTab.ANIMATE) { format(SlidesFormatTab.ANIMATE) },
-                    OfficeToolBarItem(Icons.Filled.PlayArrow, stringResource(R.string.deck_play), "slides.tool.play",
-                        enabled = !model.busy) { model.show("start", from = current) },
-                ))
-            }
+            val onCanvasTouch: () -> Unit = { runCatching { keys.requestFocus() } }
             if (hinged) {
+                // Ask Senko's panel beyond a vertical hinge takes the second pane in place of the strip and the tools (panes in
+                // reading order: the editor keeps the reading-start pane, open or not, so the canvas never moves).
+                val rtl = LocalLayoutDirection.current.startsOnRight
+                val verticalHinge = hinges.firstOrNull { it.height >= it.width }?.let { it.left until it.right }
+                val (editorPane, panelPane) = SlidesLayout.hingePanes(rtl && verticalHinge != null, askShown && verticalHinge != null)
                 regions.forEachIndexed { index, region ->
                     val regionWidth = with(density) { region.width.toDp() }
                     val regionHeight = with(density) { region.height.toDp() }
                     val place = Modifier.physicalPosition { IntOffset(region.left,region.top) }.size(regionWidth,regionHeight).background(MaterialTheme.colorScheme.background)
                     if (index == panelPane) Box(place) { SlidesAskPanelView(model, verticalHinge, openAISettings) }
-                    else Box(place) {
+                    else if (index == editorPane) Box(place) {
+                        shell({}) { DeckMainView(model,Modifier.fillMaxSize().background(slidesSurround()).testTag("slides.canvas"),viewport,onCanvasTouch) }
+                    } else Box(place) {
                         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-                            if (index == editorPane) {
-                                actions(chrome)
-                                model.error?.let { message -> SlidesErrorBanner(message) { model.error = null } }
-                                DeckMainView(model,Modifier.weight(1f).background(slidesSurround()).testTag("slides.canvas"),onCanvasTouch = { runCatching { keys.requestFocus() } })
-                                if (!chrome.wide) toolBar()
-                            } else {
-                                SlidesRail(model,false)
-                                if (insertOpen && !chrome.wide) SlidesInsertPanel(model,{ insertOpen = false },Modifier.weight(1f).fillMaxWidth())
-                                else SlidesFormatPanel(model,formatTab,{ formatTab = it },{},Modifier.weight(1f).fillMaxWidth(),showClose = false)
+                            SlidesRail(model,false)
+                            HorizontalDivider(thickness = SenkoBorder.regular,color = MaterialTheme.colorScheme.outlineVariant)
+                            OfficeToolPanel(groups, openGroup ?: SlidesGroup.FORMAT, ::openTools, Modifier.weight(1f).padding(top = SenkoSpace.s8).testTag("office.panel"), closes = false) { group ->
+                                // Insert gives the pane back to Format once it has inserted something.
+                                SlidesPanel(model, group, formatTab, { formatTab = it }, if (group == SlidesGroup.INSERT) ({ openTools(null) }) else null)
                             }
                         }
                         // A horizontal (tabletop) hinge: the phone's sheet over the second pane.
-                        if (askShown && verticalHinge == null && index != editorPane) {
+                        if (askShown && verticalHinge == null) {
                             SlidesAskPanelView(model, null, openAISettings, windowSize = androidx.compose.ui.unit.DpSize(regionWidth, regionHeight))
                         }
                     }
                 }
             } else {
                 // Hinge and safe regions are physical window rects; offset would mirror them in RTL.
-                Box(Modifier.physicalPosition { IntOffset(safe.left,safe.top) }.size(with(density) { safe.width.toDp() },with(density) { safe.height.toDp() })) {
-                    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding()) {
-                        when {
-                            model.opened -> {
-                                actions(chrome)
-                                model.error?.let { message -> SlidesErrorBanner(message) { model.error = null } }
-                                val side = (askPlacement as? EditorChatPanelPlacement.Side)?.takeIf { askShown }
-                                Box(Modifier.weight(1f).fillMaxWidth()) {
-                                    DeckEditor(model,chrome,formatOpen,formatTab,{ formatTab = it }, onCanvasTouch = { runCatching { keys.requestFocus() } },
-                                        modifier = Modifier.padding(end = side?.widthDp?.dp ?: 0.dp)) { formatOpen = false }
-                                    if (askShown) SlidesAskPanelView(model, null, openAISettings)
-                                }
-                                // Phones (the editors' shared shell): the ribbon's tabs at the bottom, hidden under Ask Senko.
-                                if (!chrome.wide && !askShown) toolBar()
-                            }
-                            // The open (or the first listing) is still in flight, or the screen is closing: no unavailable flash.
-                            closing || !loaded || model.busy -> Box(Modifier.fillMaxSize(),contentAlignment = Alignment.Center) { SenkoSpinner() }
-                            else -> SlidesUnavailable(model.error,onDone = { closing = true; close() })
-                        }
+                Box(Modifier.physicalPosition { IntOffset(safe.left,safe.top) }.size(with(density) { safe.width.toDp() },with(density) { safe.height.toDp() })
+                    .background(MaterialTheme.colorScheme.background)) {
+                    when {
+                        model.opened -> shell({ if (askShown) SlidesAskPanelView(model, null, openAISettings) }) { DeckEditor(model,chrome,viewport,onCanvasTouch) }
+                        // The open (or the first listing) is still in flight, or the screen is closing: no unavailable flash.
+                        closing || !loaded || model.busy -> Box(Modifier.fillMaxSize(),contentAlignment = Alignment.Center) { SenkoSpinner() }
+                        else -> Box(Modifier.fillMaxSize().safeDrawingPadding()) { SlidesUnavailable(model.error,onDone = { closing = true; close() }) }
                     }
                 }
             }
-            // Phones: Aa and + as sheets over the canvas; each hands its requests to the router only once it has gone.
-            if (model.opened && formatSheetWanted) SlidesFormatSheet(model,formatTab,{ formatTab = it }) { formatOpen = false }
-            if (model.opened && insertOpen && !chrome.wide && !hinged) SlidesInsertGrid(model) { insertOpen = false }
-            // The text and table editors wait for the Aa sheet to go (one presentation at a time).
-            if (model.tableEditing && !formatSheetWanted) DeckTableEditor(model)
-            if (model.textEditing && !model.tableEditing && !formatSheetWanted) DeckTextEditor(model)
-            // Take the keys back when the editor opens and whenever something presented over it closes (the side panel
-            // and the hinge's pane are not over it).
-            val overlaid = formatSheetWanted || (insertOpen && !hinged) || renaming || showingInfo || confirmingDelete || model.textEditing ||
-                model.tableEditing || model.presenting || model.showingPreferences || model.showingAbout || model.exportOptions
+            if (model.tableEditing) DeckTableEditor(model)
+            if (model.textEditing && !model.tableEditing) DeckTextEditor(model)
+            // Take the keys back when the editor opens and whenever something presented over it closes.
+            val overlaid = menuState.open || confirmingDelete || model.textEditing || model.tableEditing || model.presenting ||
+                model.showingPreferences || model.showingAbout || model.exportOptions
             LaunchedEffect(model.opened, overlaid) { if (model.opened && !overlaid) runCatching { keys.requestFocus() } }
         }
     }
@@ -316,32 +294,6 @@ fun DeckScreen(model: DeckModel, hinges: List<DeckLayout.Rect>, close: () -> Uni
         SenkoDialogAction(stringResource(R.string.deck_rehearsal_keep),Icons.Outlined.Timer,SenkoActionKind.Primary,onClick = model::saveRehearsal)))
     if(model.exportOptions) DeckExportOptions(model)
     if(model.presenting) DeckShowView(model)
-    if (renaming) model.project?.let { project ->
-        var text by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = androidx.compose.ui.text.input.TextFieldValue.Saver) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(model.title,androidx.compose.ui.text.TextRange(0,model.title.length))) }
-        val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-        LaunchedEffect(Unit) { focus.requestFocus() }
-        var problem by remember { mutableStateOf<String?>(null) }
-        var saving by remember { mutableStateOf(false) }
-        val blank = stringResource(R.string.deck_name_required)
-        // The rename is a model task: wait for it, then close on success or show its refusal in the field.
-        LaunchedEffect(saving) {
-            if (saving) {
-                snapshotFlow { model.busy }.first { !it }
-                val failure = model.error
-                if (failure == null) renaming = false else { problem = failure; model.error = null; saving = false }
-            }
-        }
-        val title = stringResource(R.string.deck_rename_title)
-        DeckAlertDialog({ if (!saving) renaming = false },title,null,listOf(
-            SenkoDialogAction(stringResource(R.string.deck_cancel),Icons.Outlined.Close,enabled = !saving) { renaming = false },
-            SenkoDialogAction(stringResource(R.string.deck_save),Icons.Outlined.Check,SenkoActionKind.Primary,enabled = !saving,tag = "slides.rename.save") {
-                if (text.text.trim().isEmpty()) problem = blank
-                else if (!model.busy) { saving = true; model.rename(project,text.text) }
-            })) {
-            SenkoField(title,text,{ text = it; problem = null },isError = problem != null,supportingText = problem?.let { slidesMessage(it) },
-                testTag = "slides.rename.field",modifier = Modifier.focusRequester(focus))
-        }
-    }
     if (confirmingDelete) model.project?.let { project ->
         DeckAlertDialog({ confirmingDelete = false },stringResource(R.string.deck_delete_title),stringResource(R.string.deck_delete_message),listOf(
             SenkoDialogAction(stringResource(R.string.deck_cancel),Icons.Outlined.Close) { confirmingDelete = false },
@@ -356,29 +308,6 @@ fun DeckScreen(model: DeckModel, hinges: List<DeckLayout.Rect>, close: () -> Uni
                     if (model.error == null && model.projects.none { it.id == project.id }) close() else closing = false
                 }
             }))
-    }
-    if (showingInfo) model.project?.let { project -> SlidesInfoDialog(model,project) { showingInfo = false } }
-}
-
-/** Presentation Info (Docs' Document Info pattern): the deck's name as the title, then slides, last change and size. */
-// style: exception (Style composition: composes the hinge-safe Style dialog and its Done action; draws no control look of its own)
-@Composable private fun SlidesInfoDialog(model: DeckModel, project: DeckModel.Project, dismiss: () -> Unit) {
-    val context = LocalContext.current
-    val slides = model.state.optJSONObject("document")?.optJSONArray("slides")?.length() ?: 0
-    DeckAlertDialog(dismiss,model.title,null,listOf(SenkoDialogAction(stringResource(R.string.office_done),Icons.Outlined.Check,SenkoActionKind.Primary,onClick = dismiss))) {
-        Column(Modifier.testTag("slides.editor.info.dialog"),verticalArrangement = Arrangement.spacedBy(SenkoSpace.s10)) {
-            InfoRow(R.string.deck_info_slides,slides.toString())
-            InfoRow(R.string.deck_info_modified,java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT).format(java.util.Date(project.file.lastModified())))
-            InfoRow(R.string.deck_info_size,android.text.format.Formatter.formatShortFileSize(context,project.file.length()))
-        }
-    }
-}
-
-@Composable
-private fun InfoRow(label: Int, value: String) {
-    Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s10)) {
-        Text(stringResource(label),color = MaterialTheme.colorScheme.onSurface,style = SenkoType.body,modifier = Modifier.weight(1f).padding(end = SenkoSpace.s6))
-        Text(value,color = MaterialTheme.colorScheme.onSurfaceVariant,style = SenkoType.body,textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 
@@ -408,45 +337,26 @@ private fun SlidesUnavailable(failure: String?, onDone: () -> Unit) {
 }
 
 /**
- * The canvas row: the rail (wide or short windows), the canvas over the strip (phones), and in phone landscape the
- * Aa side panel beside them while Format is open ([SlidesLayout.Chrome.formatBeside]). Nothing covers the canvas, so
- * the panel stays up while its Edit Text / Edit Cells editors run (iOS: the 320 panel stays).
+ * The shell's canvas: the rail beside the slide (wide or short windows), or the slide over the strip (phones). Nothing
+ * covers the strip's room, so the slide keeps its size under Ask Senko's panel.
  */
 @Composable
 private fun DeckEditor(
-    model: DeckModel, chrome: SlidesLayout.Chrome, formatOpen: Boolean, formatTab: SlidesFormatTab, onFormatTab: (SlidesFormatTab) -> Unit,
+    model: DeckModel, chrome: SlidesLayout.Chrome, viewport: SlideViewport,
     /** A touch on the slide: the editor root takes the keys back (from the notes field, say). */
     onCanvasTouch: () -> Unit,
-    /** Room left for Ask Senko's side panel on the trailing edge. */
-    modifier: Modifier = Modifier,
-    onCloseFormat: () -> Unit,
 ) {
-    Row(modifier.fillMaxSize()) {
+    Row(Modifier.fillMaxSize()) {
         if (chrome.rail) SlidesRail(model,true)
         Column(Modifier.weight(1f)) {
-            DeckMainView(model,Modifier.weight(1f).background(slidesSurround()).testTag("slides.canvas"),onCanvasTouch = onCanvasTouch)
+            DeckMainView(model,Modifier.weight(1f).background(slidesSurround()).testTag("slides.canvas"),viewport,onCanvasTouch)
             if (chrome.strip) {
                 // Under the phone's Ask card the strip goes, but keeps its room, so the slide doesn't resize (S4 #16, fix round 1).
-                val shown = SlidesLayout.showsStrip(chrome, model.askOpen)
-                Box(Modifier.slidesStripVisibility(shown)) { SlidesRail(model,false) }
+                Box(Modifier.holdsPlace(SlidesLayout.showsStrip(chrome, model.askOpen))) { SlidesRail(model,false) }
             }
-        }
-        if (chrome.formatBeside && formatOpen) {
-            VerticalDivider()
-            SlidesFormatPanel(model,formatTab,onFormatTab,onCloseFormat,Modifier.width(chrome.inspectorWidth.dp).fillMaxHeight())
         }
     }
 }
-
-/**
- * The phone strip under Ask Senko's card (S4 #16): hidden, it keeps its room but takes no touches, no TalkBack and no
- * keyboard focus (fix round 2: Tab and the D-pad pass it by). iOS twin: SlidesStripVisibility.
- */
-internal fun Modifier.slidesStripVisibility(shown: Boolean): Modifier = if (shown) this else this.alpha(0f).clearAndSetSemantics {}
-    .pointerInput(Unit) {
-        awaitPointerEventScope { while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } }
-    }
-    .focusProperties { canFocus = false; onEnter = { cancelFocusChange() } }.focusGroup()
 
 /** The canvas surround (spec §3.4): the theme's `raised` (surfaceContainerHigh), so the page and the strip/rail read apart. */
 @Composable

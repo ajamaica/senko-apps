@@ -1,11 +1,8 @@
 package com.usesenko.app.decks.office
 
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 
 /**
- * The canvas's floating control (spec 5.1): Select, Draw (menu), Zoom (menu). The tools map onto `DeckModel.touchTool`, whose
+ * The canvas's floating control (Select Multiple and the Draw menu) and the zoom. The tools map onto `DeckModel.touchTool`, whose
  * gesture ops are unchanged; Shape, Text and Pan are no longer tools (ruling 10). Pure; pinned by
  * src/shared/decks/ui/canvas-cases.json. iOS twin: SlideCanvas.swift.
  */
@@ -34,6 +31,9 @@ object SlideCanvas {
     /** The Draw menu's items, in order. */
     val DRAW_TOOLS = listOf(Tool.PEN, Tool.HIGHLIGHTER, Tool.ERASER, Tool.SCRIBBLE, Tool.FREEFORM, Tool.CURVE)
 
+    /** Draw ▾'s items: Select, the way back, only while something is being drawn. */
+    fun drawChoices(current: Tool): List<Tool> = (if (current.isDraw) listOf(Tool.SELECT) else emptyList()) + DRAW_TOOLS
+
     /** The control's tool for `DeckModel.touchTool`; anything else (the old Shape, Text and Pan chips) reads as Select. */
     fun tool(touchTool: String): Tool = Tool.entries.firstOrNull { it.touchTool == touchTool } ?: Tool.SELECT
 
@@ -47,52 +47,14 @@ object SlideCanvas {
     /** The tool state after a choice on the control: `DeckModel.touchTool` and `multiselect`. */
     data class Choice(val touchTool: String, val multiselect: Boolean)
 
-    /** Select's tap or a Draw ▾ item: it ends Select Multiple, so neither Select's face nor the toggle stays lit beside it. */
+    /** A Draw ▾ item: it ends Select Multiple, so the toggle doesn't stay lit beside it. */
     fun choose(tool: Tool): Choice = Choice(tool.touchTool, false)
 
     /** The Select Multiple toggle: turning it on also chooses Select, the only tool it means something for. */
     fun selectMultiple(on: Boolean, touchTool: String): Choice = Choice(if (on) Tool.SELECT.touchTool else touchTool, on)
 
-    /** The tools whose paths are drawn point by point and finished from the path row (the engine's `drawingFreeform`). */
-    fun reservesPathRow(tool: Tool): Boolean = tool == Tool.FREEFORM || tool == Tool.CURVE
-
-    /** The control's inset from the canvas's top-end corner, and the fitted slide's margin, in dp. */
-    const val TOOLS_INSET = 12f
-    const val SLIDE_MARGIN = 16f
-
-    /** The fitted slide's width (zoom 1): the area less its margin on every side, at the slide's aspect. */
-    fun fitWidth(area: Size, aspect: Float): Float =
-        minOf(maxOf(1f, area.width - 2 * SLIDE_MARGIN), maxOf(1f, area.height - 2 * SLIDE_MARGIN) * aspect)
-
-    /** Where the overlay (the control, and the path row under it while it shows or is reserved) sits in the canvas area. */
-    fun toolsFrame(area: Size, tools: Size): Rect =
-        Rect(Offset(area.width - TOOLS_INSET - tools.width, TOOLS_INSET), tools)
-
-    /**
-     * The band at the top of the canvas the fitted slide leaves to the floating control: none when the slide, centred in the
-     * whole area, already misses it (a wide window's side margin), else the overlay's height, so the slide fits below it with
-     * its usual margin (a phone in landscape, a narrow window, a large font scale). At zoom 1 the slide never sits under the
-     * control; zooming in or panning may move it there, as in PowerPoint. iOS twin: DeckCanvas.toolsBand.
-     */
-    fun toolsBand(area: Size, aspect: Float, tools: Size): Float {
-        val width = fitWidth(area, aspect)
-        val height = width / aspect
-        val slide = Rect(Offset((area.width - width) / 2, (area.height - height) / 2), Size(width, height))
-        return if (slide.overlaps(toolsFrame(area, tools))) tools.height else 0f
-    }
-
-    /** The slide's frame in the canvas area at zoom 1, unpanned: what DeckCanvas lays out (centred below the band). */
-    fun slideFrame(area: Size, aspect: Float, tools: Size): Rect {
-        val band = toolsBand(area, aspect, tools)
-        val width = fitWidth(Size(area.width, area.height - band), aspect)
-        val height = width / aspect
-        return Rect(Offset(area.width / 2 - width / 2, band + (area.height - band) / 2 - height / 2), Size(width, height))
-    }
-
     enum class Zoom(val value: String) {
-        FIT("fit"), IN("in"), OUT("out");
-
-        val tag: String get() = "slides.canvas.tool.zoom.$value"
+        FIT("fit"), IN("in"), OUT("out"),
     }
 
     const val MIN_ZOOM = 0.1

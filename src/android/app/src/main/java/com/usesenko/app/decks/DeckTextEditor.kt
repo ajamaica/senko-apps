@@ -223,6 +223,7 @@ fun DeckTextEditor(model: DeckModel) {
 
     DeckDialog(onDismissRequest = close,properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
+            // style: exception (System alerts, menus and lists: the text editor's own bar, not the presentation's)
             Scaffold(topBar = { SenkoNavigationBar(title = { Text(stringResource(R.string.deck_text_title)) },navigationIcon = {
                 SenkoCloseButton(close,Modifier.padding(start = SenkoSpace.s4),enabled = !model.busy && !composing && !leaving,description = stringResource(R.string.office_close))
             },actions = {
