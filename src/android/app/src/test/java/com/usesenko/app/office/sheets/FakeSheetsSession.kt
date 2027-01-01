@@ -302,7 +302,7 @@ class FakeSheetsSession : SheetsSession {
                 this.revision++
                 JSONObject.NULL
             }
-            "edit.clearContents", "edit.fillDown", "edit.fillRight", "edit.autoFill", "edit.fillSeries", "edit.pasteSpecial",
+            "edit.clearContents", "view.gridlines", "edit.fillDown", "edit.fillRight", "edit.autoFill", "edit.fillSeries", "edit.pasteSpecial",
             "home.insertRows", "home.insertColumns", "home.deleteRows", "home.deleteColumns",
             "data.sortAscending", "data.sortDescending", "data.filter",
             -> {

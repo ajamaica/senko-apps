@@ -189,7 +189,7 @@ class SheetsR5Test {
             assertEquals("A5, 9", waitFor(10_000) { cellText("A5")?.takeIf { it == "A5, 9" } })
             assertEquals("A3, 5", cellText("A3"))
             assertEquals("the filled range is selected: ${nameBox()}", true, nameBox()?.endsWith("A1:A5"))
-            click("sheets.undo")
+            click("office.undo")
             assertEquals("one undo step", "A5, blank", waitFor { cellText("A5")?.takeIf { it == "A5, blank" } })
         }
     }
@@ -348,13 +348,14 @@ class SheetsR5Test {
 
     private fun exports(): List<File> = OfficeExport.root(context).walkTopDown().filter { it.isFile && it.name.endsWith(".pdf") }.toList()
 
-    /** Share › Export as PDF writes the engine's PDF ("Series.pdf", pages and all) and offers it to the chooser. */
+    /** Document › Export › PDF writes the engine's PDF ("Series.pdf", pages and all) and offers it to the chooser. */
     @Test fun exportAsPdfWritesTheWorkbook() {
         val file = budget()
         val old = exports().toSet()
         open(file) {
-            click("sheets.share")
-            click("sheets.share.pdf")
+            click("office.title")
+            click("office.menu.export")
+            click("sheets.menu.pdf")
             val pdf = waitFor(20_000) { (exports() - old).firstOrNull() } ?: throw AssertionError("no PDF written")
             assertEquals("${file.nameWithoutExtension}.pdf", pdf.name)
             assertTrue(SheetsExport.isPdf(pdf.readBytes()))
@@ -364,12 +365,12 @@ class SheetsR5Test {
         }
     }
 
-    /** Share › Print hands the PDF to the system's print dialog. */
+    /** Document › Print hands the PDF to the system's print dialog. */
     @Test fun printOpensThePrintDialog() {
         val file = budget()
         open(file) {
-            click("sheets.share")
-            click("sheets.share.print")
+            click("office.title")
+            click("office.menu.print")
             val spooler = waitFor(20_000) { shell("dumpsys window displays").takeIf { it.contains("com.android.printspooler") } }
             assertNotNull("the print dialog is up", spooler)
             idle(1_500)
@@ -523,7 +524,7 @@ class SheetsR5Test {
                 setText("sheets.series.stop", "9")
                 shoot("r5c-series-$mode")
                 click("sheets.series.cancel")
-                click("sheets.share")
+                click("office.title")
                 shoot("r5c-share-$mode")
                 back()
             }

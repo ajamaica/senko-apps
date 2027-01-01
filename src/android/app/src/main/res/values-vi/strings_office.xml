@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">Đoạn văn</string>
     <string name="office_info_size">Kích thước</string>
     <string name="office_info_modified">Đã sửa đổi</string>
+    <string name="office_saved_copy">Đã lưu bản sao: %1$s</string>
     <string name="office_banner_preserved">Một số nội dung không thể sửa ở đây nhưng sẽ được giữ lại.</string>
     <string name="office_dismiss">Bỏ qua</string>
     <string name="office_format_home">Trang chủ</string>

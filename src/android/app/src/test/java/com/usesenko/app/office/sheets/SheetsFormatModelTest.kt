@@ -577,7 +577,7 @@ class SheetsFormatModelTest {
         assertEquals(SheetAction.FORMAT, model.menuItems.last().action)
         model.menuOpen = true
         model.perform(SheetAction.FORMAT)
-        assertTrue(model.formatOpen)
+        assertEquals(SHEETS_FORMAT_GROUP, model.toolGroup)
         assertFalse(model.menuOpen)
         assertTrue("nothing was sent", fake.params.none { it.first in FakeSheetsSession.FORMAT_COMMANDS })
     }

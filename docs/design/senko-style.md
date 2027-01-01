@@ -1385,7 +1385,7 @@ The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Cod
 
 ### Office app shell
 - **Use for:** the frame of a document editor in Docs, Sheets and Slides, and of any editor added after them.
-  `OfficeShell` (`src/ios/Office/Shell/`) is one container: the editor fills named slots and draws no bars of its own.
+  `OfficeShell` (`src/ios/Office/Shell/`, Android `office/shell/`) is one container: the editor fills named slots and draws no bars of its own.
   Every command has one home, the same in all three apps.
 - **Not for:** Photos, Videos and Code, which have the [Studio app shell](#studio-app-shell); Vectors and the other
   apps; or the documents list (`OfficeDocumentsView`).
@@ -1509,6 +1509,9 @@ tool groups and one optional app action at the trailing end, in `ember`.
 - The panel body is the app's content for that group. Docs' Layout tools are a section of Format.
 - Detents: a compact height of 320, the same in the three apps, and large. On a window at least 700 wide that is not
   using the ribbon, the panel is a 320 side panel.
+- On Android the sheet is drawn inside the editor's own window, with no scrim: the canvas above it stays in use. Dragging
+  its grabber or header sizes it, and down from 320 closes it, as Back does. An editor passes `onTop` in `OfficeTools` to
+  keep its selection above the sheet.
 - Slides keeps "More Tools…" at the foot of its panels only.
 
 #### Slots
@@ -1619,14 +1622,14 @@ never a Material default in its place.
 | Zoom row | `SenkoIconButton` − and + around the value | `SenkoIconButton` − and + around the value |
 | Action tiles | `SenkoActionTile` | `SenkoActionTile` |
 | Dock | `SenkoToolDock` | `SenkoToolDock` |
-| Tool panel header | `SenkoPanelHeader` with the segmented `Picker` (`SenkoSegmented`), `SenkoCloseButton` | `SenkoPanelHeader` with `SenkoPanelTabs`, `SenkoCloseButton` |
+| Tool panel header | `SenkoPanelHeader` with the segmented `Picker` (`SenkoSegmented`), `SenkoCloseButton` | `SenkoPanelTabs`, scrolling when the names need more than the row, `SenkoCloseButton` |
 | Find bar | `SenkoFindBar` | `SenkoFindBar` |
 | Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardBarContent` with `ShellKeyboardClusterView` in a UIKit input accessory | `SenkoKeyboardBar` |
 
-**Android** has the same zones and the same command homes, and its implementation follows the iOS one. It has no side
-rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them inside it.
-On the shell the title is the menu button, the ribbon sits below the title on wide, and Sheets has Rename and Delete in
-the Document menu.
+**Android** has the same zones and the same command homes. Sheets is on its `OfficeShell`; Docs and Slides follow. It has
+no side rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them
+inside it. The editor passes the form it is in (`OfficeShellRules.form`), its tool groups as `OfficeTools`, Ask Senko's
+panel in `over`, and in `beside` the padding that keeps the editor clear of that panel where it is a side column.
 
 #### How to put an editor on the shell
 1. Replace the editor's body with one `OfficeShell`. Keep the page, grid or slide as the `canvas` slot.

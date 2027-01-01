@@ -206,6 +206,10 @@ class SheetsModel(
     var saveFailed by mutableStateOf(false)
         private set
 
+    /** An edit waits for its save. */
+    var unsaved by mutableStateOf(false)
+        private set
+
     /** A passing note on the screen (4 s, as iOS's toast). */
     var toast by mutableStateOf<Int?>(null)
 
@@ -252,8 +256,8 @@ class SheetsModel(
     var cellValue by mutableStateOf<Any?>(null)
         private set
 
-    /** The phone format sheet is open (the top bar's Format, the menu's Format…). */
-    var formatOpen by mutableStateOf(false)
+    /** The tool group open in the Office shell's panel (the dock, the context menu's Format…); null: none. */
+    var toolGroup by mutableStateOf<String?>(null)
 
     /** Phones show Format… in the context menu (wide windows have the ribbon). Set by the screen. */
     var formatInMenu by mutableStateOf(false)
@@ -329,7 +333,7 @@ class SheetsModel(
     private var diskRevision = 0L
     private val lane = Mutex()
     private val tiles = SheetTiles()
-    private val saver = SheetSaver(saveScope) { writeFile() }
+    private val saver = SheetSaver(saveScope, onDirty = { unsaved = it }) { writeFile() }
     private var window = Window(0..0, 0..0, 0, 0)
     private var fetching: Job? = null
     private var contentJob: Job? = null
@@ -872,7 +876,7 @@ class SheetsModel(
             SheetAction.SORT_ASCENDING -> ask { send(sort("data.sortAscending")) }
             SheetAction.SORT_DESCENDING -> ask { send(sort("data.sortDescending")) }
             SheetAction.FILTER -> ask { send(filter()) }
-            SheetAction.FORMAT -> if (editable) formatOpen = true
+            SheetAction.FORMAT -> if (editable) toolGroup = SHEETS_FORMAT_GROUP
             SheetAction.ASK -> requestAsk()
             SheetAction.INSERT_CHART -> openInsertChart()
             SheetAction.INSERT_PIVOT -> insertPivot()
@@ -1620,12 +1624,15 @@ class SheetsModel(
 
     /** The saver's write: the workbook's bytes from the lane, then an atomic overwrite of the file. */
     private suspend fun writeFile(): Boolean {
+        if (deleted) return true
         return try {
             val format = SheetFiles.saveFormat(file)
             val (saved, at) = engine { s -> s.save(format) to revision } ?: return false
             // The file lock and the revision on disk (final review I1): an agent edit writes newer bytes in the lane, so a
             // save of an older revision still in flight never lands over them afterwards.
             fileLock.withLock {
+                // Deleted while this save waited: nothing brings the file back.
+                if (deleted) return true
                 if (at >= diskRevision) {
                     val old = file
                     if (SheetFiles.isXls(old.name)) {
@@ -1634,8 +1641,7 @@ class SheetsModel(
                         val created = withContext(Dispatchers.IO) {
                             store.create(SheetFiles.xlsxTitle(old), saved.bytes, "xlsx").also { SheetsDocumentId.transfer(old, it) }
                         }
-                        file = created
-                        onFileMoved(old, created)
+                        moved(created)
                     } else {
                         // The replace drops the file's attributes: its Ask Senko id goes back on.
                         withContext(Dispatchers.IO) { SheetsDocumentId.keeping(file) { store.overwrite(file, saved.bytes) } }
@@ -1726,6 +1732,99 @@ class SheetsModel(
             null
         }
     }
+
+    // The file (the Office shell's menu)
+
+    /** The spreadsheet was deleted from its menu: nothing writes the file again, and the screen closes. */
+    var deleted by mutableStateOf(false)
+        private set
+
+    /** Counts the names [rename] couldn't give ([com.usesenko.app.ui.shell.ShellMenu.renamesRefused]). */
+    var renamesRefused by mutableIntStateOf(0)
+        private set
+
+    /** This screen may rename and delete the file: it is open here to edit. */
+    val ownsFile: Boolean get() = phase == Phase.Ready && readOnly == null && !closed && !deleted
+
+    private fun moved(to: File) {
+        val old = file
+        file = to
+        // A screen that has closed gave its file back already.
+        if (!closed) onFileMoved(old, to)
+    }
+
+    /** Ask Senko's message holds the workbook: a note says so, and the file stays as it is. */
+    private fun heldByAsk(): Boolean = askHolding.also { if (it) note(R.string.office_ask_busy) }
+
+    /**
+     * Renames the file; the screen goes on saving to its new name. It waits its turn in [lane] and [fileLock], so no save
+     * or agent edit is between reading the name and writing to it.
+     */
+    fun rename(title: String) {
+        if (!ownsFile || heldByAsk()) {
+            renamesRefused++
+            return
+        }
+        val job = saveScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            lane.withLock {
+                fileLock.withLock {
+                    if (deleted) return@launch
+                    val renamed = try {
+                        withContext(Dispatchers.IO) { store.rename(file, title) }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "rename failed: ${e.javaClass.simpleName}")
+                        alert = Alert(R.string.office_error_rename_failed, null)
+                        null
+                    }
+                    if (renamed == null || renamed.name == file.name) renamesRefused++ else moved(renamed)
+                }
+            }
+        }
+        SheetsSaves.track(file, job)
+    }
+
+    /** Commits a draft and saves. False when something is unsaved, or the draft waits for U-3's answer. */
+    suspend fun settleFile(): Boolean {
+        if (editing) commit(Move.NONE)
+        if (prompting) return false
+        return flush().also { if (!it) alert = Alert(R.string.sheets_share_unsaved, null) }
+    }
+
+    /** Copy: the saved file duplicated beside this one. This one stays open, and a note names the copy. */
+    suspend fun duplicate(): File? {
+        if (phase != Phase.Ready || deleted || heldByAsk() || !settleFile()) return null
+        return try {
+            val copy = fileLock.withLock { withContext(Dispatchers.IO) { store.duplicate(file) } }
+            toolNote = ToolNote(R.string.office_saved_copy, copy.nameWithoutExtension)
+            copy
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "duplicate failed: ${e.javaClass.simpleName}")
+            alert = Alert(R.string.sheets_error_copy, null)
+            null
+        }
+    }
+
+    /** Deletes the file once the user confirmed. Nothing is saved afterwards. True when it is gone. */
+    suspend fun delete(): Boolean {
+        if (!ownsFile || heldByAsk()) return false
+        return lane.withLock {
+            fileLock.withLock {
+                try {
+                    withContext(NonCancellable + Dispatchers.IO) { store.delete(file) }
+                    deleted = true
+                } catch (e: Exception) {
+                    Log.w(TAG, "delete failed: ${e.javaClass.simpleName}")
+                    alert = Alert(R.string.office_error_delete_failed, null)
+                }
+                deleted
+            }
+        }
+    }
+
+    /** Gridlines are the sheet's own setting: saved with it, and one undo step. */
+    fun setGridlines(on: Boolean) = ask { send(SheetsCommand("view.gridlines", JSONObject().put("on", on))) }
 
     /** A PDF is being made (Share › Export as PDF, Print): the menu's items wait. */
     var exporting by mutableStateOf(false)
@@ -2557,7 +2656,7 @@ class SheetsModel(
      */
     override suspend fun agentEdit(batch: String, expected: Long?): SheetsAgentEdits.Outcome {
         // A screen that is opening, closing or read-only has no workbook to share: as iOS (final review M3).
-        if (closed || closing || phase != Phase.Ready || readOnly != null) throw SheetsAgentFailure("engine", SheetsAgent.CLOSED_MESSAGE)
+        if (closed || closing || deleted || phase != Phase.Ready || readOnly != null) throw SheetsAgentFailure("engine", SheetsAgent.CLOSED_MESSAGE)
         // An .xls is never written in place: the agent's live write would replace it (R5 wave 2).
         if (xlsSource != null) throw SheetsAgentFailure("permission", SheetsAgent.XLS_MESSAGE)
         if (dropped.isNotEmpty() && !consented) throw SheetsAgentFailure("permission", SheetsAgent.U3_MESSAGE)
@@ -2572,7 +2671,7 @@ class SheetsModel(
         val outcome = lane.withLock {
             // Once the lane is held the edit runs to the end, its refresh included, whoever cancels (final review I4).
             withContext(NonCancellable) {
-                val s = session ?: throw SheetsAgentFailure("engine", SheetsAgent.CLOSED_MESSAGE)
+                val s = session?.takeIf { !deleted } ?: throw SheetsAgentFailure("engine", SheetsAgent.CLOSED_MESSAGE)
                 // Again: the draft just committed, or another change of the user's, moved the revision since the check.
                 if (expected != null && expected != revision) throw SheetsAgentFailure("stale", SheetsAgent.staleMessage(expected, revision))
                 val out = SheetsAgentEdits.live(

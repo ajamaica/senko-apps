@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">段落數</string>
     <string name="office_info_size">大小</string>
     <string name="office_info_modified">修改時間</string>
+    <string name="office_saved_copy">已儲存副本：%1$s</string>
     <string name="office_banner_preserved">部分內容無法在此編輯，但會保留下來。</string>
     <string name="office_dismiss">關閉</string>
     <string name="office_format_home">常用</string>

@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">Paragrafe</string>
     <string name="office_info_size">Dimensiune</string>
     <string name="office_info_modified">Modificat</string>
+    <string name="office_saved_copy">Copie salvată: %1$s</string>
     <string name="office_banner_preserved">O parte din conținut nu poate fi editată aici, dar va fi păstrată.</string>
     <string name="office_dismiss">Închide</string>
     <string name="office_format_home">Pornire</string>

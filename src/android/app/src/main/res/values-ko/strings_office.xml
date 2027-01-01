@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">단락 수</string>
     <string name="office_info_size">크기</string>
     <string name="office_info_modified">수정일</string>
+    <string name="office_saved_copy">사본 저장됨: %1$s</string>
     <string name="office_banner_preserved">일부 콘텐츠는 여기서 편집할 수 없지만 유지됩니다.</string>
     <string name="office_dismiss">닫기</string>
     <string name="office_format_home">홈</string>

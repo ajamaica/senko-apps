@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">Абзаци</string>
     <string name="office_info_size">Розмір</string>
     <string name="office_info_modified">Змінено</string>
+    <string name="office_saved_copy">Копію збережено: %1$s</string>
     <string name="office_banner_preserved">Частину вмісту тут не можна редагувати, але її буде збережено.</string>
     <string name="office_dismiss">Закрити</string>
     <string name="office_format_home">Головна</string>

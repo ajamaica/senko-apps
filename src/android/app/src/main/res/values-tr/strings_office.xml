@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">Paragraf</string>
     <string name="office_info_size">Boyut</string>
     <string name="office_info_modified">Değiştirilme</string>
+    <string name="office_saved_copy">Kopya kaydedildi: %1$s</string>
     <string name="office_banner_preserved">Bazı içerikler burada düzenlenemez ancak korunur.</string>
     <string name="office_dismiss">Kapat</string>
     <string name="office_format_home">Giriş</string>

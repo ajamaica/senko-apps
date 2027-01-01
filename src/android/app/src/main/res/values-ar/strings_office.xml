@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">الفقرات</string>
     <string name="office_info_size">الحجم</string>
     <string name="office_info_modified">تاريخ التعديل</string>
+    <string name="office_saved_copy">تم حفظ نسخة: %1$s</string>
     <string name="office_banner_preserved">لا يمكن تعديل بعض المحتوى هنا، لكن سيتم الاحتفاظ به.</string>
     <string name="office_dismiss">إغلاق</string>
     <string name="office_format_home">الرئيسية</string>

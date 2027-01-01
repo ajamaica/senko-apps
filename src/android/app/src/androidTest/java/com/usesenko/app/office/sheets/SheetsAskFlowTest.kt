@@ -262,7 +262,7 @@ class SheetsAskFlowTest {
     }
 
     private fun holdTheSheet() {
-        click("sheets.ask")
+        click("office.ask")
         waitForChat()
         send("Fill C1 and C2")
         waitFor(30_000) { true.takeIf { model.askHolding && answering && cellText("C2")?.contains("two") == true } }
@@ -286,11 +286,11 @@ class SheetsAskFlowTest {
         assertNotNull("the menu puts the selection on the chip", node("sheets.ask.chip"))
         assertTrue(panel.host!!.state.chip.value!!.label.endsWith("B1:B2"))
         assertTrue(panel.host!!.state.contextLine.value.endsWith("B1:B2"))
-        // The editor's Done and the panel's Minimize are told apart (ruling R5), each a 48 dp target.
-        assertEquals(context.getString(R.string.office_done), label("sheets.back"))
+        // The editor's Close and the panel's Minimize are told apart (ruling R5), each a 48 dp target.
+        assertEquals(context.getString(R.string.office_close), label("office.close"))
         assertEquals(context.getString(R.string.editor_chat_minimize), label("sheets.ask.minimize"))
         assertTrue("Minimize is a 48 dp target", heightDp("sheets.ask.minimize") >= 47.5f)
-        assertTrue("Done is a 48 dp target", heightDp("sheets.back") >= 47.5f)
+        assertTrue("Close is a 48 dp target", heightDp("office.close") >= 47.5f)
 
         askAndWait("Add a total under these")
         assertNotNull("B3 shows 30", waitFor(10_000) { cellText("B3")?.takeIf { it.startsWith("B3, 30") } })
@@ -298,7 +298,7 @@ class SheetsAskFlowTest {
         assertEquals("the panel collapsed while Senko edited", context.getString(R.string.editor_chat_collapsed), detent())
         assertNull("the panel's own edit has no note: its Undo is in the panel", model.senkoEdit)
         assertNull(node("sheets.senko.note"))
-        assertNotNull("the editor's bar stays reachable", node("sheets.share"))
+        assertNotNull("the editor's bar stays reachable", node("office.title"))
 
         click("sheets.ask.expand")
         waitFor(10_000) { node("sheets.ask.undo") } ?: throw AssertionError("no Undo")
@@ -313,7 +313,7 @@ class SheetsAskFlowTest {
         assertEquals("the chat screen's active chat is untouched", savedActive, ChatViewModelStore.activeSessionId)
 
         // Reopened from the formula bar: the same chat. At half the earlier exchange is folded behind the Earlier pill.
-        click("sheets.ask")
+        click("office.ask")
         waitForChat()
         assertNull("the formula bar opens it with no chip", node("sheets.ask.chip"))
         click(waitFor(10_000) { "sheets.ask.earlier".takeIf { node(it) != null } } ?: throw AssertionError("no Earlier pill"))
@@ -329,15 +329,15 @@ class SheetsAskFlowTest {
         assertTrue("the file follows the Undo", stored(file, "B3").isNullOrEmpty())
     }
 
-    /** The lock blocks only the user's edits: Share, the selection and Ask stay; Undo and the formula bar wait. */
+    /** The lock blocks only the user's edits: the Document menu, the selection and Ask stay; Undo and the formula bar wait. */
     @Test fun whileSenkoHoldsTheSheetOnlyEditsWait() {
         val file = workbook("Ask lock.xlsx")
         launch(file, holdScript)
         holdTheSheet()
         assertFalse(model.editable)
-        assertTrue("Share stays", node("sheets.share")!!.isEnabled)
-        assertFalse("Undo waits", node("sheets.undo")!!.isEnabled)
-        assertTrue("Done stays", node("sheets.back")!!.isEnabled)
+        assertTrue("the Document menu stays", node("office.title")!!.isEnabled)
+        assertFalse("Undo waits", node("office.undo")!!.isEnabled)
+        assertTrue("Close stays", node("office.close")!!.isEnabled)
         click("sheets.cell.E3")
         assertNotNull("selecting still works (name box ${nameBox()})", waitFor { nameBox()?.takeIf { it.endsWith("E3") } })
         assertNotNull("Stop is on screen", node("sheets.ask.stop"))
@@ -379,7 +379,7 @@ class SheetsAskFlowTest {
         val file = workbook("Ask done.xlsx")
         launch(file, holdScript)
         holdTheSheet()
-        click("sheets.back")
+        click("office.close")
         waitFor(20_000) { true.takeIf { scenario!!.state == Lifecycle.State.DESTROYED } } ?: throw AssertionError("the screen never closed")
         scenario = null
         idle(1500)
@@ -414,7 +414,7 @@ class SheetsAskFlowTest {
         }
         val host = panel.host
         assertNotNull("the host stays for the reopened panel", host)
-        click("sheets.ask")
+        click("office.ask")
         waitForChat()
         assertTrue("the reopened panel offers the message's Undo", panel.host === host && host!!.canUndo)
     }
@@ -444,8 +444,8 @@ class SheetsAskFlowTest {
         val column = bounds("sheets.ask.panel")
         val grid = bounds("sheets.grid")
         assertTrue("beside the grid on the trailing edge: $column $grid", grid.right <= column.left + 2)
-        assertNotNull("the bar stays reachable", node("sheets.back"))
-        assertNotNull(node("sheets.share"))
+        assertNotNull("the bar stays reachable", node("office.close"))
+        assertNotNull(node("office.title"))
         theGridIgnoresThePanelsKeyboard()
     }
 
@@ -469,7 +469,7 @@ class SheetsAskFlowTest {
         hinge!!
         val rtl = onActivity { it.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL }
         click("sheets.cell.B3")
-        click(if (node("sheets.ribbon.ask") != null) "sheets.ribbon.ask" else "sheets.ask")
+        click(if (node("sheets.ribbon.ask") != null) "sheets.ribbon.ask" else "office.ask")
         waitForChat()
         idle(800)
         val panel = bounds("sheets.ask.panel")
@@ -491,7 +491,7 @@ class SheetsAskFlowTest {
         idle(2500)
         val file = workbook("Ask large.xlsx")
         launch(file, sumScript)
-        click("sheets.ask")
+        click("office.ask")
         waitForChat()
         node("sheets.ask.field")!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         val decor = onActivity { it.window.decorView }
@@ -525,7 +525,7 @@ class SheetsAskFlowTest {
         assertEquals("the attribute holds the id", id, raw.getOrNull())
         assertTrue("not the name-derived fallback", id != SheetsDocumentId.nameId(file))
         launch(file, sumScript)
-        click("sheets.ask")
+        click("office.ask")
         waitForChat()
         askAndWait("Add a total")
         assertNotNull(waitFor(10_000) { cellText("B3")?.takeIf { it.startsWith("B3, 30") } })
@@ -562,7 +562,7 @@ class SheetsAskFlowTest {
         ids += SheetsDocumentId.id(file)
         scenario = ActivityScenario.launch(SheetsActivity.intent(context, file))
         waitFor(15_000) { node("sheets.grid") } ?: throw AssertionError("the Sheets screen never showed")
-        click("sheets.ask")
+        click("office.ask")
         waitForChat()
         send("Add a total")
         waitFor(10_000) { node("sheets.ask.settings") } ?: throw AssertionError("no Open AI Settings")
