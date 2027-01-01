@@ -40,6 +40,18 @@ final class IdentityPictureCropTests: XCTestCase {
         XCTAssertEqual(frame.minY, 50 - 125 * IdentityPictureCrop.focus[5], accuracy: 0.001)
     }
 
+    func testThePictureBoxTakesTheRoomItIsOfferedBetweenItsWidestAndTallestShape() {
+        // 300 wide: 150 tall at the widest shape, 200 at the tallest.
+        let shapes = IdentityPictureCrop.tallShape...IdentityPictureCrop.shape
+        XCTAssertEqual(IdentityPictureCrop.height(forWidth: 300, offered: nil, shapes: shapes), 150)
+        XCTAssertEqual(IdentityPictureCrop.height(forWidth: 300, offered: 90, shapes: shapes), 150)
+        XCTAssertEqual(IdentityPictureCrop.height(forWidth: 300, offered: 180, shapes: shapes), 180)
+        XCTAssertEqual(IdentityPictureCrop.height(forWidth: 300, offered: .infinity, shapes: shapes), 200)
+        // Side by side the box stays square whatever it is offered.
+        let square = IdentityPictureCrop.pairedShape...IdentityPictureCrop.pairedShape
+        XCTAssertEqual(IdentityPictureCrop.height(forWidth: 120, offered: 400, shapes: square), 120)
+    }
+
     func testEachOfTheSixPicturesIsBundledWithAFocusInsideIt() {
         XCTAssertEqual(IdentityPictureCrop.focus.count, 6)
         XCTAssertTrue(IdentityPictureCrop.focus.allSatisfy { $0 > 0 && $0 < 1 })

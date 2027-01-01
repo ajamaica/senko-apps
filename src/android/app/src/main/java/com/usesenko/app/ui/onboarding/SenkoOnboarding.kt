@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -103,9 +106,10 @@ fun SenkoOnboarding(onDone: () -> Unit) {
     ) { padding ->
         AnimatedContent(targetState = step, modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
             transitionSpec = { com.usesenko.app.ui.theme.SenkoMotion.fadeIn(duration) togetherWith com.usesenko.app.ui.theme.SenkoMotion.fadeOut(duration) }, label = "Onboarding page") { page ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                // At least as tall as the window, so the page knows how much room its two cards have.
+                IdentityPage(Modifier.widthIn(max = 600.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight).padding(horizontal = 28.dp, vertical = 20.dp)) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(when (page) {
                             0 -> R.string.identity_intro_title_idea
@@ -119,20 +123,41 @@ fun SenkoOnboarding(onDone: () -> Unit) {
                             else -> R.string.kyoto_intro_subtitle_plan
                         }), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Start, color = colors.onSurfaceVariant)
                     }
-                    key(page) { IdentityScene(page) }
-
+                    key(page) {
+                        IdentityReveal { IdentityExample(page * 2) }
+                        IdentityReveal(delayMs = 120) { IdentityExample(page * 2 + 1) }
+                    }
                 }
             }
         }
     }
 }
 
-/** Labelled examples only: these do not execute tasks or imply live progress. */
+/**
+ * One introduction page: the headline, then its two example cards. The cards are labelled examples only: they do not
+ * execute tasks or imply live progress. Both get the same share of the height the window has left, so their pictures
+ * grow from the widest shape toward the tallest where there is room, and the page scrolls at the widest where there
+ * is none.
+ */
 @Composable
-private fun IdentityScene(page: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        IdentityReveal { IdentityExample(page * 2) }
-        IdentityReveal(delayMs = 120) { IdentityExample(page * 2 + 1) }
+private fun IdentityPage(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val (headline, first, second) = measurables
+        val width = constraints.maxWidth
+        val title = headline.measure(Constraints.fixedWidth(width))
+        val below = SenkoSpace.s24.roundToPx()
+        val between = SenkoSpace.s14.roundToPx()
+        val room = (constraints.minHeight - title.height - below - between) / 2
+        val shortest = maxOf(first.minIntrinsicHeight(width), second.minIntrinsicHeight(width))
+        val card = Constraints(minWidth = width, maxWidth = width, maxHeight = maxOf(room, shortest))
+        val top = first.measure(card)
+        val bottom = second.measure(card)
+        val height = title.height + below + top.height + between + bottom.height
+        layout(width, maxOf(height, constraints.minHeight)) {
+            title.placeRelative(0, 0)
+            top.placeRelative(0, title.height + below)
+            bottom.placeRelative(0, title.height + below + top.height + between)
+        }
     }
 }
 
@@ -150,11 +175,11 @@ private fun IdentityExample(kind: Int) {
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
             }
             // A still photograph of a paper model, the one the website shows for the same example: only the card
-            // around it enters. Both pictures of a page share one shape, so the cards match at any width.
+            // around it enters. Both pictures of a page get the same box, so the cards match at any width.
             // The paper is light in both appearances; on the dark surfaces it takes the scrim so it does not glare.
             val dim = if (com.usesenko.app.ui.theme.LocalChatPalette.current.isDark) com.usesenko.app.ui.theme.LocalSenkoPalette.current.scrim else null
             Image(painterResource(IdentityPictures[kind]), null,
-                Modifier.fillMaxWidth().aspectRatio(IDENTITY_PICTURE_SHAPE).clip(RoundedCornerShape(SenkoRadius.sm))
+                Modifier.fillMaxWidth().identityPictureBox().clip(RoundedCornerShape(SenkoRadius.sm))
                     .drawWithContent { drawContent(); if (dim != null) drawRect(dim) }.clearAndSetSemantics {},
                 alignment = IdentityPictureCrop(IdentityPictureFocus[kind]), contentScale = ContentScale.Crop)
         }
@@ -164,8 +189,26 @@ private fun IdentityExample(kind: Int) {
 private val IdentityPictures = listOf(R.drawable.onboarding_sheets, R.drawable.onboarding_docs, R.drawable.onboarding_photos,
     R.drawable.onboarding_slides, R.drawable.onboarding_websites, R.drawable.onboarding_organize)
 
-/** Width over height of the picture box. */
+/** Width over height of the picture box at its widest, where the page is short of room. Matches the approved mock. */
 internal const val IDENTITY_PICTURE_SHAPE = 2f
+
+/** The same at its tallest, where the page has room: at this shape every model shows whole. */
+internal const val IDENTITY_PICTURE_TALL_SHAPE = 1.5f
+
+/** The picture box's height for its width: what it is [offered], kept between the widest and the tallest shape. */
+internal fun identityPictureHeight(width: Int, offered: Int?): Int {
+    val shortest = (width / IDENTITY_PICTURE_SHAPE).roundToInt()
+    val tallest = (width / IDENTITY_PICTURE_TALL_SHAPE).roundToInt()
+    return (offered ?: shortest).coerceIn(shortest, tallest)
+}
+
+/** Sizes a picture to [identityPictureHeight]; unbounded, and for its card's smallest height, that is the widest shape. */
+private fun Modifier.identityPictureBox() = layout { measurable, constraints ->
+    val width = constraints.maxWidth
+    val height = identityPictureHeight(width, constraints.maxHeight.takeIf { constraints.hasBoundedHeight })
+    val picture = measurable.measure(Constraints.fixed(width, height))
+    layout(width, height) { picture.place(0, 0) }
+}
 
 /**
  * The model's vertical centre in each picture, as a share of the picture's height from the top, in the order Sheets,

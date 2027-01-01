@@ -79,12 +79,14 @@ They are the six pictures the website shows for the same names. The three pages,
 every string, Skip, Back, progress, the final action, completion persistence and
 the card surfaces are unchanged.
 
-- **Picture box.** Both cards of a page now have the same picture box, twice as
-  wide as it is tall (145 points high on a 390-point phone; the drawings were 150
-  and 70). The box has a shape rather than a fixed height so a tablet shows the
-  same crop as a phone. Two equal cards are taller than the old pair, so a page
-  can run past the pinned controls on a short phone; the content scrolls above
-  them, as before.
+- **Picture box.** Both cards of a page have the same picture box. It is as wide
+  as its card and at least half as tall as it is wide (145 points high on a
+  390-point phone; the drawings were 150 and 70), which is the approved mock.
+  Where the window has room left under the cards, the two boxes share it and
+  grow up to two thirds as tall as they are wide, the shape at which every
+  model shows whole. Where it has none, the boxes stay at the mock's shape and
+  the page scrolls above the pinned controls, as before. iOS:
+  `IdentityPictureBox`. Android: `IdentityPage` and `identityPictureHeight`.
 - **Crop.** Each picture fills its box and is cropped around its model, not the
   middle of the file. The model's vertical centre, in pixels from the top of the
   1000×1250 source: Sheets 624, Docs 577, Photos 593, Slides 624, Websites 672,
@@ -110,10 +112,10 @@ the card surfaces are unchanged.
   above the default keep the stacked cards, which scroll
   (`SenkoIntroduction.pairsExamples`).
 
-At this shape the tallest models run past the picture's edge: the title bar of
-the Websites window, and the rings and checklist of the Organize calendar. The
-approved mock shows the same. Showing every model whole needs a box about three
-wide to two tall.
+At the mock's shape the tallest models run past the picture's edge: the title
+bar of the Websites window, and the rings and checklist of the Organize
+calendar. That is why the box grows where it can. On a 411 by 914 dp phone
+every page has the room, so all six models show whole without scrolling.
 
 Validation, 2027-01-01:
 
@@ -126,6 +128,12 @@ Validation, 2027-01-01:
   Japanese), on the iPhone Duo's outer display in light, and completion again in
   dark. The stacked layout was seen there only at the largest text size. The
   Duo's inner display, an ordinary iPhone and an iPad were not checked.
+- The growing picture box: on Android, a 1080×2400 phone (all three pages, both
+  models whole, nothing scrolls), a 360 dp wide phone at 1.5× text and a wide
+  short window (the mock's shape, scrolling), and an 800 dp wide tablet (the
+  tallest shape). On iOS the stacked page was laid out in a hosted window at
+  430×932, 390×844 and 390×560 points on the Duo simulator: the first two fill
+  the window without scrolling, the last scrolls to its end.
 - `scripts/style/check_style.py` passes.
 
 The onboarding captures under [Review captures](#review-captures) were replaced
