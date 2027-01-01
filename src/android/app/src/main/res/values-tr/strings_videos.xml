@@ -23,8 +23,6 @@
     <string name="videos_just_now">az önce</string>
     <string name="videos_undo">Geri al</string>
     <string name="videos_redo">Yinele</string>
-    <string name="videos_share">Paylaş</string>
-    <string name="videos_video_actions">Video eylemleri</string>
     <string name="videos_share_video">Videoyu paylaş</string>
     <string name="videos_share_send">Paylaş</string>
     <string name="videos_save_to_files">Dosyalar\'a Kaydet</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Video dışa aktarmak için bir klip ekleyin</string>
     <string name="videos_share_no_app">Bu dosyayı paylaşabilecek uygulama yok.</string>
     <string name="videos_menu_settings">Proje ayarları…</string>
-    <string name="videos_menu_mixer">Ses mikseri</string>
     <string name="videos_menu_tools">Düzenleme araçları</string>
     <string name="videos_menu_relink">Medyayı yeniden bağla (%1$d)</string>
-    <string name="videos_menu_delete">Videoyu sil…</string>
-    <string name="videos_rename_title">Videoyu yeniden adlandır</string>
-    <string name="videos_rename_field">Ad</string>
     <string name="videos_delete_title">Video silinsin mi?</string>
     <string name="videos_delete_message">“%1$s” ve içe aktarılan medyası silinecek. Bu işlem geri alınamaz.</string>
     <string name="videos_delete">Sil</string>
@@ -1450,7 +1444,6 @@
     <string name="videos_fx_path_points">Yol noktaları</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Düzenleme araçlarına dön</string>
     <string name="videos_tools_playback">Kayıttan Yürütme</string>
     <string name="videos_tools_gpu">Hızlandırılmış işleme</string>
     <string name="videos_tools_color_delivery">Renk ve teslim</string>
@@ -1577,6 +1570,7 @@
     <string name="videos_err_hdr_space">HDR dışa aktarmadan önce bir HDR çalışma alanı seçin.</string>
     <string name="videos_err_gpu">Hızlandırılmış işleme bu cihazda kullanılamıyor.</string>
     <string name="videos_err_engine">Video motoru bu işlemi tamamlayamadı.</string>
+    <string name="videos_still_working">Videolar hâlâ çalışıyor. Birazdan yeniden deneyin.</string>
     <string name="videos_err_update">Bu video güncellenemedi.</string>
     <string name="videos_err_engine_missing">Bu derlemede video motoru yok: %1$s</string>
     <string name="videos_err_close_first">Silmeden önce bu projeyi kapatın.</string>

@@ -1025,7 +1025,7 @@ over; the Project 3 clean-up moved their call sites onto it.
   whole content (a format code).
 - **Not for:** detailed consent (a sheet) or a note that needs no answer (`SenkoPassingNote`). **Replaces:**
   Android raw `AlertDialog`, `SenkoAlertDialog` and its `DialogTextField` (both removed; a dialog's field is a
-  `SenkoField`), the editor kit's `EditorRenameDialog`, Slides deck dialogs.
+  `SenkoField`), the editor kit's `EditorRenameDialog` (removed), Slides deck dialogs.
 
 ### SenkoDialogCard (Android)
 - **Use for:** a `SenkoDialog`'s card for a caller that places the window itself (Slides' hinge-safe dialog
@@ -1928,7 +1928,7 @@ above the tool strip. It never covers the stage, the stage bar or the rail.
 - It fades in place and does not slide, so a button never moves under a finger.
 - Tapping the selected tool again, or the close button, closes it.
 - On wide its content shows in the inspector (Properties). Videos' landscape form has no room for a panel and keeps
-  sheets.
+  sheets on iOS; on Android the panel has the timeline's place.
 - Sheets are for libraries and for forms about the whole project: the media and photo pickers, colour pickers, Image
   Size, Project settings, rename and delete confirmations, Code's Go to file and Command palette.
 
@@ -2136,12 +2136,14 @@ only for an action.
 | Inspector tabs | `EditorPanelTabs` | `SenkoPanelTabs` |
 | Hairline beside the rail | `screenRightAlignment(in:)` from the direction helpers | no rail |
 
-**Android** has the same zones and the same command homes. Photos is on its `StudioShell` (package `ui/shell/studio`);
-Videos and Code move onto it one at a time. It has no side rail, so the forms are `Compact`, `Wide`, `Landscape` and
+**Android** has the same zones and the same command homes. Photos and Videos are on its `StudioShell` (package
+`ui/shell/studio`); Code moves onto it next. It has no side rail, so the forms are `Compact`, `Wide`, `Landscape` and
 `Tabletop`, and on a hinge each app keeps its current fold handling. The app passes the window's `insets` for the
 edges it touches, and draws Ask Senko's panel in `over`; while that sheet covers the strip, Back is the sheet's and a
-panel under it stays. A command's settings (Photos) are the panel's, or Properties' on wide, held in the app's model;
-Undo, Redo and History wait while they are open, and the tools once they hold a change. The system's share sheet has
+panel under it stays. A command's settings are the panel's, or Properties' on wide, held in the app's model.
+Undo, Redo and History wait while Photos' are open, and the tools once they hold a change; in Videos all of them wait
+only once the form holds a change, as on iOS. In Videos' landscape form the panel has the timeline's place beside the
+monitor, where iOS has a sheet; the app draws it there, in the `workspace` slot. The system's share sheet has
 no way to save a file, so an Export row of Photos asks: Save to Files or Share. The inspector is drawn on wide only,
 so what it must keep when the window folds lives in the app's model.
 
@@ -2172,7 +2174,7 @@ so what it must keep when the window folds lives in the app's model.
 
 The style check (`studio-shell`) refuses `sideRailActions`, `ToolbarItem`, `SenkoModeControl` and `SenkoToolStrip` in the
 editors' files, which it lists by name; on Android, in the files of the editors that have moved, `SenkoNavigationBar`,
-`SenkoEditorTitleButton`, `SenkoToolStrip`, `EditorHeaderCapsule` and Material's app bars. A sheet of the editor's own keeps its navigation bar's buttons with a marker that
+`SenkoEditorTitleButton`, `SenkoToolStrip` and Material's app bars. A sheet of the editor's own keeps its navigation bar's buttons with a marker that
 says so.
 
 ### iPhone Duo side rail (iOS)
@@ -2363,8 +2365,8 @@ own style is `.plain`; use `.buttonStyle(.senkoCircle)`, or `SenkoCircleButton`.
 button or given through a helper, a ternary or a variable, `PlainButtonStyle.plain`, a qualified `SwiftUI.Button`, and a
 label built by a helper are not seen), `studio-shell` (iOS: `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(`,
 `SenkoModeControl(` or `SenkoToolStrip(` in an editor's file of Photos, Videos or Code; Android:
-`SenkoNavigationBar(`, `SenkoEditorTitleButton(`, `SenkoToolStrip(`, `EditorHeaderCapsule(` or a Material app bar in
-Photos' editor; the checker lists the files),
+`SenkoNavigationBar(`, `SenkoEditorTitleButton(`, `SenkoToolStrip(` or a Material app bar in
+Photos' or Videos' editor; the checker lists the files),
 `bad-marker` (a marker that is not valid) and `padding` (off the space scale;
 report only, with `--report-padding`). The glyph-size rule reads a call across lines to its closing parenthesis; a marker on the
 call's first line or on the size's own line excuses it. The exact patterns are in

@@ -23,8 +23,6 @@
     <string name="videos_just_now">gerade eben</string>
     <string name="videos_undo">Widerrufen</string>
     <string name="videos_redo">Wiederherstellen</string>
-    <string name="videos_share">Teilen</string>
-    <string name="videos_video_actions">Videoaktionen</string>
     <string name="videos_share_video">Video teilen</string>
     <string name="videos_share_send">Teilen</string>
     <string name="videos_save_to_files">In Dateien sichern</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Füge einen Clip hinzu, um ein Video zu exportieren</string>
     <string name="videos_share_no_app">Keine App kann diese Datei teilen.</string>
     <string name="videos_menu_settings">Projekteinstellungen …</string>
-    <string name="videos_menu_mixer">Audiomixer</string>
     <string name="videos_menu_tools">Werkzeuge</string>
     <string name="videos_menu_relink">Medien neu verknüpfen (%1$d)</string>
-    <string name="videos_menu_delete">Video löschen …</string>
-    <string name="videos_rename_title">Video umbenennen</string>
-    <string name="videos_rename_field">Name</string>
     <string name="videos_delete_title">Video löschen?</string>
     <string name="videos_delete_message">„%1$s“ und die importierten Medien werden gelöscht. Dies kann nicht widerrufen werden.</string>
     <string name="videos_delete">Löschen</string>
@@ -1450,7 +1444,6 @@
     <string name="videos_fx_path_points">Pfadpunkte</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Zurück zu den Werkzeugen</string>
     <string name="videos_tools_playback">Wiedergabe</string>
     <string name="videos_tools_gpu">Beschleunigtes Rendern</string>
     <string name="videos_tools_color_delivery">Farbe und Ausgabe</string>
@@ -1577,6 +1570,7 @@
     <string name="videos_err_hdr_space">Wähle vor dem HDR-Export einen HDR-Arbeitsfarbraum.</string>
     <string name="videos_err_gpu">Beschleunigtes Rendern ist auf diesem Gerät nicht verfügbar.</string>
     <string name="videos_err_engine">Die Video-Engine konnte diesen Vorgang nicht abschließen.</string>
+    <string name="videos_still_working">Videos arbeitet noch. Versuche es gleich noch einmal.</string>
     <string name="videos_err_update">Dieses Video konnte nicht aktualisiert werden.</string>
     <string name="videos_err_engine_missing">Die Video-Engine fehlt in diesem Build: %1$s</string>
     <string name="videos_err_close_first">Schließe dieses Projekt, bevor du es löschst.</string>

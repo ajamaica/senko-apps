@@ -23,8 +23,6 @@
     <string name="videos_just_now">sebentar tadi</string>
     <string name="videos_undo">Buat asal</string>
     <string name="videos_redo">Buat semula</string>
-    <string name="videos_share">Kongsi</string>
-    <string name="videos_video_actions">Tindakan video</string>
     <string name="videos_share_video">Kongsi video</string>
     <string name="videos_share_send">Kongsi</string>
     <string name="videos_save_to_files">Simpan ke Fail</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Tambah klip untuk mengeksport video</string>
     <string name="videos_share_no_app">Tiada apl boleh berkongsi fail ini.</string>
     <string name="videos_menu_settings">Tetapan projek…</string>
-    <string name="videos_menu_mixer">Pengadun audio</string>
     <string name="videos_menu_tools">Alat penyuntingan</string>
     <string name="videos_menu_relink">Paut semula media (%1$d)</string>
-    <string name="videos_menu_delete">Padam video…</string>
-    <string name="videos_rename_title">Namakan semula video</string>
-    <string name="videos_rename_field">Nama</string>
     <string name="videos_delete_title">Padam video?</string>
     <string name="videos_delete_message">“%1$s” dan media yang diimport akan dipadamkan. Tindakan ini tidak boleh dibuat asal.</string>
     <string name="videos_delete">Padam</string>
@@ -1449,7 +1443,6 @@
     <string name="videos_fx_path_points">Titik laluan</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Kembali ke alat penyuntingan</string>
     <string name="videos_tools_playback">Main Balik</string>
     <string name="videos_tools_gpu">Pemaparan dipercepat</string>
     <string name="videos_tools_color_delivery">Warna dan penghantaran</string>
@@ -1575,6 +1568,7 @@
     <string name="videos_err_hdr_space">Pilih ruang kerja HDR sebelum mengeksport HDR.</string>
     <string name="videos_err_gpu">Pemaparan dipercepat tidak tersedia pada peranti ini.</string>
     <string name="videos_err_engine">Enjin video tidak dapat melengkapkan operasi ini.</string>
+    <string name="videos_still_working">Video masih berfungsi. Cuba lagi sebentar lagi.</string>
     <string name="videos_err_update">Video ini tidak dapat dikemas kini.</string>
     <string name="videos_err_engine_missing">Enjin video tiada dalam binaan ini: %1$s</string>
     <string name="videos_err_close_first">Tutup projek ini sebelum memadamkannya.</string>

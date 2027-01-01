@@ -2,59 +2,11 @@ package com.usesenko.app.ui.editor
 
 import com.usesenko.app.R
 
-/** One trailing header button of a Senko editor (Photos, Videos). Twin of iOS `EditorHeaderItem`. */
-enum class EditorHeaderItem { UNDO, REDO, ASK, SHARE, MORE }
-
-/**
- * The editor header's rules, pure so they are unit-tested. Twin of iOS `EditorHeaderRules`; Photos' `ImagesChrome`
- * delegates here.
- *
- * Done leads; the items trail as 48dp buttons side by side (no gaps) in one capsule ([EditorHeaderCapsule], a surface
- * pill with [CAPSULE_INSET_DP] inside each end, as iOS). Every item stays in the bar from
- * [redoMinWidthDp] up; narrower, Redo moves into ⋯. Share never leaves the bar. Done shows its label only where it fits
- * beside the trailing buttons ([doneShowsLabel]), else only its checkmark (described "Done"). Measured on the API 34
- * emulator (ImagesAskFlowTest.headerFits*, FITREPORT): the editor's 12dp margins, 48dp IconButtons, and Done's
- * TextButton = 12dp padding + 18dp check + 6dp + label + 12dp padding (at least the button's 58dp). Unlike iOS, the row
- * never folds its trailing part, so the gap is only room. The width is the editor pane's width (no inset step).
- */
+/** An editor's save state and its project's name, pure so they are unit-tested. The bar itself is the shell's
+ *  (ui/shell/ShellBar.kt). iOS twin: `EditorHeaderRules`; Photos' `ImagesChrome` delegates here. */
 object EditorHeaderRules {
-    /** The editor's side margins (each side). */
-    const val MARGIN_DP = 12
-    /** One trailing button (and Done's checkmark-only button): a 48dp target. */
-    const val SLOT_DP = 48
-    /** The least room kept between Done and the trailing buttons. */
-    const val GAP_DP = 8
-    /** The trailing capsule's inset inside each end, before the first and after the last button. */
-    const val CAPSULE_INSET_DP = 4
-    /** Done's TextButton beyond its label: the padding, the checkmark and the space after it. */
-    const val DONE_CHROME_DP = 48f
-    /** A Material TextButton is at least this wide. */
-    const val DONE_MIN_DP = 58f
     /** The longest title a rename keeps. */
     const val TITLE_LIMIT = 80
-
-    /** Narrower than this, Redo moves into ⋯: Done's checkmark, the gap and the capsule of [itemCount] items need it. 5 → 328, 4 → 280. */
-    fun redoMinWidthDp(itemCount: Int): Int = 2 * MARGIN_DP + SLOT_DP + GAP_DP + trailingWidth(itemCount)
-
-    /** The items in the bar at [widthDp]: [all] from `redoMinWidthDp(all.size)` up, else [all] without Redo. */
-    fun items(all: List<EditorHeaderItem>, widthDp: Int): List<EditorHeaderItem> =
-        if (widthDp >= redoMinWidthDp(all.size)) all else all.filter { it != EditorHeaderItem.REDO }
-
-    /** The trailing capsule's width for [count] items: the buttons and the capsule's inset at each end. */
-    fun trailingWidth(count: Int): Int = count * SLOT_DP + 2 * CAPSULE_INSET_DP
-
-    /** The labelled Done's width for a label [labelDp] wide. */
-    fun doneWidth(labelDp: Float): Float = maxOf(DONE_MIN_DP, labelDp + DONE_CHROME_DP)
-
-    /**
-     * Whether Done shows its label at [widthDp]: margins + labelled Done + gap + the trailing capsule fit. [labelDp]: the
-     * localized "Done" measured in the button's font (labelLarge, semibold; the screen measures it). [itemCount]: the full
-     * item list, Redo included; below `redoMinWidthDp(itemCount)` the bar holds one fewer (Redo is in ⋯).
-     */
-    fun doneShowsLabel(widthDp: Int, labelDp: Float, itemCount: Int): Boolean {
-        val shown = if (widthDp >= redoMinWidthDp(itemCount)) itemCount else itemCount - 1
-        return 2 * MARGIN_DP + doneWidth(labelDp) + GAP_DP + trailingWidth(shown) <= widthDp
-    }
 
     /** String resource for `Saved`, `Editing…` or `Not saved`. */
     fun saveState(busy: Boolean, saved: Boolean, failed: Boolean): Int = when {

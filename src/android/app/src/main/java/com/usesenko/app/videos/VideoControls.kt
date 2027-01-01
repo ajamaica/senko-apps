@@ -1,7 +1,5 @@
 package com.usesenko.app.videos
 
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,15 +10,19 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.FilterVintage
 import androidx.compose.material.icons.outlined.FormatBold
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Sync
@@ -29,11 +31,6 @@ import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Tonality
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.AddCircleOutline
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.RemoveCircleOutline
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material.icons.outlined.VerticalAlignBottom
 import androidx.compose.material.icons.outlined.Warning
@@ -46,6 +43,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -64,18 +63,20 @@ import com.usesenko.app.R
 import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.components.SenkoMenu
+import com.usesenko.app.ui.components.SenkoMenuCheck
+import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.components.SenkoSliderRow
-import com.usesenko.app.ui.theme.SenkoBorder
-import com.usesenko.app.ui.theme.SenkoRadius
-import com.usesenko.app.ui.theme.SenkoSpace
-import com.usesenko.app.ui.theme.SenkoType
+import com.usesenko.app.ui.direction.leftToRight
 import com.usesenko.app.ui.editor.EditorColorRow
 import com.usesenko.app.ui.editor.EditorHex
 import com.usesenko.app.ui.editor.EditorTextAction
 import com.usesenko.app.ui.editor.EditorTip
 import com.usesenko.app.ui.editor.editorSwatches
-import org.json.JSONArray
-import org.json.JSONObject
+import com.usesenko.app.ui.theme.SenkoBorder
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoRadius
+import com.usesenko.app.ui.theme.SenkoSpace
+import com.usesenko.app.ui.theme.SenkoType
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -84,10 +85,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToLong
-import com.usesenko.app.ui.direction.leftToRight
-import com.usesenko.app.ui.components.SenkoMenuItem
-import com.usesenko.app.ui.components.SenkoMenuCheck
-import com.usesenko.app.ui.theme.SenkoIconSize
+import org.json.JSONArray
+import org.json.JSONObject
 
 // The Videos forms' control language (spec §4.5), on the editors' kit (ui/editor/EditorControls.kt): slider rows for
 // continuous values, Office swatches with the eyedropper and Custom… for colors, toggles, one menu style, and timecode

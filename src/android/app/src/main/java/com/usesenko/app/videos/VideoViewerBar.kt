@@ -1,9 +1,5 @@
 package com.usesenko.app.videos
 
-import com.usesenko.app.ui.components.SenkoFitText
-import com.usesenko.app.ui.theme.SenkoType
-import com.usesenko.app.ui.theme.SenkoRadius
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,12 +18,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -38,8 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usesenko.app.BuildConfig
 import com.usesenko.app.R
+import com.usesenko.app.ui.components.SenkoFitText
 import com.usesenko.app.ui.direction.KeepLtr
 import com.usesenko.app.ui.direction.leftToRight
+import com.usesenko.app.ui.theme.SenkoType
 import org.json.JSONObject
 
 /** The viewer bar's pure rules (unit-tested). iOS twin: VideoViewerBar and `VideoTransport.stepsEnabled`. */
@@ -119,23 +115,15 @@ internal object VideoViewerProbe {
     var timecodeBuilds = 0
 }
 
-/** The viewer panel's picture shape: rounded at the top, joined to its bar ([split]: tabletop, rounded all round). */
-internal fun videoPictureShape(split: Boolean): Shape =
-    if (split) RoundedCornerShape(SenkoRadius.md) else RoundedCornerShape(topStart = SenkoRadius.md, topEnd = SenkoRadius.md)
-
-/** The viewer panel's bar shape: rounded at the foot, joined to the picture ([split]: tabletop, rounded all round). */
-internal fun videoViewerBarShape(split: Boolean): Shape =
-    if (split) RoundedCornerShape(SenkoRadius.md) else RoundedCornerShape(bottomStart = SenkoRadius.md, bottomEnd = SenkoRadius.md)
-
 /**
- * The viewer panel's bar under the picture ([VideosLayout.VIEWER_BAR_HEIGHT]): the playhead's timecode leading (ember,
+ * The viewer's bar under the picture, in the shell's stage bar ([VideosLayout.VIEWER_BAR_HEIGHT]): the playhead's timecode leading (ember,
  * with the playback status under it while the preview prepares), the transport centred and the sequence's length trailing
  * (secondary). A bar too narrow for both timecodes drops the length ([VideoViewerBarRules.showsLength]). [stacked] (large
  * text, a scrolling column): both timecodes on one row above the buttons, the bar growing as it needs. Time and transport
  * read left to right in every language. The playhead is read in a leaf ([ViewerTimecode]), so a frame tick recomposes the
  * timecode's text, not the bar (B8). iOS twin: src/ios/Videos/UI/VideoViewerBar.swift.
  */
-@Composable internal fun VideoViewerBar(model: VideosModel, modifier: Modifier = Modifier, stacked: Boolean = false, shape: Shape = videoViewerBarShape(false)) {
+@Composable internal fun VideoViewerBar(model: VideosModel, modifier: Modifier = Modifier, stacked: Boolean = false) {
     if (BuildConfig.DEBUG) VideoViewerProbe.barBuilds++
     val durationFrames = model.sequence.optLong("durationFrames")
     val duration = durationFrames.coerceAtLeast(1)
@@ -148,7 +136,7 @@ internal fun videoViewerBarShape(split: Boolean): Shape =
             maxLines = 1, softWrap = false)
     }
     KeepLtr {
-        Box(modifier.fillMaxWidth().testTag("videos.viewer.bar").background(MaterialTheme.colorScheme.surfaceContainer, shape)
+        Box(modifier.fillMaxWidth().testTag("videos.viewer.bar")
             .padding(horizontal = VideoViewerBarRules.PADDING.dp)) {
             if (stacked) Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {

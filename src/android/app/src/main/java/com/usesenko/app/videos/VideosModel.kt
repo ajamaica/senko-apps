@@ -3,27 +3,27 @@ package com.usesenko.app.videos
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import android.net.Uri
 import androidx.annotation.StringRes
-import com.usesenko.app.R
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.usesenko.app.BuildConfig
+import com.usesenko.app.R
 import com.usesenko.app.videos.ask.VideoCommandStep
 import com.usesenko.app.videos.ask.VideosAsk
 import com.usesenko.app.videos.ask.VideosAskPanel
 import com.usesenko.app.videos.ask.VideosAskScope
 import com.usesenko.app.videos.ask.VideosEditorHost
-import androidx.compose.runtime.*
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.Executors
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.drop
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.util.UUID
-import java.util.concurrent.Executors
 
 data class VideoProject(val root: File, val name: String, val modified: Long, val duration: Double, val thumbnail: File)
 
@@ -346,9 +346,9 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
     // in wide), the Title or Transition panel, or Editing tools. Kept here, not on the screen, so a layout change moves the
     // form without closing it, and a close ends its work at once (VideoFormOwner).
 
-    private val command = mutableStateOf<JSONObject?>(null)
+    private val chosen = mutableStateOf<JSONObject?>(null)
     /** The chosen command's form (null: none). Set it through [openCommand] or [closeCommand]. */
-    val selectedCommand: JSONObject? get() = command.value
+    val selectedCommand: JSONObject? get() = chosen.value
     /** The command was chosen in All editing commands: its raw generic form. */
     var commandAdvanced by mutableStateOf(false)
         private set
@@ -389,23 +389,84 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
     }
     /** The open form's generation (VideoFormOwner): forms capture it when they appear. */
     val formGeneration: Int get() = formOwner.generation
-    /** A form or Editing tools are open: the tools, the rail, the media list, the context bar, timeline edits and History
-     *  wait. */
-    val formOpen: Boolean get() = titles.panelOpen || timeline.panelOpen || command.value != null || tools.value
+    /** A form or Editing tools are open: the media list, timeline edits and History wait. */
+    val formOpen: Boolean get() = titles.panelOpen || timeline.panelOpen || chosen.value != null || tools.value
+
+    private val openPanel = mutableStateOf<String?>(null)
+    /** The open Media or Clip panel ("media", "clip"); in wide they are inspector tabs. A form opened from the Clip panel
+     *  goes back to it. */
+    val panel: String? get() = openPanel.value
+    /** What the open form tells its header; each form starts it afresh. */
+    internal val formHeader = VideoFormHeader()
+    /** The open form holds a change that isn't in the project: Undo and Redo wait, which could take away what the change is
+     *  for, and nothing opens in its place. */
+    val formChangeWaits: Boolean get() = formOpen && formHeader.changed
+
+    /** Undo and Redo, in the bar and for the keys: they wait for the work running and for a form's change. */
+    val canUndo: Boolean get() = !editsRefused && !formChangeWaits && snapshot.optBoolean("canUndo")
+    val canRedo: Boolean get() = !editsRefused && !formChangeWaits && snapshot.optBoolean("canRedo")
+
+    /** Into wide, what was up moves to the inspector: its tab shows it ([history]: the History sheet was open). */
+    fun enterWide(history: Boolean) {
+        inspectorTab = VideoInspectorRules.tabEnteringWide(inspectorTab, history, formOpen, panel)
+        openPanel.value = null
+    }
+
+    /** Opens a command's form in place of whatever is open. */
+    fun choose(id: String) {
+        closeForms()
+        openCommand(command(id))
+    }
+
+    /** The engine's command [id], null when it has none. */
+    fun command(id: String): JSONObject? = commands.objects().firstOrNull { it.optString("id") == id }
+
+    /** Opens Editing tools in place of whatever is open. */
+    fun openTools() {
+        closeForms()
+        toolsOpen = true
+    }
+
+    /** The Media or the Clip panel; in wide its inspector tab. */
+    fun show(name: String) {
+        if (layoutMode == VideosLayoutMode.WIDE) {
+            if (name == VideoPanels.CLIP) closeForms()
+            inspectorTab = VideoInspectorRules.tab(name)
+        } else {
+            closeForms()
+            openPanel.value = name
+        }
+    }
+
+    /** Close and Cancel: what is on top closes, back to what it was opened from. */
+    fun closeTop() {
+        when {
+            titles.panelOpen || timeline.panelOpen || chosen.value != null -> closeCommand()
+            tools.value -> toolsOpen = false
+            else -> openPanel.value = null
+        }
+    }
+
+    /** Closes every form, Editing tools and the Media and Clip panels. */
+    fun closeForms() {
+        closeCommand()
+        toolsOpen = false
+        openPanel.value = null
+    }
 
     /** Opens [tool]'s form ([advanced]: its raw form, from All editing commands) in place of the open form or tools. */
     fun openCommand(tool: JSONObject?, advanced: Boolean = false) {
         titles.closePanel(); timeline.closePanel()
         commandAdvanced = advanced
         closeTools()
-        command.value = tool
+        chosen.value = tool
         formChanged()
     }
 
     /** Closes the open form: a command's, the Title or the Transition panel. */
     fun closeCommand() {
         titles.closePanel(); timeline.closePanel()
-        command.value = null
+        chosen.value = null
         formChanged()
     }
 
@@ -415,18 +476,20 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
     /** The open form may have changed: when it did, the closing form's eyedropper, Title typing and mask or points end at
      *  once (whichever host showed it), and in wide the inspector turns to Properties for the new one. */
     private fun formChanged() {
-        val key = VideoFormOwner.key(titles.panelOpen, timeline.panelOpen, command.value?.optString("id"), tools.value)
-        if (formOwner.update(key) && key != null && layoutMode == VideosLayoutMode.WIDE) inspectorTab = VideoInspectorTab.PROPERTIES
+        val key = VideoFormOwner.key(titles.panelOpen, timeline.panelOpen, chosen.value?.optString("id"), tools.value)
+        if (!formOwner.update(key)) return
+        formHeader.reset()
+        if (key != null && layoutMode == VideosLayoutMode.WIDE) inspectorTab = VideoInspectorTab.PROPERTIES
     }
 
     init {
         // The Title and Transition panels take the open form's place: the command and the tools close.
         titles.onPanelChange = {
-            if (titles.panelOpen) { timeline.closePanel(); command.value = null; closeTools() }
+            if (titles.panelOpen) { timeline.closePanel(); chosen.value = null; closeTools() }
             formChanged()
         }
         timeline.onPanelChange = {
-            if (timeline.panelOpen) { titles.closePanel(); command.value = null; closeTools() }
+            if (timeline.panelOpen) { titles.closePanel(); chosen.value = null; closeTools() }
             formChanged()
         }
     }
@@ -1186,7 +1249,7 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
         abandonScrub(); previewKey = null; readyRanges = emptyList()
         dismissSenkoUpdate(); saveFailed = false; endSampling(); previewTool.reset(); timeline.reset()
         // No form or tools come back with the next project.
-        command.value = null; closeTools(); formChanged()
+        closeForms()
         val job = closeProject()
         val waiting = afterClose.toList()
         afterClose.clear()
@@ -1197,20 +1260,7 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
     private fun closeProject() = perform {
         discardRecording()
         val latest = JSONObject(native(3).toString(Charsets.UTF_8))
-        val rate = latest.optJSONObject("sequence")?.optJSONObject("settings")?.optJSONObject("frame_rate")
-        val ticks = 254_016_000_000L * (rate?.optLong("den", 1) ?: 1).coerceAtLeast(1) / (rate?.optLong("num", 30) ?: 30).coerceAtLeast(1)
-        val frame = (latest.optJSONObject("sequence")?.optLong("playhead") ?: 0) / ticks.coerceAtLeast(1)
-        val last = (latest.optJSONObject("sequence")?.optLong("durationFrames") ?: 0) - 1
-        runCatching {
-            val thumbnail = native(6, JSONObject().put("frame", frame.coerceAtMost(last).coerceAtLeast(0)).put("size", 160))
-            withContext(worker) {
-                root?.let { folder ->
-                    val name = "thumbnail-${latest.getString("version")}.png"
-                    File(folder, name).writeBytes(thumbnail)
-                    folder.listFiles().orEmpty().filter { it.name.startsWith("thumbnail-") && it.name != name }.forEach { it.delete() }
-                }
-            }
-        }
+        runCatching { withContext(worker) { root?.let { writeThumbnail(it, latest) { input -> call(6, input) } } } }
         native(13); native(10); handle = 0; root = null; open = false; projects = list()
     }
     // Editor chrome (V2): title row, rename, Share, delete, "Updated by Senko". iOS twin: the VideosModel extension.
@@ -1250,18 +1300,111 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
         }.also { renameJob = it }
     }
 
+    /**
+     * Runs a menu command that needs the project: after a title being typed and the work running now, or not at all, with an
+     * error when the work outlasts the wait. [otherwise]: it did not run.
+     */
+    fun whenAvailable(otherwise: () -> Unit = {}, command: () -> Unit) {
+        val project = projectID
+        fun here() = open && project != null && projectID == project && !askClosing && !askHolding
+        if (!here()) return otherwise()
+        titles.settle()
+        askScope.launch {
+            withTimeoutOrNull(MENU_WAIT_MS) { while (here() && (busy || titles.queuePending)) delay(30) }
+            when {
+                !here() -> otherwise()
+                !editsRefused -> command()
+                else -> { error = text(R.string.videos_still_working); otherwise() }
+            }
+        }
+    }
+
+    /** Counts the menu's names that the project did not take: the name field shows the project's own again. */
+    var renamesRefused by mutableIntStateOf(0); private set
+
+    /** A new name from the Project menu. */
+    fun renameFromMenu(name: String) {
+        val wanted = VideosChrome.validTitle(name)
+        val job = rename(name)
+        if (job == null || wanted == null) { renamesRefused += 1; return }
+        askScope.launch { job.join(); if (projectTitle != wanted) renamesRefused += 1 }
+    }
+
+    /** The name of the copy [duplicateProject] made, until the screen has said so. */
+    var copied by mutableStateOf<String?>(null)
+
+    /**
+     * Copy: the project as it is now, saved and put in the library with its media as "‹name› copy"; the open one stays open.
+     * The library sees only a whole copy: it is made in a folder [list] skips (and sweeps), so a failure leaves nothing.
+     * [available]: the storage's free bytes (tests give theirs).
+     */
+    fun duplicateProject(available: Long? = null): Job? {
+        val name = VideosChrome.copyTitle(projectTitle.ifBlank { text(R.string.videos_untitled) })
+        return perform(onSuccess = { copied = name }) {
+            native(13)
+            withContext(worker) {
+                val source = videoNotNull(root, R.string.videos_err_open_first)
+                videoCheck((available ?: source.usableSpace) >= projectFiles(source).sumOf(File::length), R.string.code_clone_io)
+                val copy = File(directory(), DELETING_PREFIX + UUID.randomUUID())
+                try {
+                    videoCheck(copy.mkdir(), R.string.videos_err_project_folder)
+                    projectFiles(source).forEach { it.copyTo(File(copy, it.relativeTo(source).path)) }
+                    nameCopy(copy, name)
+                    videoCheck(copy.renameTo(File(directory(), UUID.randomUUID().toString())), R.string.videos_err_project_folder)
+                } catch (e: java.io.IOException) {
+                    throw VideoUserError(R.string.code_clone_io)
+                } finally {
+                    copy.deleteRecursively()
+                }
+            }
+        }
+    }
+
+    /** Names the project in [folder] in a session of its own, and gives it its library picture. */
+    private fun nameCopy(folder: File, name: String) {
+        fun call(session: Long, at: Long, action: Int, input: JSONObject = JSONObject()) =
+            NativeVideos.call(action, session, at, input.toString().toByteArray()).also {
+                check(it.status == 0) { it.bytes.toString(Charsets.UTF_8).ifEmpty { text(R.string.videos_err_engine) } }
+            }
+        val opened = call(0, 1, 2, JSONObject().put("root", folder.path))
+        val session = opened.session
+        try {
+            val renamed = call(session, opened.revision, 17, JSONObject().put("op", "rename").put("name", name))
+            val at = if (renamed.revision != 0L) renamed.revision else opened.revision
+            runCatching { writeThumbnail(folder, JSONObject(renamed.bytes.toString(Charsets.UTF_8))) { call(session, at, 6, it).bytes } }
+            call(session, at, 13)
+        } finally {
+            runCatching { call(session, 1, 10) }
+        }
+    }
+
+    /** The library's picture of the project at [latest], from [render]; an older version's goes. */
+    private fun writeThumbnail(folder: File, latest: JSONObject, render: (JSONObject) -> ByteArray) {
+        val sequence = latest.optJSONObject("sequence")
+        val rate = sequence?.optJSONObject("settings")?.optJSONObject("frame_rate")
+        val ticks = 254_016_000_000L * (rate?.optLong("den", 1) ?: 1).coerceAtLeast(1) / (rate?.optLong("num", 30) ?: 30).coerceAtLeast(1)
+        val frame = (sequence?.optLong("playhead") ?: 0) / ticks.coerceAtLeast(1)
+        val last = (sequence?.optLong("durationFrames") ?: 0) - 1
+        val picture = render(JSONObject().put("frame", frame.coerceAtMost(last).coerceAtLeast(0)).put("size", 160))
+        val name = "thumbnail-${latest.getString("version")}.png"
+        File(folder, name).writeBytes(picture)
+        folder.listFiles().orEmpty().filter { it.name.startsWith("thumbnail-") && it.name != name }.forEach { it.delete() }
+    }
+
+    /** What a project is made of: its file and its media (not its exports or its library picture). */
+    private fun projectFiles(folder: File): List<File> =
+        listOf("project.fcproj", "assets").flatMap { name -> File(folder, name).walkTopDown().filter { it.isFile } } // l10n-ok: the project's own file names
+
+    /** The open project's size in bytes with its media, for the menu's Info. */
+    suspend fun projectSize(): Long? {
+        val folder = root ?: return null
+        return withContext(Dispatchers.IO) { runCatching { projectFiles(folder).sumOf(File::length) }.getOrNull() }
+    }
+
     /** The title row's save state: the engine saves after every edit, so it is saved unless an edit is running, the project
      *  is dirty, or the last edit failed to save. Pass to `EditorHeaderRules.saveState`. */
     val saveState: Triple<Boolean, Boolean, Boolean> get() =
         Triple(editing, snapshot.optJSONObject("project")?.optBoolean("dirty") != true, saveFailed)
-
-    /** `0:12 · 1920 × 1080 · 30 fps` ([fps]: the localized "%s fps"). */
-    fun titleDetail(fps: (String) -> String = { "$it fps" }): String { // l10n-ok: a JVM-test default; the title row passes the resource
-        val settings = sequence.optJSONObject("settings")
-        val rate = settings?.optJSONObject("frame_rate")
-        return VideosChrome.titleDetail(sequence.optLong("durationFrames"), rate?.optLong("num", 30) ?: 30, rate?.optLong("den", 1) ?: 1,
-            settings?.optLong("width") ?: 0, settings?.optLong("height") ?: 0, fps)
-    }
 
     /** Share is unavailable while anything runs (an edit, an export, a transfer) or a voice-over records. */
     val canShare: Boolean get() = open && !busy && progress == null && transferLabel == null && recordingSince == null
@@ -1311,6 +1454,7 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
             }
             previewKey = null; readyRanges = emptyList(); dismissSenkoUpdate(); saveFailed = false; previewTool.reset(); timeline.reset()
             open = false; snapshot = JSONObject(); commands = JSONArray(); preview = ByteArray(0)
+            closeForms()
             projects = list()
         }
     }
@@ -1477,8 +1621,7 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
      */
     internal suspend fun prepareForAsk() {
         settleTitleForAsk()
-        closeCommand()
-        toolsOpen = false
+        closeForms()
         // Closing a form may write its title change still waiting.
         settleTitleForAsk()
         previewTool.cancelGesture()
@@ -1663,6 +1806,8 @@ private val pictureNeutral = VideosChrome.pictureNeutral
 internal const val SCRUB_EDGE = 320
 /** A project folder being deleted: renamed out of the library first (not a UUID, so `list()` skips it). */
 private const val DELETING_PREFIX = ".deleting-"
+/** How long a Project menu command waits for the work running before it gives up. */
+private const val MENU_WAIT_MS = 10_000L
 /** The clip menu's Ask Senko opens the panel this long after the menu goes (iOS 0.35 s). */
 internal const val ASK_AFTER_MENU_MILLIS = 350L
 /** How long Done and backgrounding wait for Ask Senko's stopped message to let go of the editor before abandoning it. */

@@ -23,8 +23,6 @@
     <string name="videos_just_now">agora mesmo</string>
     <string name="videos_undo">Desfazer</string>
     <string name="videos_redo">Refazer</string>
-    <string name="videos_share">Compartilhar</string>
-    <string name="videos_video_actions">Ações do vídeo</string>
     <string name="videos_share_video">Compartilhar vídeo</string>
     <string name="videos_share_send">Compartilhar</string>
     <string name="videos_save_to_files">Salvar no Arquivos</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Adicione um clipe para exportar um vídeo</string>
     <string name="videos_share_no_app">Nenhum app pode compartilhar este arquivo.</string>
     <string name="videos_menu_settings">Configurações do projeto…</string>
-    <string name="videos_menu_mixer">Mixer de áudio</string>
     <string name="videos_menu_tools">Ferramentas de edição</string>
     <string name="videos_menu_relink">Revincular mídia (%1$d)</string>
-    <string name="videos_menu_delete">Excluir vídeo…</string>
-    <string name="videos_rename_title">Renomear vídeo</string>
-    <string name="videos_rename_field">Nome</string>
     <string name="videos_delete_title">Excluir vídeo?</string>
     <string name="videos_delete_message">“%1$s” e a mídia importada serão excluídos. Não é possível desfazer.</string>
     <string name="videos_delete">Excluir</string>
@@ -1451,7 +1445,6 @@
     <string name="videos_fx_path_points">Pontos do demarcador</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Voltar para Ferramentas de edição</string>
     <string name="videos_tools_playback">Reprodução</string>
     <string name="videos_tools_gpu">Renderização acelerada</string>
     <string name="videos_tools_color_delivery">Cor e entrega</string>
@@ -1579,6 +1572,7 @@
     <string name="videos_err_hdr_space">Escolha um espaço de trabalho HDR antes de exportar em HDR.</string>
     <string name="videos_err_gpu">A renderização acelerada não está disponível neste dispositivo.</string>
     <string name="videos_err_engine">O mecanismo de vídeo não conseguiu concluir esta operação.</string>
+    <string name="videos_still_working">O Vídeos ainda está trabalhando. Tente de novo em instantes.</string>
     <string name="videos_err_update">Não foi possível atualizar este vídeo.</string>
     <string name="videos_err_engine_missing">O mecanismo de vídeo não está nesta compilação: %1$s</string>
     <string name="videos_err_close_first">Feche este projeto antes de excluí-lo.</string>

@@ -23,8 +23,6 @@
     <string name="videos_just_now">vừa xong</string>
     <string name="videos_undo">Hoàn tác</string>
     <string name="videos_redo">Làm lại</string>
-    <string name="videos_share">Chia sẻ</string>
-    <string name="videos_video_actions">Tác vụ video</string>
     <string name="videos_share_video">Chia sẻ video</string>
     <string name="videos_share_send">Chia sẻ</string>
     <string name="videos_save_to_files">Lưu vào Tệp</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Thêm một clip để xuất video</string>
     <string name="videos_share_no_app">Không có ứng dụng nào có thể chia sẻ tệp này.</string>
     <string name="videos_menu_settings">Cài đặt dự án…</string>
-    <string name="videos_menu_mixer">Bộ trộn âm thanh</string>
     <string name="videos_menu_tools">Công cụ chỉnh sửa</string>
     <string name="videos_menu_relink">Liên kết lại phương tiện (%1$d)</string>
-    <string name="videos_menu_delete">Xóa video…</string>
-    <string name="videos_rename_title">Đổi tên video</string>
-    <string name="videos_rename_field">Tên</string>
     <string name="videos_delete_title">Xóa video?</string>
     <string name="videos_delete_message">“%1$s” và phương tiện đã nhập của nó sẽ bị xóa. Không thể hoàn tác thao tác này.</string>
     <string name="videos_delete">Xóa</string>
@@ -1449,7 +1443,6 @@
     <string name="videos_fx_path_points">Điểm đường</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Quay lại công cụ chỉnh sửa</string>
     <string name="videos_tools_playback">Phát lại</string>
     <string name="videos_tools_gpu">Kết xuất tăng tốc</string>
     <string name="videos_tools_color_delivery">Màu sắc và xuất bản</string>
@@ -1575,6 +1568,7 @@
     <string name="videos_err_hdr_space">Hãy chọn không gian làm việc HDR trước khi xuất HDR.</string>
     <string name="videos_err_gpu">Kết xuất tăng tốc không khả dụng trên thiết bị này.</string>
     <string name="videos_err_engine">Bộ máy video không thể hoàn tất thao tác này.</string>
+    <string name="videos_still_working">Video vẫn đang xử lý. Hãy thử lại sau giây lát.</string>
     <string name="videos_err_update">Không thể cập nhật video này.</string>
     <string name="videos_err_engine_missing">Bản dựng này thiếu công cụ video: %1$s</string>
     <string name="videos_err_close_first">Hãy đóng dự án này trước khi xóa.</string>

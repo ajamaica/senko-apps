@@ -8,22 +8,17 @@ iOS, `EditorTip` on Android). Senko's own features (the "Updated by Senko" banne
 
 | Control | iOS SF Symbol | Android (Material Outlined) | Id (both) |
 |---|---|---|---|
-| Done (leading, ember; label when it fits) | `checkmark` | `Check` | `videos.editor.done` |
+| Close (leading) | `xmark` | `Close` | `videos.editor.done` |
 | Undo | `arrow.uturn.backward` | `AutoMirrored.Undo` | `videos.undo` |
-| Redo (folds into ⋯ when narrow) | `arrow.uturn.forward` | `AutoMirrored.Redo` | `videos.redo` · folded `videos.menu.redo` |
-| Ask Senko (V5; never folds): the mark on phones, an "Ask Senko" pill (mark + label, ember on a 12 % ember capsule) on bars ≥ 600 pt/dp | Senko mark (`SenkoMarkIcon`) | Senko mark (`R.drawable.senko_mark`) | `videos.ask` |
-| Share (never folds) | `square.and.arrow.up` | `IosShare` | `videos.share` |
-| ⋯ More | `ellipsis` | `MoreHoriz` | `videos.more` |
-| Title (tap to rename) | `pencil` (trailing hint) | `Edit` | `videos.editor.title` |
-| Save state (Saved / Editing… / Not saved) | — | — | `videos.editor.saveState` |
-| Detail (`duration · W × H · fps`) | — | — | `videos.editor.detail` |
-| Android bar container | — | — | `videos.editor.bar` |
+| Redo | `arrow.uturn.forward` | `AutoMirrored.Redo` | `videos.redo` |
+| Ask Senko (V5): the mark, or on a wide bar the mark and its label | Senko mark (`SenkoMarkIcon`) | Senko mark (`R.drawable.senko_mark`) | `videos.ask` |
+| Title and save state (Saved / Editing… / Not saved); opens the Project menu | `chevron.down` | `KeyboardArrowDown` | `videos.editor.title` |
 | Monitor / timeline panel | — | — | `videos.monitor`, `videos.timeline.panel`, `videos.timeline.ready` |
 | Transport (in the viewer bar; Play is a 38 pt/dp ember disc in a 44 pt / 48 dp target) | `backward.frame` / play ring / `forward.frame` | `SkipPrevious` / `PlayArrow`·`Stop` / `SkipNext` | `videos.transport.previous`, `.play`, `.next` |
 | Viewer bar: playhead timecode (ember, leading) and sequence length (trailing) | — (text) | — (text) | `videos.timecode`; Android also `videos.viewer.bar`, `videos.timecode.length`, `videos.viewer.trailing` |
 | Empty preview (no sentence; spoken "Preview is empty") | `film` (quiet, 45 % white) | `Movie` | `videos.monitor` |
 
-### Share menu (`videos.share.<format>`)
+### Export (`videos.share.<format>`, in the Project menu)
 
 | Format | iOS | Android | Id |
 |---|---|---|---|
@@ -34,31 +29,23 @@ iOS, `EditorTip` on Android). Senko's own features (the "Updated by Senko" banne
 | GIF | `photo.stack` | `Gif` | `videos.share.gif` |
 | WAV | `waveform` | `GraphicEq` | `videos.share.wav` |
 | Project with media | `archivebox` | `Inventory2` | `videos.share.project` |
-| Share / Save to Files (Android action step) | system share sheet | `IosShare` / `SaveAlt` | `videos.share.send`, `videos.share.save` |
+| Share / Save to Files (Android asks for each row) | system share sheet | `IosShare` / `SaveAlt` | `videos.share.send`, `videos.share.save` |
 
 On an empty sequence the video formats are disabled under "Add a clip to export a video"; the project bundle stays.
 
-### ⋯ menu (`videos.menu.<action>`)
+### Project menu (`videos.menu.<action>`)
 
-On iOS these are in the Project menu, which the title opens: History, Project settings and Relink media keep their id and
-icon there; renaming is the menu's name field (`videos.projectMenu.name`), Delete `videos.projectMenu.delete`; Audio mixer
-and Editing tools are the strip's Audio and Tools, and Redo is always in the bar.
+The title opens it. Its own rows are the shell's: the name's field `videos.projectMenu.name`, `.share`, `.copy`, `.export`,
+`.info` and `.delete`. Audio mixer and Editing tools are the strip's Audio and Tools.
 
 | Item | iOS | Android | Id |
 |---|---|---|---|
-| Redo (only when folded) | `arrow.uturn.forward` | `AutoMirrored.Redo` | `videos.menu.redo` |
 | History (compact, landscape and tabletop; wide uses the inspector's History tab) | `clock.arrow.circlepath` | `Outlined.History` | `videos.menu.history` · sheet `videos.history`, rows `videos.history.row.<n>`, Done `videos.history.done` |
-| Rename… | `pencil` | `Edit` | `videos.menu.rename` |
-| Project settings… | `gearshape` | `Settings` | `videos.menu.settings` |
-| Audio mixer | `slider.vertical.3` | `Tune` | `videos.menu.mixer` |
-| Editing tools | `wrench.and.screwdriver` | `Build` | `videos.menu.tools` |
+| Project settings | `gearshape` | `Settings` | `videos.menu.settings` |
 | Relink media (n) | `exclamationmark.triangle` | `Warning` | `videos.menu.relink` |
-| Delete Video… (destructive, confirms) | `trash` | `Delete` | `videos.menu.deleteVideo` · Android confirm `videos.delete.confirm` |
+| Delete (destructive, confirms) | `trash` | `Delete` | `videos.projectMenu.delete` · Android confirm `videos.delete.confirm` |
 
 History: the kit's `EditorHistorySheet` (Done `checkmark`). The base row "Opened" shows `film` (Android `Outlined.Movie`); a step shows a dot, the current one the ember fill and outline, undone steps greyed below it. An Ask Senko step ("Senko edit", V5) shows the ember Senko mark instead of the dot; the rows that get it are `history-labels.json`'s top-level `senko` list. Android tags the mark `videos.history.row.<n>.senko`.
-
-Rename: Android kit `EditorRenameDialog` (`Close`, `Check`), with `videos.rename.field`, `videos.rename.confirm` and
-`videos.rename.cancel`.
 
 ### Banners
 
@@ -112,12 +99,12 @@ the shell's: `studio.panel.cancel` (`xmark`), `studio.panel.apply` (`checkmark`)
 in place (Cancel goes back to the list). DEBUG only: `videos.debug.toggleCompact` (`rectangle.portrait.arrowtriangle.2.outward`,
 `-videosUITestLayoutToggle YES`) lays the editor out as compact and back.
 
-Android (V4 Task 8) uses the same ids. Its open form has one host in every arrangement (`VideoFormPanel`: bottom panel,
-landscape side column, or drawn over Properties' slot in wide), so a layout change keeps its values, typing and eyedropper;
-another tab parks it. Editing tools' page lives on the model (`VideosModel.toolsPage`) and shows in the sheet or inline with
-Back (`Outlined.ArrowBack`, `videos.tools.back`); All editing commands is its page there (`videos.tools.search`), and a pick
-opens the command's raw form as the open form (it is not pushed inside the tools as on iOS). Device tests flip the layout with
-`VideosLayout.wideMinWidthOverride` (300 dp for wide, past any screen for compact) instead of a toggle button.
+Android's header buttons have the same ids. Its command forms have one host in every arrangement (`VideoFormHost`,
+`videos.form`), drawn over the panel's or Properties' empty place, so a layout change keeps its values, typing and eyedropper;
+another tab parks it. In landscape the panel (`videos.panel.beside`) has the timeline's place. Editing tools' page lives on
+the model (`VideosModel.toolsPage`), with Back in the header; All editing commands is its page there (`videos.tools.search`),
+and a pick opens the command's raw form as the open form (it is not pushed inside the tools as on iOS). Device tests flip the
+layout with `VideosLayout.wideMinWidthOverride` (300 dp for wide, past any screen for compact) instead of a toggle button.
 
 ### Tabletop and keys (V4)
 
@@ -161,10 +148,9 @@ scans `src/ios/Videos/UI/*.swift` and fails on any other text-only button.
 
 | Action | SF Symbol | Where |
 |---|---|---|
-| Apply | `checkmark` | every command form: iOS the panel header, `studio.panel.apply`; Android at the bottom, `videos.panel.apply` |
-| Create | `plus` | New video; Android also Color clip, Title and Create mask, whose iOS forms have the header's Apply |
-| Cancel / close a panel | iOS `xmark` (panel header), `chevron.down` (Media, New video); `xmark` (eyedropper prompt, transfer banner) | `studio.panel.cancel`, `studio.panel.close`, `videos.panel.close`, `videos.preview.sampling.cancel` |
-| Done | `checkmark` | editor header |
+| Apply | `checkmark` | every command form, in the panel header, `studio.panel.apply` |
+| Create | `plus` | New video |
+| Cancel / close a panel | `xmark` (panel header), `chevron.down` (Media, New video); `xmark` (eyedropper prompt, transfer banner) | `studio.panel.cancel`, `studio.panel.close`, `videos.panel.close`, `videos.preview.sampling.cancel` |
 | Fit timeline | `arrow.up.left.and.arrow.down.right` | timeline toolbar (icon only) |
 | Zoom out / in | `minus.magnifyingglass` / `plus.magnifyingglass` | timeline toolbar |
 | + Media / Add media slot / "+" tile | `plus` | timeline toolbar, empty first lane, after the last clip |
@@ -195,8 +181,7 @@ scans `src/ios/Videos/UI/*.swift` and fails on any other text-only button.
 | Create camera source / switch / Cut to | `plus.rectangle.on.rectangle` / `video` / `scissors` | Multi-camera |
 | Track mask | `scope` | Mask tracking |
 
-Panel headers (`EditorPanelHeader`, ember glyph): Media `photo.on.rectangle`, New video `film`; on Android also Clip, and
-curated commands their `symbol` in `src/shared/videos/ui/command-labels.json`. The iOS tool panel's header has a title only.
+Panel headers (`EditorPanelHeader`, ember glyph): Media `photo.on.rectangle`, New video `film`. The tool panel's header has a title only.
 
 ## Preview (V3)
 
@@ -222,7 +207,7 @@ Android `ui/editor/EditorTransformBox.kt`); the ids below are invisible accessib
 
 | Control | iOS | Android | Id (both) |
 |---|---|---|---|
-| Panel header | — (title only) | `Title` | iOS `videos.panel.videos.title`, Android `videos.panel.header` |
+| Panel header | — (title only) | `Title` | iOS `videos.panel.videos.title`, Android none |
 | Clip panel ▸ Title (clips with a text layer) | `textformat` | `Title` | `videos.clip.title` |
 | Media ▸ Title (adds a title and starts typing) | `textformat` | `Title` | `videos.media.title` |
 | Text, Font, Style, Size, Duration | — | — | `videos.panel.title.text`, `.font`, `.style`, `.size`, `.duration` (typed value `.value`) |
@@ -433,19 +418,19 @@ steps through action 16 with `VideoUpdates.changed()`.
 
 | Group | Ids |
 |---|---|
-| Panels | `videos.panel.header`, `videos.panel.close`; Android forms also `videos.panel.apply`; iOS forms `videos.panel.<session>` and `studio.panel.{cancel,apply,close,back}` |
+| Panels | `studio.panel.{cancel,apply,close,back}`; iOS also `videos.panel.<session>`; the Media sheet and New video `videos.panel.header`, `videos.panel.close` |
 | Curated forms | `videos.form.<command>.<param>` (e.g. `videos.form.clip.audioGain.db`); per axis `.x` / `.y` (`videos.form.masks.add.center.x`, `videos.form.masks.add.size.y`); a slider's typed value `<id>.value`; a color row's eyedropper `<id>.eyedropper`; a timecode field's `<id>.previous`, `<id>.next`, `<id>.playhead`; Move with several clips `videos.form.timeline.move.moves.<clip>`; Effect controls `videos.form.effects.setParam.effect`, `.<param>`, `.keyframe`; Mask controls `videos.form.masks.set.mask`, `.delete` |
-| Editing tools | `videos.tools.done` (Android), `videos.tools.gpu`, `videos.tools.hwDecoding`, `videos.tools.forceReplacement`, `videos.tools.speech.language`, `videos.tools.speech.captions`, `videos.tools.scopes.kind`, `videos.tools.keyframes.{effect,parameter,component,frame,value,interpolation}`, `videos.tools.multicam.{method,audio}`, `videos.tools.tracking.{direction,method,frames}`; Working space `videos.form.sequence.settings.workingSpace` |
+| Editing tools | `videos.tools.gpu`, `videos.tools.hwDecoding`, `videos.tools.forceReplacement`, `videos.tools.speech.language`, `videos.tools.speech.captions`, `videos.tools.scopes.kind`, `videos.tools.keyframes.{effect,parameter,component,frame,value,interpolation}`, `videos.tools.multicam.{method,audio}`, `videos.tools.tracking.{direction,method,frames}`; Working space `videos.form.sequence.settings.workingSpace` |
 | New video | `videos.new.name`, `videos.new.format.{landscape,portrait,square}`, `videos.new.fps`, `videos.new.create` |
 | Eyedropper | `videos.preview.sampling` (the monitor's crosshair state), `videos.preview.sampling.cancel` |
 | Raw form (All editing commands, Android) | `videos.form.raw.<field>` |
 | Timeline toolbar | `videos.timeline.toolbar`, `.addMedia`, `.split`, `.duplicate`, `.delete`, `.ripple`, `.zoomOut`, `.zoomSlider`, `.zoomIn`, `.fit`; `videos.timeline.addSlot`, `.addEnd` (both platforms) |
-| Form host (Android) | `videos.panel` (bottom panel on phones, 360 dp side column in wide/landscape) |
+| Form host (Android) | `videos.form` |
 | Other | `videos.screen`, `videos.list` (Android), `videos.close`, `videos.status`, `videos.status.live` (Android) |
 
 ## Forms, panels and tools (Android, Material Outlined)
 
-The same ids as `testTag`s. Apply `Check`, Create `Add`, close a panel `KeyboardArrowDown` (`EditorPanelHeader`), Done `Check`,
+The same ids as `testTag`s. Apply `Check`, New video's Create `Add`, close a panel `Close` (Media and New video `KeyboardArrowDown`),
 Fit timeline `FitScreen` / zoom `ZoomOut` · `ZoomIn` (icon only on the timeline toolbar, `EditorTip`; `videos.timeline.fit`, `.zoomOut`, `.zoomIn`),
 previous / next frame `Remove` / `Add` (icon only, `EditorTip`), Use playhead `VerticalAlignBottom`, eyedropper `Colorize`,
 Custom color `Palette`, Add / Remove entry and point `AddCircleOutline` / `RemoveCircleOutline`, Add vertex `Polyline`,
@@ -454,4 +439,4 @@ Export HDR and Export a timeline `IosShare`, Import a timeline `FileDownload`, R
 `StopCircle`, Transcribe `ClosedCaption`, Read current frame / Refresh cameras `Refresh`, keyframes `Diamond`, Create camera
 source `AddToQueue`, switch angle `Videocam`, Cut to `ContentCut`, Track mask `CenterFocusStrong`; curated commands use the
 table's `icon` (command-labels.json), Effect controls `Tune`, New video `Movie`. `VideoColorsSourceTest.noTextOnlyButtons`
-scans `videos/*.kt`. Tool forms open in an in-editor panel (`videos.panel`): bottom on phones, trailing in wide windows.
+scans `videos/*.kt`. Tool forms open in the studio shell's panel (`videos.form`).

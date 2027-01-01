@@ -6,7 +6,6 @@
     <string name="editor_editing">Düzenleniyor…</string>
     <string name="editor_not_saved">Kaydedilmedi</string>
     <string name="editor_rename">Yeniden Adlandır</string>
-    <string name="editor_rename_menu">Yeniden Adlandır…</string>
     <string name="editor_close_panel">Paneli kapat</string>
     <string name="editor_eyedropper">Damlalık</string>
     <string name="editor_color_custom">Özel…</string>

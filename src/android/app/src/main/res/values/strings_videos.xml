@@ -23,8 +23,6 @@
     <string name="videos_just_now">just now</string>
     <string name="videos_undo">Undo</string>
     <string name="videos_redo">Redo</string>
-    <string name="videos_share">Share</string>
-    <string name="videos_video_actions">Video actions</string>
     <string name="videos_share_video">Share video</string>
     <string name="videos_share_send">Share</string>
     <string name="videos_save_to_files">Save to Files</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Add a clip to export a video</string>
     <string name="videos_share_no_app">No app can share this file.</string>
     <string name="videos_menu_settings">Project settings…</string>
-    <string name="videos_menu_mixer">Audio mixer</string>
     <string name="videos_menu_tools">Editing tools</string>
     <string name="videos_menu_relink">Relink media (%1$d)</string>
-    <string name="videos_menu_delete">Delete Video…</string>
-    <string name="videos_rename_title">Rename Video</string>
-    <string name="videos_rename_field">Name</string>
     <string name="videos_delete_title">Delete Video?</string>
     <string name="videos_delete_message">“%1$s” and its imported media will be deleted. This can\'t be undone.</string>
     <string name="videos_delete">Delete</string>
@@ -1458,7 +1452,6 @@
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
     <!-- Videos V2 editing tools (VideoAdvancedTools.kt). -->
-    <string name="videos_tools_back">Back to editing tools</string>
     <string name="videos_tools_playback">Playback</string>
     <string name="videos_tools_gpu">Accelerated rendering</string>
     <string name="videos_tools_color_delivery">Color and delivery</string>
@@ -1588,6 +1581,7 @@
     <string name="videos_err_hdr_space">Choose an HDR working space before exporting HDR.</string>
     <string name="videos_err_gpu">Accelerated rendering is unavailable on this device.</string>
     <string name="videos_err_engine">The video engine could not complete this operation.</string>
+    <string name="videos_still_working">Videos is still working. Try again in a moment.</string>
     <string name="videos_err_update">Could not update this video.</string>
     <string name="videos_err_engine_missing">The video engine is missing from this build: %1$s</string>
     <string name="videos_err_close_first">Close this project before deleting it.</string>

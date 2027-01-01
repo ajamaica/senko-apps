@@ -1,10 +1,5 @@
 package com.usesenko.app.videos
 
-import com.usesenko.app.ui.theme.SenkoIconSize
-import com.usesenko.app.ui.theme.SenkoOpacity
-import com.usesenko.app.ui.theme.SenkoControl
-import com.usesenko.app.ui.theme.SenkoSpace
-import com.usesenko.app.ui.theme.SenkoRadius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -33,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,6 +40,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
 import com.usesenko.app.ui.editor.EditorTip
+import com.usesenko.app.ui.theme.SenkoControl
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoOpacity
+import com.usesenko.app.ui.theme.SenkoRadius
+import com.usesenko.app.ui.theme.SenkoSpace
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -88,7 +88,7 @@ internal fun VideoTitlePanel(model: VideosModel, dismiss: () -> Unit) {
         size = (titles.param(target, "size") as? Number)?.toDouble() ?: 100.0
         seconds = (model.previewTool.snapshotClip(target.clip)?.optLong("durationFrames") ?: 0L).toDouble() / model.nominalFps.coerceAtLeast(1)
     }
-    VideoFormScaffold(Icons.Outlined.Title, stringResource(R.string.videos_label_title), "", Icons.Outlined.Title, false, null, dismiss) {
+    VideoFormScaffold(model) {
         if (target == null || !present) return@VideoFormScaffold
         Column(Modifier.testTag("videos.panel.title"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             VideoFormSection {

@@ -83,13 +83,11 @@ On phones, keep the viewer panel (preview and its transport bar) above a
 separately scrolling timeline. The timeline panel's toolbar stays put while the
 tracks scroll under it. A persistent, horizontally scrollable tool strip opens
 Media, Clip, Split, Effects, Audio and Tools, and the context bar above it
-carries the selected clip's actions. Share (export) and history live in the
-header capsule.
-On iOS, Clip, Editing tools, the Title and Transition panels and every form open
-in the studio shell's tool panel (see [Tool panel (iOS)](#tool-panel-ios)); Media
-stays a sheet, which can expand and uses the large detent at accessibility text
-sizes. On Android, Media and Clip open as panels with an `EditorPanelHeader` and
-tool forms follow [Form-panel hosting](#form-panel-hosting).
+carries the selected clip's actions. Share, export and history are in the
+title's Project menu.
+Clip, Editing tools, the Title and Transition panels and every form open in the
+studio shell's tool panel (see [Tool panel](#tool-panel)); Media stays a sheet,
+which on iOS can expand and uses the large detent at accessibility text sizes.
 
 Portrait previews grow with the width, up to a 16:9 frame or 40 % of the
 height. Phone landscape places the preview beside the timeline and moves the
@@ -214,19 +212,20 @@ the timeline stay in view. Opening any form selects Properties; closing it
 returns Properties to the clip and keeps the tab. Share stays a sheet. History is
 a tab here, so the ⋯ menu has no History item in wide.
 
-### Tool panel (iOS)
+### Tool panel
 
 On phones, a folded fold and tabletop, a form takes the place of the timeline,
 its toolbar and the clip bar: directly above the tool strip, under the transport.
 The preview, the transport, the strip and the side rail stay in view. In wide the
-same form is in the inspector's Properties; in landscape it stays a sheet.
+same form is in the inspector's Properties. In landscape it is a sheet on iOS; on
+Android it takes the timeline's place beside the monitor, and the rail stays.
 
 - **Header:** the shared `StudioPanelHeader`. A form that changes the project
   only when asked has Cancel and Apply (`studio.panel.cancel`,
   `studio.panel.apply`); one whose settings act at once (Clip, Title, Transition,
   Editing tools) has Close (`studio.panel.close`). A page of Editing tools puts
   its own title in the header, with Back (`studio.panel.back`). The header is the
-  same row in the wide inspector and in landscape's sheet.
+  same row in the wide inspector and in landscape.
 - **Closing:** Close, or the strip's selected tool again. The strip opens another
   tool over the form, until the form holds a change not applied yet; then only
   Cancel and Apply leave it. After either, you are back where the form was opened.
@@ -240,7 +239,9 @@ same form is in the inspector's Properties; in landscape it stays a sheet.
   field away (another inspector tab, Exact values closed) ends it: Clip, Title and
   Transition write it, a form takes it among its changes. Another effect, mask,
   strip or keyframe picked in the form drops it with the form's other changes.
-- **Errors** show over landscape's sheet, and the form stays.
+- **Errors** show over the form (over landscape's sheet on iOS), and it stays.
+- **Android:** system Back is the header's Back, else Close or Cancel; with the
+  eyedropper armed it puts that down first.
 - **Typing:** the row typed in stays above the keyboard. The monitor and the panel
   keep 120 each while they fit; on shorter windows the monitor gives way.
 
@@ -266,33 +267,26 @@ and landscape:
   timeline toolbar row 64), the viewer bar and timeline scroll under the fixed
   monitor, the timeline's toolbar with them. The context bar and strip stay
   pinned, and notices show inline.
-- **Forms and sheets:** on iOS forms are in the tool panel, in the flat half. The
-  Media sheet, and on Android forms, Editing tools and the Clip panel too, are no
-  taller than the flat half, so their top lands at `crease + 8` and the whole
-  preview shows above them.
+- **Forms and sheets:** forms are in the tool panel, in the flat half. The Media
+  sheet, and on Android the History sheet too, are no taller than the flat half,
+  so their top lands at `crease + 8` and the whole preview shows above them.
   - **iOS:** one detent, `area − flatTop − 8`, because a partial sheet floats
     8 pt over the bottom inset on iOS 27.1.
-  - **Android:** the bottom form panel is capped at `area − flatTop`, never
-    under 120. On a very small flat half that 120 floor can reach over the
-    preview.
+  - **Android:** `area − flatTop`, down to the navigation bar.
   - Both take the cap from the resting split, so typing never resizes a sheet.
-    While the keyboard is up, Android clamps the panel to `visible − flatTop`
-    and scrolls its content, so the preview is never covered.
-  - The History, New video and Share sheets are not capped yet on either
-    platform; they can cover the preview in tabletop.
-- On Android the keyboard can cover the context bar and the tool strip while
-  typing, as it does in compact.
+  - The New video sheet is not capped yet on either platform, nor History on iOS;
+    they can cover the preview in tabletop.
+- The tool strip hides while the keyboard is up, as in compact.
 
 ### Landscape phones
 
 Landscape on phones is the 42 % column (the viewer panel) beside the timeline
 panel, plus the 80 pt/dp rail. Its forms open in the sheet on iOS and in the
-360 dp side column on Android. Since the editor polish it has no context bar:
-the timeline toolbar carries Split, Duplicate and Delete, and the Clip sheet's
+timeline's place on Android. It has no context bar:
+the timeline toolbar carries Split, Duplicate and Delete, and the Clip panel's
 list has Speed and Ask Senko rows. With Ask's sheet collapsed at the
 workspace's foot the monitor gives up room: on iOS by the formula in
-`VideosLayout`; Android keeps its own 68 dp allowance (12 + bar 48 + 8,
-`LANDSCAPE_ASK_TRANSPORT_ROOM`), so its monitor is up to 44 dp taller there.
+`VideosLayout`; Android measures the sheet and keeps at least 48 dp of picture.
 
 ### Changing mode keeps the session
 
@@ -317,37 +311,22 @@ pushed page, a typing session, the eyedropper and the inspector tab:
 
 ## Chrome (V2)
 
-On iOS the editor is on the studio app shell ([senko-style.md](senko-style.md), "Studio app shell"): the shell draws the
+The editor is on the studio app shell ([senko-style.md](senko-style.md), "Studio app shell"): the shell draws the
 bar, the title and its Project menu (which has what Share and ⋯ had, but for Audio mixer and Editing tools, the strip's
-Audio and Tools), the tool strip, column and rail. `VideosShell.swift` says what goes in them. A form's sheet closes when
-the title opens the menu. Android has the editor's own header until it moves too:
+Audio and Tools), the tool strip, column and rail. `VideosShell.swift` and `VideosShell.kt` say what goes in them. A form's
+sheet (iOS landscape) closes when the title opens the menu.
 
-- **Leading:** an ember **Done** (`videos.editor.done`). It shows the checkmark
-  and the "Done" label when `EditorHeaderRules.doneShowsLabel` says the label
-  fits (always on wide and landscape); otherwise the checkmark alone, with an
-  accessibility label and tooltip.
-- **Trailing capsule:** **Undo · Redo · Ask Senko · Share · ⋯** (V5), one
-  surface pill on both platforms (Android: the kit's `EditorHeaderCapsule`,
-  radius 24 with a 4 dp inset at each end, which the header rules count; Photos
-  uses the same capsule). When the header is narrow, Redo folds into ⋯ as its first item
-  (`videos.menu.redo`). Share and Ask Senko never fold. The header width is the
-  window width less the safe-area insets (Android: the editor pane width).
-  Ask Senko is the Senko mark in ember (`videos.ask`) on phones; when the bar is
-  600 pt/dp or wider (`VideosChrome.showsAskPill`) it is an "Ask Senko" pill
-  (mark and label, ember on a 12 % ember capsule). See [Ask Senko](#ask-senko-v5).
-- **Share menu:** H.264, ProRes, Motion JPEG, DNxHR, GIF, WAV, then
-  "Project with media". On an empty sequence the rendered formats are disabled
-  under "Add a clip to export a video". Android then asks Share or Save to Files.
-- **⋯ menu:** Redo (when folded), Rename…, Project settings…, Audio mixer,
-  Editing tools, Relink media (n), divider, Delete Video… (confirms).
-- **Title row:** tap the title to rename (80 characters, cut by whole
-  graphemes). Beside it the save state **Saved / Editing… / Not saved** in the
-  secondary ink (Photos' color for every state); "Editing…" shows only for work
-  that changes the project, never for playhead moves. Then
-  `duration · W × H · fps` (h:mm:ss from one hour; 29.97 kept as is). On compact
-  layouts the row sits under the header, on one line when title, state and
-  detail all fit whole, else with the detail on a second line. On wide and
-  landscape it joins the header line.
+- **Bar:** Close (`videos.editor.done`), the title with its save state, Undo, Redo and
+  Ask Senko (`videos.ask`). See [Ask Senko](#ask-senko-v5).
+- **Save state:** **Saved / Editing… / Not saved**. "Editing…" shows only for work that
+  changes the project, never for playhead moves.
+- **Project menu:** the name's field (80 characters, cut by whole graphemes), Share (the
+  MP4), Copy, Export with every format, then Project settings, Relink media (n) when files
+  are missing, Info, History (not on wide, where it is an inspector tab) and Delete
+  (confirms). On an empty sequence Share and the rendered formats are off, under "Add a clip
+  to export a video". On Android an Export row asks Share or Save to Files.
+- **While a form holds a change** Undo, Redo, the tools, Project settings and History wait:
+  its Cancel or Apply comes first.
 - **Banners:** "Updated by Senko" carries the Senko mark (never sparkles), an
   Undo and a dismiss; it leaves after 6 s (each new agent step resets the
   timer) or on any own edit. Its Undo takes back the agent's whole run, every
@@ -378,13 +357,11 @@ ranges, choices) and the engine's effect `paramInfo`:
 | Time | `VideoTimecodeField`: −/+ frame steppers, typed timecode or frames, Use playhead |
 | Text | Text well |
 
-On Android, forms use an `EditorPanelHeader` (`videos.panel.header`,
-`videos.panel.close`) and an ember Apply or Create (`videos.panel.apply`) at the
-bottom; on iOS the [tool panel](#tool-panel-ios)'s header has Cancel and Apply,
-for a create form too. Edit forms keep Apply disabled until something changes
+Forms have Cancel and Apply in the [tool panel](#tool-panel)'s header, a create form
+too. Edit forms keep Apply disabled until something changes
 (on iOS, text being typed is a change); a create form can be applied as soon as
-it opens. On iOS Apply takes the number still being typed, or stays at a field
-whose text isn't a value and says so; closing a tool that writes at once (Clip,
+it opens. Apply takes the number still being typed; on iOS it stays at a field
+whose text isn't a value and says so. Closing a tool that writes at once (Clip,
 Title, Transition) writes the number still being typed. A number field left with
 the text it showed writes nothing. A menu whose choice doesn't fit beside its label puts the choice under
 it on up to two lines. Pan's slider fills from its centre.
@@ -452,40 +429,30 @@ r12, id `videos.timeline.panel`).
 Tool forms open inside the editor rather than in a modal window, so the
 monitor stays tappable for the eyedropper:
 
-- **Phone (compact):** at the bottom. Android: an in-editor bottom panel
-  (`videos.panel`), at most 66 % of the height (45 % while sampling).
+- **Phone (compact) and tabletop:** the shell's [tool panel](#tool-panel), in the
+  timeline's place.
 - **Wide (V4, both platforms):** the inspector's Properties tab, beside the
-  monitor (see [Wide](#wide-v4-tool-column-monitor-inspector)). Android draws
-  its one form host (`VideoFormPanel`) over Properties' slot, so a mode change
-  keeps the form's values, typing and eyedropper. Another tab parks the form;
-  system Back with a form open, parked or not, cancels it.
-- **Landscape (Android):** a 360 dp side column at the editor's end
-  (`VIDEO_FORM_COLUMN`); the workspace reflows beside it, so the monitor is
-  never under the form.
-- **Tabletop (V4):** the sheet or bottom panel no taller than the flat half (see
-  [Tabletop](#tabletop-v4)).
+  monitor (see [Wide](#wide-v4-tool-column-monitor-inspector)). Another tab parks
+  the form; on Android, system Back with a form open, parked or not, cancels it.
+- **Landscape (Android):** in the timeline's place beside the monitor.
+- **Android draws its one form host** (`VideoFormHost`, `videos.form`) over the panel's
+  or Properties' empty place, so a fold or a rotation keeps the form's values, typing
+  and eyedropper.
 - **iOS landscape:** a medium/large sheet (large only at accessibility
   text sizes) that drops to medium and allows background taps up through medium
   while sampling, so the monitor above it stays tappable.
-- A dim scrim closes the form, except while the eyedropper is armed. While
-  sampling, presses outside the monitor and the form end sampling; Back/Esc
+- While sampling, presses outside the monitor and the form end sampling; Back/Esc
   cancels sampling first. The monitor shows an ember frame and a prompt capsule
   with Cancel (`videos.preview.sampling`, `.cancel`).
-- **Preview-mode host (V3).** Forms that are edited on the preview — Mask
-  controls on a clip that has a mask, Effect controls for an effect with a point
-  parameter, the Title panel and the Transition panel — open without a scrim. On
-  Android the phone panel opens at 45 % of the height from the first frame
-  (`VideosModel.formShowsPreview`); on iOS the sheet allows background
-  interaction up through medium. Only the monitor, the transport, the form and
-  the header's Done and capsule take presses (Android `formGuard`; iOS turns
-  off hit testing on the media column and the rail). Share and ⋯ are disabled
-  while any form is open, and Done closes the form before the project.
-- **Timeline under a form.** On tablets and wide windows the timeline stays in
-  view beside or behind the form: the playhead head and the ruler still scrub,
+- **Forms edited on the preview (V3).** Mask controls on a clip that has a mask,
+  Effect controls for an effect with a point parameter, the Title panel and the
+  Transition panel put handles on the picture, which no form covers or dims. In
+  landscape on iOS their sheet allows background interaction up through medium.
+- **Timeline under a form.** On wide windows the timeline stays in
+  view under the form: the playhead head and the ruler still scrub,
   while select, trim, move, the "+" chips and transition chips are gated
-  (`editsLocked`), and so are the toolbar's "+ Media" and clip actions. On
-  phones the form covers the timeline, and the context bar is hidden while a
-  form is open.
+  (`editsLocked`), and so are the toolbar's "+ Media" and clip actions. In the
+  other forms the panel has the timeline's place and the context bar's.
 
 ## Preview and timeline interaction (V3)
 

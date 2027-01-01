@@ -258,15 +258,11 @@ class VideoContextActionTest {
     @Test fun toolbarClipActionsByArrangement() {
         val rules = VideoTimelineToolbarRules
         assertTrue(rules.clipActions(VideosLayoutMode.WIDE))
-        assertFalse(rules.contextBarInPanel(VideosLayoutMode.WIDE))
         assertEquals(rules.LANDSCAPE_CLIP_ACTIONS, rules.clipActions(VideosLayoutMode.LANDSCAPE))
-        assertEquals("landscape: one or the other", !rules.LANDSCAPE_CLIP_ACTIONS, rules.contextBarInPanel(VideosLayoutMode.LANDSCAPE))
         assertTrue("landscape: the Clip list has Speed, so the toolbar takes the clip actions", rules.LANDSCAPE_CLIP_ACTIONS)
         assertTrue(rules.clipActions(VideosLayoutMode.LANDSCAPE))
-        assertFalse("landscape: no context bar", rules.contextBarInPanel(VideosLayoutMode.LANDSCAPE))
         for (mode in listOf(VideosLayoutMode.COMPACT, VideosLayoutMode.TABLETOP)) {
             assertFalse(rules.clipActions(mode))
-            assertFalse("phones: the bar sits above the strip", rules.contextBarInPanel(mode))
         }
     }
 

@@ -6,25 +6,25 @@ import android.os.SystemClock
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.swipe
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
@@ -32,6 +32,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.ui.theme.SenkoTheme
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -39,7 +40,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * Tabletop (V4, Android twin of VideosUITests' tabletop tests) through the real VideosScreen on the "Tabletop fixture"
@@ -92,8 +92,12 @@ class VideoTabletopTest {
     private val monitor get() = compose.onNodeWithTag("videos.monitor", useUnmergedTree = true)
     private fun label(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
 
-    /** The debug crease in dp from the root's top: the middle of the editor area under the 56 dp bar, at rest. */
-    private fun crease(): Float { val editor = dp("videos.editor"); return editor.top + 56f + (editor.height - 56f) / 2 }
+    private fun bars() = ViewCompat.getRootWindowInsets(view)!!.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+    /** The editor area's top and foot in dp from the root's top: under the shell's bar, above the navigation bar. */
+    private fun areaTop() = dp("videos.editor").top + bars().top / density + com.usesenko.app.ui.shell.ShellMetrics.bar.value
+    private fun areaFoot() = dp("videos.editor").bottom - bars().bottom / density
+    /** The debug crease in dp from the root's top: the middle of the editor area, at rest. */
+    private fun crease(): Float = (areaTop() + areaFoot()) / 2
     private fun keyboardUp() = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
     /** The soft keyboard's top in dp from the root's top (the root's bottom when none). */
     private fun keyboardTop(): Float {
@@ -158,7 +162,7 @@ class VideoTabletopTest {
     }
 
     /** The preview fills the upright half (to crease − 8) with every handle of the selected title on it; the transport, the
-     *  timeline panel and the tool strip start at crease + 8 on the flat half; the title line sits in the bar. */
+     *  timeline panel and the tool strip start at crease + 8 on the flat half. */
     @Test fun tabletopKeepsHandlesOffTheCrease() {
         show()
         val crease = crease()
@@ -176,11 +180,6 @@ class VideoTabletopTest {
         for (tag in listOf("videos.transport.previous", "videos.timeline.panel", "videos.tools")) {
             assertTrue("$tag (${dp(tag).top}) on the flat half (crease $crease)", dp(tag).top >= crease + 8 - 0.5f)
         }
-        // A window under 560 dp wide (this phone) keeps the title row under the bar, over the monitor (the bar's inline
-        // title would be squeezed to nothing).
-        val title = dp("videos.editor.title")
-        assertTrue("the title ($title) is a row under the bar (${dp("videos.editor.bar")})", title.top >= dp("videos.editor.bar").bottom - 0.5f)
-        assertTrue("the title ($title) is above the monitor ($monitor)", title.bottom <= monitor.top + 0.5f)
         shot("v4-tabletop-title-selected")
     }
 
@@ -202,9 +201,9 @@ class VideoTabletopTest {
         assertTrue("the field (${field.bottom}) above the keyboard ($keyboard)", field.bottom <= keyboard + 0.5f)
         assertTrue("the field ($field) on the monitor ($monitor)", field.top >= monitor.top - 0.5f && field.bottom <= monitor.bottom + 0.5f)
         assertTrue("the monitor ends above the crease − 8 (${monitor.bottom}, $crease)", monitor.bottom <= crease - 8 + 0.5f)
-        assertTrue("the monitor keeps 160 − 8 − 12 at least (${monitor.height})", monitor.height >= 140f - 0.5f)
+        assertTrue("the monitor keeps 160 − 8 at least (${monitor.height})", monitor.height >= 140f - 0.5f)
         // The split's line (VideosLayout.tabletopSplit): the flat half keeps 220 above the keyboard, the line never under 160.
-        val area = dp("videos.editor").top + 56f
+        val area = areaTop()
         val line = area + minOf(crease - area, maxOf(160f, keyboard - area - 220f - 8f))
         assertTrue("the monitor fills the squeezed upright half (${monitor.bottom}, line $line)", monitor.bottom in (line - 8 - 1.5f)..(line - 8 + 0.5f))
         val transport = dp("videos.transport.previous")
@@ -214,41 +213,34 @@ class VideoTabletopTest {
         shot("v4-tabletop-typing")
     }
 
-    /** A form (Audio's mixer) opens as the bottom panel no taller than the flat half: its top at crease + 8 or below, the
-     *  whole monitor in sight above it, the mode still tabletop. Editing tools' sheet keeps to the flat half too. */
+    /** A form (Audio's mixer) takes the timeline's place on the flat half, under the play bar, the whole monitor in sight
+     *  above it, the mode still tabletop. Editing tools too. */
     @Test fun tabletopFormStaysBelowCrease() {
         show()
         val crease = crease()
         compose.onNodeWithTag("videos.tool.audio").performClick(); idle()
-        assertTrue("the Audio form opens", poll(10.0) { exists("videos.panel") == 1 && exists("videos.panel.header") == 1 })
+        assertTrue("the Audio form opens", poll(10.0) { exists("videos.form") == 1 })
         Thread.sleep(600); compose.waitForIdle()
-        val panel = dp("videos.panel")
+        val panel = dp("videos.panel.mixer.setStrip")
         val monitor = dp("videos.monitor")
-        val area = dp("videos.editor").top + 56f
+        val area = areaTop()
         assertTrue("the panel's top (${panel.top}) at crease + 8 ($crease) or below", panel.top >= crease + 8 - 0.5f)
-        // The mixer is taller than the flat half: the panel takes all of it, its top on flatTop (the cap measured in the
-        // panel's own space, the editor's foot).
-        assertTrue("the panel's top (${panel.top}) on crease + 8 ($crease)", panel.top <= crease + 8 + 1.5f)
+        // The play bar stays under the picture; the panel has the rest.
+        assertEquals("the panel under the play bar", dp("videos.viewer.bar").bottom, panel.top, 2f)
         assertTrue("the panel keeps some room (${panel.height})", panel.height >= 100f)
         assertTrue("the monitor ($monitor) wholly above the panel (${panel.top})", monitor.bottom <= panel.top + 0.5f)
         assertTrue("the monitor ($monitor) under the bar ($area)", monitor.top >= area - 0.5f)
         assertEquals(VideosLayoutMode.TABLETOP, main { model.layoutMode })
         shot("v4-tabletop-form")
-        compose.onNodeWithTag("videos.panel.close", useUnmergedTree = true).performClick(); idle()
-        assertTrue("closed", poll(5.0) { exists("videos.panel") == 0 })
-        // Editing tools: their sheet's header (Done) on the flat half.
+        compose.onNodeWithTag("studio.panel.cancel").performClick(); idle()
+        assertTrue("closed", poll(5.0) { exists("videos.form") == 0 })
         compose.onNodeWithTag("videos.tool.tools").performClick(); idle()
-        assertTrue("Editing tools open", poll(10.0) { exists("videos.tools.done") == 1 })
-        Thread.sleep(800); compose.waitForIdle()
-        // The sheet's top is its drag handle's (the handle's box is the sheet's first 48 dp): on crease + 8, so a cap off by
-        // the handle's height either way fails.
-        val handle = dp("videos.sheet.handle")
-        assertTrue("the tools sheet's top (${handle.top}) on crease + 8 ($crease)", handle.top in (crease + 8 - 0.5f)..(crease + 8 + 1.5f))
-        assertTrue("the tools sheet's header (${dp("videos.tools.done").top}) under its handle", dp("videos.tools.done").top >= handle.bottom - 0.5f)
+        assertTrue("Editing tools open", poll(10.0) { exists("videos.panel.tools") == 1 })
+        assertTrue("the tools (${dp("videos.panel.tools").top}) on the flat half ($crease)", dp("videos.panel.tools").top >= crease + 8 - 0.5f)
         shot("v4-tabletop-tools")
     }
 
-    /** Tabletop's Clip sheet is the shared Clip list (header, the Speed slider) on the flat half. Then a fold and unfold
+    /** Tabletop's Clip panel is the shared Clip list (header, the Speed slider) on the flat half. Then a fold and unfold
      *  with a clip selected and a form open (wide, Audio gain from the Clip list): tabletop shows the form in its bottom
      *  panel, and back in wide the selection, the form and the inspector's Properties tab are all kept (the initial tab
      *  rule never runs again). */
@@ -258,25 +250,25 @@ class VideoTabletopTest {
         val matte = main { model.sequence.optJSONArray("video")!!.optJSONObject(0)!!.optJSONArray("items")!!.optJSONObject(0)!!.getLong("clip") }
         main { model.run("timeline.select", org.json.JSONObject().put("clips", org.json.JSONArray().put(matte))) }; idle()
         compose.onNodeWithTag("videos.tool.clip").performClick(); idle()
-        assertTrue("the Clip sheet", poll(10.0) { exists("videos.clip.header") == 1 && exists("videos.clip.speed") == 1 })
+        assertTrue("the Clip panel", poll(10.0) { exists("videos.clip.header") == 1 && exists("videos.clip.speed") == 1 })
         Thread.sleep(800); compose.waitForIdle()
-        assertTrue("the sheet on the flat half", dp("videos.sheet.handle").top >= crease + 8 - 0.5f)
-        shot("t9-tabletop-clip-sheet")
-        compose.onNodeWithTag("videos.panel.close", useUnmergedTree = true).performClick(); idle()
+        assertTrue("the panel on the flat half", dp("videos.panel.clip").top >= crease + 8 - 0.5f)
+        shot("t9-tabletop-clip-panel")
+        compose.onNodeWithTag("studio.panel.close").performClick(); idle()
         // Unfold: wide.
         main { VideosLayout.debugTabletopAnyWindow = false; VideosLayout.wideMinWidthOverride = 300f }; idle()
         assertTrue("wide", poll(10.0) { exists("videos.inspector") == 1 })
         compose.onNodeWithTag("videos.inspector.tab.properties").performClick(); idle()
         compose.onNodeWithTag("videos.clip.audioGain", useUnmergedTree = true).performScrollTo().performClick(); idle()
-        assertTrue("the form in the inspector", poll(10.0) { main { model.selectedCommand?.optString("id") } == "clip.audioGain" && exists("videos.panel.header") == 1 })
+        assertTrue("the form in the inspector", poll(10.0) { main { model.selectedCommand?.optString("id") } == "clip.audioGain" && exists("videos.form") == 1 })
         // Fold to tabletop and back.
         main { VideosLayout.wideMinWidthOverride = null; VideosLayout.debugTabletopAnyWindow = true }; idle()
         assertTrue("tabletop", poll(10.0) { main { model.layoutMode } == VideosLayoutMode.TABLETOP && exists("videos.inspector") == 0 })
-        assertTrue("the form in the bottom panel", poll(10.0) { exists("videos.panel") == 1 && exists("videos.panel.header") == 1 })
+        assertTrue("the form in the bottom panel", poll(10.0) { exists("videos.form") == 1 })
         assertEquals("clip.audioGain", main { model.selectedCommand?.optString("id") })
         assertEquals("the selection is kept", matte, main { model.selected?.optLong("clip") })
         main { VideosLayout.debugTabletopAnyWindow = false; VideosLayout.wideMinWidthOverride = 300f }; idle()
-        assertTrue("wide again", poll(10.0) { exists("videos.inspector") == 1 && exists("videos.panel.header") == 1 })
+        assertTrue("wide again", poll(10.0) { exists("videos.inspector") == 1 && exists("videos.form") == 1 })
         assertEquals("the form is kept", "clip.audioGain", main { model.selectedCommand?.optString("id") })
         assertEquals("the selection is kept", matte, main { model.selected?.optLong("clip") })
         assertEquals("the tab is kept", VideoInspectorTab.PROPERTIES, main { model.inspectorTab })
@@ -295,24 +287,23 @@ class VideoTabletopTest {
         }
     }
 
-    /** History (⋯ › History) opens as a sheet no taller than the flat half (V4 final review M3): its top at crease + 8 or
+    /** History (the Project menu's) opens as a sheet no taller than the flat half (V4 final review M3): its top at crease + 8 or
      *  below with more steps than fit, the list scrolling inside it. */
     @Test fun tabletopHistorySheetStaysOnFlatHalf() {
         show()
         splits(8)
         val crease = crease()
-        assertTrue("⋯ enabled", poll(15.0) { exists("videos.more") == 1 })
-        compose.onNodeWithTag("videos.more", useUnmergedTree = true).performClick()
-        assertTrue("History in ⋯", poll(5.0) { exists("videos.menu.history") == 1 })
+        compose.onNodeWithTag("videos.editor.title", useUnmergedTree = true).performClick()
+        assertTrue("History in the menu", poll(5.0) { exists("videos.menu.history") == 1 })
         compose.onNodeWithTag("videos.menu.history", useUnmergedTree = true).performClick()
         assertTrue("the History sheet", poll(5.0) { exists("videos.history.done") == 1 })
         Thread.sleep(800); compose.waitForIdle()
-        // The sheet's top is its drag handle's (the handle's box is the sheet's first 48 dp).
+        // The sheet's top is its drag handle's (the handle's box is the sheet's first 48 dp), within the rounding of three heights to pixels.
         val sheet = dp("videos.history.handle")
-        assertTrue("the History sheet's top (${sheet.top}) at crease + 8 ($crease) or below", sheet.top >= crease + 8 - 0.5f)
+        shot("v4-tabletop-history-sheet")
+        assertTrue("the History sheet's top (${sheet.top}) at crease + 8 (${crease + 8}) or below", sheet.top >= crease + 8 - 1f)
         assertTrue("the History sheet takes the flat half (${sheet.top}, crease $crease)", sheet.top <= crease + 8 + 1.5f)
         assertEquals("the mode stays tabletop", VideosLayoutMode.TABLETOP, main { model.layoutMode })
-        shot("v4-tabletop-history-sheet")
         compose.onNodeWithTag("videos.history.done", useUnmergedTree = true).performClick()
         assertTrue("closed", poll(5.0) { exists("videos.history.done") == 0 })
     }
@@ -326,8 +317,7 @@ class VideoTabletopTest {
         val monitor = dp("videos.monitor")
         assertTrue("the monitor ends 8 above the crease (${monitor.bottom}, $crease)", monitor.bottom in (crease - 8 - 1.5f)..(crease - 8 + 0.5f))
         assertTrue("the transport (${dp("videos.transport.previous").top}) on the flat half ($crease)", dp("videos.transport.previous").top >= crease + 8 - 0.5f)
-        val editor = dp("videos.editor")
-        assertTrue("the strip pinned at the foot (${dp("videos.tools").bottom}, ${editor.bottom})", dp("videos.tools").bottom >= editor.bottom - 1.5f)
+        assertTrue("the strip pinned at the foot (${dp("videos.tools").bottom}, ${areaFoot()})", dp("videos.tools").bottom >= areaFoot() - 1.5f)
         assertEquals("the bare timeline scrolls (no panel)", 0, exists("videos.timeline.panel"))
         assertFlatHalfScrolls(crease)
         shot("v4-tabletop-large-text")
@@ -336,7 +326,7 @@ class VideoTabletopTest {
     /** The flat half is a scroll (a scroll action, and a swipe up moves the transport up, never over the crease − 8 line's
      *  monitor). */
     private fun assertFlatHalfScrolls(crease: Float) {
-        val flat = compose.onNodeWithTag("videos.tabletop.flat", useUnmergedTree = true)
+        val flat = compose.onNodeWithTag("videos.workspace.scroll", useUnmergedTree = true)
         assertTrue("the flat half is scrollable", flat.fetchSemanticsNode().config.contains(SemanticsActions.ScrollBy))
         val before = dp("videos.transport.previous").top
         // In the flat half's 12 dp side padding: its middle can hold the playhead's head (the toolbar put the ruler at the
@@ -347,7 +337,7 @@ class VideoTabletopTest {
         }
         compose.waitForIdle()
         assertTrue("a swipe scrolls the flat half (${dp("videos.transport.previous").top} < $before)", dp("videos.transport.previous").top < before - 8f)
-        assertTrue("the flat half starts at crease + 8 (${dp("videos.tabletop.flat").top}, $crease)", dp("videos.tabletop.flat").top in (crease + 8 - 0.5f)..(crease + 8 + 1.5f))
+        assertTrue("the flat half starts at crease + 8 (${dp("videos.workspace.scroll").top}, $crease)", dp("videos.workspace.scroll").top in (crease + 8 - 0.5f)..(crease + 8 + 1.5f))
         assertTrue("the monitor stays put (${dp("videos.monitor").bottom})", dp("videos.monitor").bottom in (crease - 8 - 1.5f)..(crease - 8 + 0.5f))
     }
 
@@ -357,10 +347,9 @@ class VideoTabletopTest {
         show(fontScale = 1f, densityScale = 1.8f)
         assertEquals(VideosLayoutMode.TABLETOP, main { model.layoutMode })
         val crease = crease()
-        val editor = dp("videos.editor")
-        assertTrue("a short flat half (${editor.bottom - crease - 8})", editor.bottom - crease - 8 < VideosLayout.TABLETOP_FLAT_MIN)
+        assertTrue("a short flat half (${areaFoot() - crease - 8})", areaFoot() - crease - 8 < VideosLayout.TABLETOP_FLAT_MIN)
         assertEquals("the bare timeline scrolls (no panel)", 0, exists("videos.timeline.panel"))
-        assertTrue("the strip pinned at the foot (${dp("videos.tools").bottom}, ${editor.bottom})", dp("videos.tools").bottom >= editor.bottom - 1.5f)
+        assertTrue("the strip pinned at the foot (${dp("videos.tools").bottom}, ${areaFoot()})", dp("videos.tools").bottom >= areaFoot() - 1.5f)
         assertFlatHalfScrolls(crease)
         shot("v4-tabletop-short-flat")
     }
@@ -371,7 +360,7 @@ class VideoTabletopTest {
         show()
         val crease = crease()
         compose.onNodeWithTag("videos.tool.audio").performClick(); idle()
-        assertTrue("the Audio form opens", poll(10.0) { exists("videos.panel") == 1 && exists("videos.panel.header") == 1 })
+        assertTrue("the Audio form opens", poll(10.0) { exists("videos.form") == 1 })
         val fields = compose.onAllNodes(SemanticsMatcher("a number field") { node ->
             node.config.getOrNull(SemanticsProperties.TestTag)?.let { it.startsWith("videos.form.") && it.endsWith(".value") } == true
         }, useUnmergedTree = true).fetchSemanticsNodes()
@@ -382,9 +371,9 @@ class VideoTabletopTest {
         Thread.sleep(800); compose.waitForIdle()
         assertEquals("typing keeps tabletop", VideosLayoutMode.TABLETOP, main { model.layoutMode })
         val keyboard = keyboardTop()
-        val area = dp("videos.editor").top + 56f
+        val area = areaTop()
         val flatTop = area + minOf(crease - area, maxOf(160f, keyboard - area - 220f - 8f)) + 8f
-        val panel = dp("videos.panel")
+        val panel = dp("videos.panel.mixer.setStrip")
         val monitor = dp("videos.monitor")
         assertTrue("the panel's top (${panel.top}) on the squeezed flat half ($flatTop; keyboard $keyboard)", panel.top >= flatTop - 0.5f)
         assertTrue("the monitor ($monitor) uncovered by the panel (${panel.top})", monitor.bottom <= panel.top + 0.5f)

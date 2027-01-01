@@ -23,8 +23,6 @@
     <string name="videos_just_now">ahora mismo</string>
     <string name="videos_undo">Deshacer</string>
     <string name="videos_redo">Rehacer</string>
-    <string name="videos_share">Compartir</string>
-    <string name="videos_video_actions">Acciones de video</string>
     <string name="videos_share_video">Compartir video</string>
     <string name="videos_share_send">Compartir</string>
     <string name="videos_save_to_files">Guardar en Archivos</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Añade un clip para exportar un video</string>
     <string name="videos_share_no_app">Ninguna app puede compartir este archivo.</string>
     <string name="videos_menu_settings">Ajustes del proyecto…</string>
-    <string name="videos_menu_mixer">Mezclador de audio</string>
     <string name="videos_menu_tools">Herramientas de edición</string>
     <string name="videos_menu_relink">Volver a vincular multimedia (%1$d)</string>
-    <string name="videos_menu_delete">Eliminar video…</string>
-    <string name="videos_rename_title">Renombrar video</string>
-    <string name="videos_rename_field">Nombre</string>
     <string name="videos_delete_title">¿Eliminar video?</string>
     <string name="videos_delete_message">Se eliminarán «%1$s» y su multimedia importado. Esta acción no se puede deshacer.</string>
     <string name="videos_delete">Eliminar</string>
@@ -1451,7 +1445,6 @@
     <string name="videos_fx_path_points">Puntos del trazado</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Volver a Herramientas de edición</string>
     <string name="videos_tools_playback">Reproducción</string>
     <string name="videos_tools_gpu">Renderizado acelerado</string>
     <string name="videos_tools_color_delivery">Color y entrega</string>
@@ -1579,6 +1572,7 @@
     <string name="videos_err_hdr_space">Elige un espacio de trabajo HDR antes de exportar en HDR.</string>
     <string name="videos_err_gpu">El renderizado acelerado no está disponible en este dispositivo.</string>
     <string name="videos_err_engine">El motor de video no pudo completar esta operación.</string>
+    <string name="videos_still_working">Vídeos todavía está trabajando. Inténtalo de nuevo en un momento.</string>
     <string name="videos_err_update">No se pudo actualizar este video.</string>
     <string name="videos_err_engine_missing">Falta el motor de video en esta compilación: %1$s</string>
     <string name="videos_err_close_first">Cierra este proyecto antes de eliminarlo.</string>

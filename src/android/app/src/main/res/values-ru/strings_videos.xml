@@ -23,8 +23,6 @@
     <string name="videos_just_now">только что</string>
     <string name="videos_undo">Отменить</string>
     <string name="videos_redo">Вернуть</string>
-    <string name="videos_share">Поделиться</string>
-    <string name="videos_video_actions">Действия с видео</string>
     <string name="videos_share_video">Поделиться видео</string>
     <string name="videos_share_send">Поделиться</string>
     <string name="videos_save_to_files">Сохранить в Файлы</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Добавьте клип, чтобы экспортировать видео</string>
     <string name="videos_share_no_app">Нет приложения, которое может поделиться этим файлом.</string>
     <string name="videos_menu_settings">Настройки проекта…</string>
-    <string name="videos_menu_mixer">Аудиомикшер</string>
     <string name="videos_menu_tools">Инструменты монтажа</string>
     <string name="videos_menu_relink">Перепривязать медиафайлы (%1$d)</string>
-    <string name="videos_menu_delete">Удалить видео…</string>
-    <string name="videos_rename_title">Переименовать видео</string>
-    <string name="videos_rename_field">Имя</string>
     <string name="videos_delete_title">Удалить видео?</string>
     <string name="videos_delete_message">«%1$s» и импортированные медиафайлы будут удалены. Это действие нельзя отменить.</string>
     <string name="videos_delete">Удалить</string>
@@ -1452,7 +1446,6 @@
     <string name="videos_fx_path_points">Точки контура</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Назад к инструментам монтажа</string>
     <string name="videos_tools_playback">Воспроизведение</string>
     <string name="videos_tools_gpu">Ускоренный рендеринг</string>
     <string name="videos_tools_color_delivery">Цвет и вывод</string>
@@ -1581,6 +1574,7 @@
     <string name="videos_err_hdr_space">Перед экспортом HDR выберите рабочее пространство HDR.</string>
     <string name="videos_err_gpu">Ускоренный рендеринг недоступен на этом устройстве.</string>
     <string name="videos_err_engine">Видеодвижку не удалось завершить эту операцию.</string>
+    <string name="videos_still_working">Видео ещё работает. Попробуйте снова через минуту.</string>
     <string name="videos_err_update">Не удалось обновить это видео.</string>
     <string name="videos_err_engine_missing">В этой сборке нет видеодвижка: %1$s</string>
     <string name="videos_err_close_first">Закройте этот проект, прежде чем удалять его.</string>

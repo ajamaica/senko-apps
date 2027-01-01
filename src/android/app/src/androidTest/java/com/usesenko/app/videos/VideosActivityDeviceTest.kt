@@ -6,8 +6,8 @@ import android.os.SystemClock
 import android.view.View
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -19,14 +19,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import kotlin.math.abs
 
 /**
  * The real VideosActivity (V4 final review M1, M2), on the "Transport fixture"-shaped project (1280×720 at 24 fps, a 6 s
@@ -141,7 +141,7 @@ class VideosActivityDeviceTest {
         lateinit var content: View
         scenario.onActivity { content = it.findViewById(android.R.id.content) }
         fun screenTop() = main { IntArray(2).also { content.getLocationOnScreen(it) }[1] }
-        fun barTop() = compose.onNodeWithTag("videos.editor.bar", useUnmergedTree = true).fetchSemanticsNode().boundsInWindow.top
+        fun barTop() = compose.onNodeWithTag("videos.editor.done", useUnmergedTree = true).fetchSemanticsNode().boundsInWindow.top
         fun keyboardUp() = main { ViewCompat.getRootWindowInsets(content)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
         val statusBottom = main { ViewCompat.getRootWindowInsets(content)!!.getInsets(WindowInsetsCompat.Type.statusBars()).top }
         val restTop = screenTop()
@@ -172,8 +172,8 @@ class VideosActivityDeviceTest {
         fun window(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
         fun keyboardUp() = main { ViewCompat.getRootWindowInsets(content)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
         val restTop = screenTop()
-        val restBar = window("videos.editor.bar").top
-        val strip = window("videos.toolStrip")
+        val restBar = window("videos.editor.done").top
+        val strip = window("videos.tools")
         compose.onNodeWithTag("videos.ask", useUnmergedTree = true).performClick()
         assertTrue("the panel opens", waitFor(10.0) { videos.askOpen })
         val deadline = SystemClock.uptimeMillis() + 20_000
@@ -189,8 +189,8 @@ class VideosActivityDeviceTest {
         settle()
         shot("p4-ask-panel-compact-typing")
         assertEquals("the window is not panned over the keyboard", restTop, screenTop())
-        assertEquals("the bar stays put", restBar, window("videos.editor.bar").top, 0.5f)
-        assertTrue("the sheet under the bar", window("videos.ask.panel").top >= window("videos.editor.bar").bottom - 0.5f)
+        assertEquals("the bar stays put", restBar, window("videos.editor.done").top, 0.5f)
+        assertTrue("the sheet under the bar", window("videos.ask.panel").top >= window("videos.editor.done").bottom - 0.5f)
         main { videos.closeAsk() }
     }
 
@@ -258,8 +258,7 @@ class VideosActivityDeviceTest {
                 assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasTestTag("videos.ask.panel"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
                 // The open by id knows only the folder: the editor and the panel's context line still show the real title.
                 assertEquals("Intent fixture", main { videos.projectTitle })
-                compose.onNodeWithTag("videos.editor.title", useUnmergedTree = true)
-                    .assert(androidx.compose.ui.test.hasContentDescription("Intent fixture"))
+                compose.onNodeWithTag("videos.editor.title").assert(androidx.compose.ui.test.hasText("Intent fixture", substring = true))
                 compose.onNodeWithTag("videos.ask.context", useUnmergedTree = true)
                     .assert(androidx.compose.ui.test.hasText("Intent fixture", substring = true))
                 main { videos.closeAsk() }
@@ -343,7 +342,7 @@ class VideosActivityDeviceTest {
             assertTrue(videos.error ?: "split $k", waitFor(15.0) { !videos.busy })
         }
         settle()
-        compose.onNodeWithTag("videos.more", useUnmergedTree = true).performClick(); settle()
+        compose.onNodeWithTag("videos.editor.title", useUnmergedTree = true).performClick(); settle()
         compose.onNodeWithTag("videos.menu.history", useUnmergedTree = true).performClick(); settle()
         Thread.sleep(600); compose.waitForIdle()
         var screen = 0; var navigation = 0

@@ -6,7 +6,6 @@
     <string name="editor_editing">กำลังแก้ไข…</string>
     <string name="editor_not_saved">ยังไม่ได้บันทึก</string>
     <string name="editor_rename">เปลี่ยนชื่อ</string>
-    <string name="editor_rename_menu">เปลี่ยนชื่อ…</string>
     <string name="editor_close_panel">ปิดแผง</string>
     <string name="editor_eyedropper">หลอดดูดสี</string>
     <string name="editor_color_custom">กำหนดเอง…</string>

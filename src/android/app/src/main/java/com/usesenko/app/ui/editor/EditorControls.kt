@@ -1,16 +1,5 @@
 package com.usesenko.app.ui.editor
 
-import com.usesenko.app.ui.components.SenkoActionButton
-import com.usesenko.app.ui.components.SenkoActionKind
-import com.usesenko.app.ui.components.SenkoChip
-import com.usesenko.app.ui.components.SenkoIconButton
-import com.usesenko.app.ui.components.SenkoIconTone
-import com.usesenko.app.ui.components.SenkoDialog
-import com.usesenko.app.ui.components.SenkoDialogAction
-import com.usesenko.app.ui.components.SenkoSliderRow
-import com.usesenko.app.ui.theme.SenkoBorder
-import com.usesenko.app.ui.theme.SenkoRadius
-import com.usesenko.app.ui.theme.SenkoSpace
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,20 +26,31 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
+import com.usesenko.app.ui.components.SenkoActionButton
+import com.usesenko.app.ui.components.SenkoActionKind
+import com.usesenko.app.ui.components.SenkoChip
+import com.usesenko.app.ui.components.SenkoDialog
+import com.usesenko.app.ui.components.SenkoDialogAction
+import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.components.SenkoIconTone
+import com.usesenko.app.ui.components.SenkoSliderRow
+import com.usesenko.app.ui.theme.SenkoBorder
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoRadius
+import com.usesenko.app.ui.theme.SenkoSpace
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import com.usesenko.app.ui.theme.SenkoIconSize
 
 // The Senko editors' shared controls (Photos, Videos), lifted from the Photos kit. Test tags are always passed in by the
 // caller (`images.*`, `videos.*`), so no editor's ids leak into another. iOS twin: Views/EditorKit/EditorControls.swift.
@@ -229,17 +229,6 @@ fun EditorTextAction(label: String, icon: ImageVector, onClick: () -> Unit, modi
 @Composable
 fun EditorPrimaryAction(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     SenkoActionButton(label, icon, onClick, SenkoActionKind.Primary, enabled = enabled, fillWidth = true, modifier = modifier.fillMaxWidth())
-}
-
-/**
- * The header's trailing capsule (Undo · Redo · Ask · Share · ⋯), as iOS draws it: one surface pill (radius 24) holding
- * the 48dp buttons side by side, [EditorHeaderRules.CAPSULE_INSET_DP] inside each end. Its width is
- * [EditorHeaderRules.trailingWidth]; the header rules count it.
- */
-@Composable
-fun EditorHeaderCapsule(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Row(modifier.clip(RoundedCornerShape(SenkoRadius.xl)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-        .padding(horizontal = EditorHeaderRules.CAPSULE_INSET_DP.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 }
 
 /** A banner's progress: a fraction (0–1), or running with no measure yet. */

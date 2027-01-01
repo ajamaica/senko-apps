@@ -7,46 +7,45 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.assertIsFocused
-import com.usesenko.app.R
-import org.json.JSONArray
-import org.json.JSONObject
-import org.junit.Assert.assertNull
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.usesenko.app.R
 import com.usesenko.app.ui.theme.SenkoTheme
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
 
 /**
  * V3 on-preview handles through the real VideosScreen on the "Transport fixture" (1280×720 at 24 fps, a 6 s matte under
@@ -193,8 +192,8 @@ class VideoPreviewTest {
         assertTrue("one Undo moves the title back", poll(10.0) { boxLabel() == "Senko" && abs(bounds("videos.preview.box").center.x - before.center.x) < 2 })
     }
 
-    /** A1 (iOS testSplitRightAfterTypingKeepsText): typing on the preview (no form open, so the tool strip stays live),
-     *  then the Split tool at once: the typed text is written before the cut, so both halves of the title hold it. */
+    /** A1 (iOS testSplitRightAfterTypingKeepsText): typing on the preview (the tool strip is away under the keyboard, the
+     *  clip's bar stays), then its Split at once: the typed text is written before the cut, so both halves of the title hold it. */
     @Test fun splitRightAfterTypingKeepsText() {
         launch()
         tapTitle()
@@ -202,7 +201,7 @@ class VideoPreviewTest {
         tapAt(picturePoint(746f, 334f))
         assertTrue("the title is typed on the preview", poll(10.0) { exists("videos.preview.titleField") == 1 })
         compose.onNodeWithTag("videos.preview.titleField", useUnmergedTree = true).performTextInput("!")
-        compose.onNodeWithTag("videos.tool.split").performClick()
+        compose.onNodeWithTag("videos.context.split").performClick()
         fun texts() = model.sequence.optJSONArray("video").objects().flatMap { it.optJSONArray("items").objects() }
             .mapNotNull { clip -> VideoTitleModel.firstTitle(clip)?.let { model.titles.param(it, "text")?.toString() } }
         assertTrue("both halves hold the typed text: ${main { texts() }}",
@@ -357,7 +356,7 @@ class VideoPreviewTest {
         compose.onNodeWithTag("videos.tool.clip").performClick(); compose.waitForIdle()
         compose.onNode(hasText(app.getString(row)), useUnmergedTree = true).performScrollTo().performClick()
         assertTrue(waitFor(10.0) { !model.busy }); compose.waitForIdle()
-        assertEquals("${app.getString(row)} opened", 1, exists("videos.panel"))
+        assertEquals("${app.getString(row)} opened", 1, exists("videos.form"))
     }
 
     /** Drags the mark [tag]'s centre by [delta] (px) on the monitor. */
@@ -377,7 +376,7 @@ class VideoPreviewTest {
         clipRow(R.string.videos_label_create_mask)
         assertEquals("Create mask has Exact values", 1, exists("videos.form.exactValues"))
         assertEquals("collapsed", 0, exists("videos.form.masks.add.center.x"))
-        compose.onNodeWithTag("videos.panel.apply").performClick()
+        compose.onNodeWithTag("studio.panel.apply").performClick()
         assertTrue("Mask controls opens with the new mask on the preview", poll(20.0) { exists("videos.preview.mask.vertex.0") == 1 })
         assertTrue("an ellipse has four vertices", (0 until 4).all { exists("videos.preview.mask.vertex.$it") == 1 })
         assertEquals(1, exists("videos.preview.mask.path"))
@@ -440,27 +439,21 @@ class VideoPreviewTest {
         appShot("v3-exact-values")
     }
 
-    /** Mask controls leaves the header reachable (the mask is edited on the preview above the form): Share and More wait
-     *  for the form, the title row and the timeline take no presses, and Done closes the form with the project. */
+    /** Mask controls leaves the header reachable (the mask is edited on the preview above the form): the timeline
+     *  takes no presses, and Close closes the form with the project. */
     @Test fun doneClosesMaskControls() {
         launch()
         run("masks.add", JSONObject().put("clip", matte).put("shape", "ellipse"))
         clipRow(R.string.videos_label_mask_controls)
         assertTrue("the mask shows on the preview", poll(10.0) { exists("videos.preview.mask.vertex.0") == 1 })
-        compose.onNodeWithTag("videos.share").assertIsNotEnabled()
-        compose.onNodeWithTag("videos.more").assertIsNotEnabled()
-        if (exists("videos.editor.title") == 1) {
-            compose.onNodeWithTag("videos.editor.title", useUnmergedTree = true).performClick(); compose.waitForIdle()
-            assertEquals("the title row takes no press under the form", 0, exists("videos.rename.field"))
-        }
-        assertEquals(1, exists("videos.panel"))
+        assertEquals(1, exists("videos.form"))
         compose.onNodeWithTag("videos.editor.done").performClick()
         // The form and its mask go at once; the project closes after its thumbnail renders.
-        assertTrue("Done closes the form", poll(5.0) { exists("videos.panel") == 0 })
+        assertTrue("Done closes the form", poll(5.0) { exists("videos.form") == 0 })
         assertNull("the mask is put away", main { model.previewTool.target })
         assertTrue("Done closes the project", waitFor(30.0) { !model.open && !model.busy })
         compose.waitForIdle()
-        assertEquals(0, exists("videos.panel"))
+        assertEquals(0, exists("videos.form"))
         assertNull("no error", main { model.error })
     }
 

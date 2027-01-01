@@ -1,24 +1,17 @@
 package com.usesenko.app.videos
 
-import com.usesenko.app.ui.theme.SenkoBorder
-import com.usesenko.app.ui.theme.SenkoRadius
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -34,41 +27,27 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
 import com.usesenko.app.ui.editor.EditorHistoryList
 import com.usesenko.app.ui.editor.EditorPanelTab
 import com.usesenko.app.ui.editor.EditorPanelTabs
+import com.usesenko.app.ui.theme.SenkoSpace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Where the editor's panels go (V4): wide windows show the tools, History, the forms and the Media and Clip panels in the
- * inspector beside the preview; the other arrangements show them as sheets (the forms as the bottom panel, or landscape's
- * side column). Share is the system's share sheet everywhere. iOS twin: VideoInspectorRules (VideoInspector.swift).
+ * What the wide window's inspector shows beside the preview: the tools, History, the forms and the Media and Clip panels. The
+ * other arrangements show the forms, the tools and the Clip panel in the shell's panel, Media and History as sheets. iOS
+ * twin: VideoInspectorRules (VideoInspector.swift).
  */
 object VideoInspectorRules {
-    enum class Host { TOOLS, HISTORY, COMMAND, SHARE, PANEL }
-    fun isSheet(host: Host, mode: VideosLayoutMode): Boolean = mode != VideosLayoutMode.WIDE || host == Host.SHARE
-
-    /** What the Properties tab shows: the open form first (a command form, the Title and Transition panels among them),
-     *  then Editing tools, then the selected clip's actions, else the project's summary ([VideoProjectSummary]). */
-    enum class Properties { COMMAND, TOOLS, CLIP, PROJECT }
-    fun properties(command: Boolean, tools: Boolean, clip: Boolean): Properties = when {
-        command -> Properties.COMMAND
-        tools -> Properties.TOOLS
-        clip -> Properties.CLIP
-        else -> Properties.PROJECT
-    }
-
     /** The tab a project opens on (once, as it opens; never on a fold, unfold or rotation): the tab last chosen for this
      *  project in this session ([saved]), else Media for a project with no clips yet (its import row), else Properties. */
     fun initialTab(hasClips: Boolean, saved: VideoInspectorTab?): VideoInspectorTab =
         saved ?: if (hasClips) VideoInspectorTab.PROPERTIES else VideoInspectorTab.MEDIA
 
     /** A panel's inspector tab: Media for the media list ("media"), Properties for the clip ("clip"). */
-    fun tab(panel: String): VideoInspectorTab = if (panel == "media") VideoInspectorTab.MEDIA else VideoInspectorTab.PROPERTIES
+    fun tab(panel: String): VideoInspectorTab = if (panel == VideoPanels.MEDIA) VideoInspectorTab.MEDIA else VideoInspectorTab.PROPERTIES
 
     /** The tab on entering wide: an open History sheet becomes the History tab, a form or Editing tools Properties, a Media
      *  or Clip panel its tab ([panel]); with nothing up the tab is kept. */
@@ -86,6 +65,12 @@ object VideoInspectorRules {
      *  it). */
     fun toolIds(mode: VideosLayoutMode): List<String> =
         listOf("media", "clip", "split", "effects", "audio", "tools").filter { mode != VideosLayoutMode.WIDE || it != "media" }
+}
+
+/** The panels that are no form ([VideosModel.panel]): the media list, and the selected clip's actions. */
+internal object VideoPanels {
+    const val MEDIA = "media"
+    const val CLIP = "clip"
 }
 
 /**
@@ -117,7 +102,7 @@ class VideoInspectorTabMemory {
 
 /**
  * The open form and its generation (V4). The generation bumps whenever the open form changes (a close or a replacement;
- * Editing tools count as a form), never when a form only moves between its bottom panel and the inspector or hides
+ * Editing tools count as a form), never when a form only moves between the panel and the inspector or hides
  * behind another inspector tab. On a change the closing form's work ends at once, whichever host showed it: [closed] (the
  * eyedropper, a Title panel typing session and its debounced write) and its own mask or points on the preview (owner
  * scoped: a shape the next form shows is never touched). No timers. iOS twin: VideosModel.formChanged.
@@ -162,7 +147,7 @@ internal val LocalVideoFormVisible = compositionLocalOf { true }
 
 /**
  * A form field's keyboard across a move or a hide: the open form keeps its place in the composition when a layout change
- * moves it (VideoFormPanel), and another inspector tab parks it (taking the keyboard away first). [lost] decides once the
+ * moves it (VideoFormHost), and another inspector tab parks it (taking the keyboard away first). [lost] decides once the
  * change has settled (two frames, no timer): a field that is now parked was hidden, and one whose layout or tab changed
  * since it lost the keyboard was moved (it takes the keyboard back); otherwise it was really left and [left] runs. iOS
  * twin: the live-host rule (VideosModel.formHostIsLive).
@@ -214,40 +199,35 @@ private val inspectorTabs = listOf(
 )
 
 /**
- * The wide arrangement's inspector (`videos.inspector`), [width] beside the monitor: Media | Properties | History over the
- * chosen tab's content. Media is the media list (`videos.mediaColumn.*`); Properties the open form, Editing tools, the
- * selected clip or the project's summary; History the shared list (`videos.history.row.<n>`), waiting while a form is
- * open as the phone's ⋯ menu does. The tab lives on the model, so a fold or rotation keeps it. An open command form is not
- * composed here: Properties holds its slot, and the editor draws the form over it (VideosScreen), so the form is the same
- * piece in every arrangement and another tab only parks it. iOS twin: VideoInspector.
+ * The wide arrangement's inspector (`videos.inspector`), in the shell's slot beside the monitor: Media | Properties | History
+ * over the chosen tab's content. Media is the media list (`videos.mediaColumn.*`); Properties the open form, Editing tools,
+ * the selected clip or the project's summary; History the shared list (`videos.history.row.<n>`), waiting while a form is
+ * open. The tab lives on the model, so a fold or rotation keeps it. An open command form is not composed here: Properties
+ * holds its slot, and the editor draws the form over it ([VideoFormHost]), so the form is the same piece in every
+ * arrangement and another tab only parks it. iOS twin: VideoInspector.
  */
 @Composable
-internal fun VideoInspector(model: VideosModel, width: Dp, formOpen: Boolean, modifier: Modifier = Modifier,
-                            media: @Composable () -> Unit, properties: @Composable () -> Unit) {
+internal fun VideoInspector(model: VideosModel, formOpen: Boolean, media: @Composable () -> Unit, properties: @Composable () -> Unit) {
     val focus = LocalFocusManager.current
     val tab = model.inspectorTab
-    Surface(modifier.width(width).fillMaxHeight().testTag("videos.inspector"), shape = RoundedCornerShape(SenkoRadius.md), color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(SenkoBorder.regular, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.fillMaxSize()) {
-            EditorPanelTabs(inspectorTabs, inspectorTabs.first { it.tab == tab }, { item ->
-                if (item.tab != model.inspectorTab) {
-                    // The tab first (the field's keyboard loss then reads as a hide, not a leave), then the keyboard goes.
-                    model.inspectorTab = item.tab
-                    focus.clearFocus()
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer).testTag("videos.inspector")) {
+        EditorPanelTabs(inspectorTabs, inspectorTabs.first { it.tab == tab }, { item ->
+            if (item.tab != model.inspectorTab) {
+                // The tab first (the field's keyboard loss then reads as a hide, not a leave), then the keyboard goes.
+                model.inspectorTab = item.tab
+                focus.clearFocus()
+            }
+        }, Modifier.padding(horizontal = SenkoSpace.s12).padding(top = SenkoSpace.s4))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (tab) {
+                VideoInspectorTab.MEDIA -> media()
+                VideoInspectorTab.HISTORY -> {
+                    val resources = LocalContext.current.resources
+                    val rows = model.history.rows(stringResource(R.string.videos_history_opened), resources)
+                    EditorHistoryList(rows, "videos.history", Icons.Outlined.Movie, { model.history.jump(it) },
+                        Modifier.fillMaxSize().padding(SenkoSpace.s8), enabled = !model.history.locked && !formOpen)
                 }
-            }, Modifier.padding(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (tab) {
-                    VideoInspectorTab.MEDIA -> media()
-                    VideoInspectorTab.HISTORY -> {
-                        val resources = LocalContext.current.resources
-                        val rows = model.history.rows(stringResource(R.string.videos_history_opened), resources)
-                        EditorHistoryList(rows, "videos.history", Icons.Outlined.Movie, { model.history.jump(it) },
-                            Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp), enabled = !model.history.locked && !formOpen)
-                    }
-                    VideoInspectorTab.PROPERTIES -> properties()
-                }
+                VideoInspectorTab.PROPERTIES -> properties()
             }
         }
     }

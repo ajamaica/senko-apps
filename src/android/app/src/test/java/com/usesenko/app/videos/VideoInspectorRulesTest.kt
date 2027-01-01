@@ -1,5 +1,6 @@
 package com.usesenko.app.videos
 
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -7,7 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.UUID
 
 /**
  * The wide inspector's rules (V4, Android): its tabs, what stays a sheet, what Properties shows, the tab on entering wide,
@@ -19,21 +19,6 @@ class VideoInspectorRulesTest {
         assertEquals(listOf(VideoInspectorTab.MEDIA, VideoInspectorTab.PROPERTIES, VideoInspectorTab.HISTORY), VideoInspectorTab.entries)
         assertEquals(listOf("videos.inspector.tab.media", "videos.inspector.tab.properties", "videos.inspector.tab.history"),
             VideoInspectorTab.entries.map { VideoInspectorRules.tag(it) })
-    }
-
-    @Test fun wideKeepsOnlyShareAsSheet() {
-        for (host in listOf(VideoInspectorRules.Host.TOOLS, VideoInspectorRules.Host.HISTORY, VideoInspectorRules.Host.COMMAND, VideoInspectorRules.Host.PANEL)) {
-            assertFalse("$host", VideoInspectorRules.isSheet(host, VideosLayoutMode.WIDE))
-            for (mode in listOf(VideosLayoutMode.COMPACT, VideosLayoutMode.LANDSCAPE, VideosLayoutMode.TABLETOP)) assertTrue("$host $mode", VideoInspectorRules.isSheet(host, mode))
-        }
-        for (mode in VideosLayoutMode.entries) assertTrue(VideoInspectorRules.isSheet(VideoInspectorRules.Host.SHARE, mode))
-    }
-
-    @Test fun propertiesContentOrder() {
-        assertEquals(VideoInspectorRules.Properties.COMMAND, VideoInspectorRules.properties(command = true, tools = true, clip = true))
-        assertEquals(VideoInspectorRules.Properties.TOOLS, VideoInspectorRules.properties(command = false, tools = true, clip = true))
-        assertEquals(VideoInspectorRules.Properties.CLIP, VideoInspectorRules.properties(command = false, tools = false, clip = true))
-        assertEquals(VideoInspectorRules.Properties.PROJECT, VideoInspectorRules.properties(command = false, tools = false, clip = false))
     }
 
     @Test fun tabOnEnteringWide() {
@@ -59,21 +44,10 @@ class VideoInspectorRulesTest {
     @Test fun wideTopRowHeight() {
         assertEquals(394f, VideosLayout.wideTopRowHeight(monitor = 346f, height = 760f), 0.001f)
         assertEquals(300f, VideosLayout.wideTopRowHeight(monitor = 120f, height = 600f), 0.001f)
-        assertEquals(320f, VideosLayout.wideInspectorWidth(852f), 0.001f)
-        assertEquals(411f - 60f - 48f, VideosLayout.wideInspectorWidth(411f), 0.001f)
     }
 
     // Videos pro polish, task 9 (iOS twin VideoInspectorRulesTests.swift): Properties with nothing selected shows the
     // project, a new project opens on Media, the clip header's place line, and the Clip list's inline Volume and Speed.
-
-    /** Properties: the open form, then the tools, then the clip, else the project's summary (never an empty message). */
-    @Test fun propertiesIsProjectWhenNothingSelected() {
-        val r = VideoInspectorRules
-        assertEquals(VideoInspectorRules.Properties.PROJECT, r.properties(command = false, tools = false, clip = false))
-        assertEquals(VideoInspectorRules.Properties.CLIP, r.properties(command = false, tools = false, clip = true))
-        assertEquals(VideoInspectorRules.Properties.TOOLS, r.properties(command = false, tools = true, clip = false))
-        assertEquals(VideoInspectorRules.Properties.COMMAND, r.properties(command = true, tools = false, clip = false))
-    }
 
     /** A project with no clips, and nothing saved for it, opens on Media; one with clips on Properties. */
     @Test fun initialTabIsMediaForEmptyProject() {
@@ -305,12 +279,6 @@ class VideoInspectorRulesTest {
         assertEquals("1280 × 720", VideoProjectSummaryRules.size(sequence))
         assertEquals("24 fps", VideoProjectSummaryRules.frameRate(sequence))
         assertEquals("0:06", VideoProjectSummaryRules.length(sequence))
-    }
-
-    /** The wide tool rail is 60 wide; the monitor column gets the 20 dp back. */
-    @Test fun wideToolRailWidth() {
-        assertEquals(60f, VideosLayout.WIDE_TOOL_COLUMN)
-        assertEquals(1180f - 60f - 320f - 48f, VideosLayout.wideMonitorColumn(1180f))
     }
 
     // Helpers

@@ -16,6 +16,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.ui.theme.SenkoTheme
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -25,12 +26,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * Videos History (V4) through the real VideosScreen on the "Transport fixture" (1280×720 at 24 fps, a 6 s matte on V1
  * under a 2 s "Senko" title on V2, playhead at 12). The fixture is built in its own engine session and opened from the
- * library, so History starts at "Opened". ⋯ › History (`videos.menu.history`) opens the sheet: rows
+ * library, so History starts at "Opened". The Project menu's History (`videos.menu.history`) opens the sheet: rows
  * `videos.history.row.<n>`, Done `videos.history.done`. Screenshots go to /data/local/tmp/videos-v4-history-*.png.
  * iOS twin: testHistoryEmptyAfterOpen and testHistorySheetJumpsBack in src/ios/SenkoUITests/VideosUITests.swift.
  */
@@ -104,9 +104,9 @@ class VideoHistoryDeviceTest {
     private fun clips(): List<JSONObject> = main { model.sequence.optJSONArray("video")!!.optJSONObject(0)!!.optJSONArray("items").objects() }
 
     private fun openHistory() {
-        assertTrue("⋯ enabled", poll(15.0) { enabled("videos.more") })
-        node("videos.more").performClick()
-        assertTrue("History in ⋯", poll(5.0) { exists("videos.menu.history") == 1 })
+        assertTrue("idle", poll(15.0) { !main { model.busy } })
+        node("videos.editor.title").performClick()
+        assertTrue("History in the menu", poll(5.0) { exists("videos.menu.history") == 1 })
         node("videos.menu.history").performClick()
         assertTrue("the sheet's base row", poll(5.0) { exists("videos.history.row.0") == 1 })
     }

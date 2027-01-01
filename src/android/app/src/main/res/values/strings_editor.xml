@@ -6,7 +6,6 @@
     <string name="editor_editing">Editing…</string>
     <string name="editor_not_saved">Not saved</string>
     <string name="editor_rename">Rename</string>
-    <string name="editor_rename_menu">Rename…</string>
     <string name="editor_close_panel">Close panel</string>
     <string name="editor_eyedropper">Eyedropper</string>
     <string name="editor_color_custom">Custom…</string>

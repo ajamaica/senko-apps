@@ -11,14 +11,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -26,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.R
 import com.usesenko.app.ui.theme.SenkoTheme
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -37,7 +37,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * The wide inspector (V4, Android twin of VideosUITests' wide tests) through the real VideosScreen on a fixture (a matte
@@ -82,7 +81,8 @@ class VideoInspectorTest {
     private fun exists(tag: String) = count(tag) > 0
     /** Nodes with [tag] in the merged tree (TalkBack's): a parked form has none. */
     private fun merged(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size
-    private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+    /** The panel's header measures its buttons in more than one form; only the one it shows is in the merged tree. */
+    private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = !tag.startsWith("studio.panel."))
     private fun bounds(tag: String): Rect = node(tag).fetchSemanticsNode().boundsInRoot
     private fun selected(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Selected) { false }
     private fun run(id: String, params: JSONObject) { main { model.run(id, params) }; idle() }
@@ -131,11 +131,11 @@ class VideoInspectorTest {
      *  clips stay in view. */
     @Test fun wideFormOpensInInspector() {
         node("videos.tool.effects").assertIsEnabled().performClick(); idle()
-        assertTrue("the form is in the inspector", poll(10.0) { exists("videos.panel.header") })
+        assertTrue("the form is in the inspector", poll(10.0) { exists("videos.form") })
         // In the inspector, not a bottom panel (which would span the editor's width down to its foot).
-        assertTrue("panel ${bounds("videos.panel")} inside the inspector ${bounds("videos.inspector")}", inside(bounds("videos.panel"), bounds("videos.inspector")))
+        assertTrue("panel ${bounds("videos.form")} inside the inspector ${bounds("videos.inspector")}", inside(bounds("videos.form"), bounds("videos.inspector")))
         assertTrue("a form selects Properties", selected("videos.inspector.tab.properties"))
-        assertTrue("header ${bounds("videos.panel.header")} inside the inspector ${bounds("videos.inspector")}", inside(bounds("videos.panel.header"), bounds("videos.inspector")))
+        assertTrue("header ${bounds("studio.panel.cancel")} inside the inspector ${bounds("videos.inspector")}", inside(bounds("studio.panel.cancel"), bounds("videos.inspector")))
         assertTrue(exists("videos.form.effects.apply.effect"))
         val tile = bounds("videos.timeline.clip.$clip")
         assertTrue("the timeline stays in view: $tile", tile.height > 0 && tile.width > 0)
@@ -160,7 +160,10 @@ class VideoInspectorTest {
             n.config.getOrElse(SemanticsProperties.TestTag) { "" }.startsWith("videos.history.row.") && n.config.getOrElse(SemanticsProperties.Selected) { false }
         }).fetchSemanticsNodes().size
         assertEquals("one current step", 1, current)
-        assertFalse("no History in ⋯ in wide", exists("videos.menu.history"))
+        node("videos.editor.title").performClick()
+        assertTrue("the Project menu", poll(5.0) { exists("videos.menu.settings") })
+        assertFalse("no History in the menu in wide", exists("videos.menu.history"))
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); idle()
         shot("v4-wide-inspector-history")
     }
 
@@ -216,10 +219,10 @@ class VideoInspectorTest {
         assertTrue(texts("videos.inspector.project.name"), texts("videos.inspector.project.name").contains("Inspector fixture"))
         shot("t9-wide-project-summary")
         node("videos.inspector.project.settings").performScrollTo().assertIsEnabled().performClick(); idle()
-        assertTrue("the settings form in the inspector", poll(10.0) { exists("videos.panel.header") })
+        assertTrue("the settings form in the inspector", poll(10.0) { exists("videos.form") })
         assertEquals("sequence.settings", main { model.selectedCommand?.optString("id") })
-        assertTrue(inside(bounds("videos.panel.header"), bounds("videos.inspector")))
-        node("videos.panel.close").performClick(); idle()
+        assertTrue(inside(bounds("studio.panel.cancel"), bounds("videos.inspector")))
+        node("studio.panel.cancel").performClick(); idle()
         assertTrue("closed: the summary again", poll(10.0) { exists("videos.inspector.project") })
         run("timeline.select", JSONObject().put("clips", JSONArray().put(clip)))
         assertTrue("the clip's header", poll(10.0) { exists("videos.clip.header") })
@@ -234,7 +237,7 @@ class VideoInspectorTest {
         shot("t9-wide-clip-header")
         node("videos.clip.speedOptions").performScrollTo().performClick(); idle()
         assertTrue("Speed options opens the Speed form", poll(10.0) { main { model.selectedCommand?.optString("id") } == "clip.speedDuration" })
-        node("videos.panel.close").performClick(); idle()
+        node("studio.panel.cancel").performClick(); idle()
     }
 
     /** The Speed slider writes once on release: one `clip.speedDuration` (one History step), the clip's speed set, and the
@@ -309,11 +312,11 @@ class VideoInspectorTest {
         assertEquals("only the video is selected", 1, main { model.sequence.optJSONArray("selection")!!.length() })
         val before = main { model.snapshot.optJSONObject("history")?.optJSONArray("past")?.length() ?: 0 }
         openAudioGain()
-        assertTrue("the form", poll(10.0) { exists("videos.panel.header") })
+        assertTrue("the form", poll(10.0) { exists("videos.form") })
         val field = "videos.form.clip.audioGain.db.value"
         node(field).performScrollTo().performClick(); idle()
         node(field).performTextReplacement("-7"); idle()
-        node("videos.panel.apply").performClick(); idle()
+        node("studio.panel.apply").performClick(); idle()
         assertTrue("the sound's gain is -7 (${main { a1Raw() }})", waitFor(10.0) { !model.busy && kotlin.math.abs(a1Raw().optDouble("gainDb") + 7) < 0.01 })
         assertEquals("one History step", before + 1, main { model.snapshot.optJSONObject("history")?.optJSONArray("past")?.length() ?: 0 })
     }
@@ -335,47 +338,51 @@ class VideoInspectorTest {
      *  bottom panel and its field still reads 6; back to wide, it is inline again. */
     @Test fun formSurvivesWideToCompact() {
         openAudioGain()
-        assertTrue("the form opens in the inspector", poll(10.0) { exists("videos.panel.header") && exists("videos.inspector") })
+        assertTrue("the form opens in the inspector", poll(10.0) { exists("videos.form") && exists("videos.inspector") })
         val field = "videos.form.clip.audioGain.db.value"
         node(field).performScrollTo().performClick(); idle()
         node(field).performTextReplacement("6"); idle()
         assertEquals("6", node(field).fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         wide(false)
         assertTrue("compact: no inspector", poll(10.0) { !exists("videos.inspector") })
-        assertTrue("the form is up in the bottom panel", poll(10.0) { exists("videos.panel.header") && exists("videos.panel") })
+        assertTrue("the form is up in the bottom panel", poll(10.0) { exists("videos.form") && exists("studio.panel.cancel") })
         assertTrue("the typing survives: ${node(field).fetchSemanticsNode().config[SemanticsProperties.EditableText].text}",
             node(field).fetchSemanticsNode().config[SemanticsProperties.EditableText].text.startsWith("6"))
-        node("videos.panel.apply").assertIsEnabled()
+        node("studio.panel.apply").assertIsEnabled()
         shot("v4-form-wide-to-compact")
         wide(true)
-        assertTrue(poll(10.0) { exists("videos.inspector") && exists("videos.panel.header") })
-        assertTrue(inside(bounds("videos.panel.header"), bounds("videos.inspector")))
+        assertTrue(poll(10.0) { exists("videos.inspector") && exists("videos.form") })
+        assertTrue(inside(bounds("studio.panel.cancel"), bounds("videos.inspector")))
         assertTrue(node(field).fetchSemanticsNode().config[SemanticsProperties.EditableText].text.startsWith("6"))
     }
 
-    /** A form open in wide: the tool column and the media list are disabled (not just untouchable), so TalkBack cannot
-     *  activate them; closing brings them back with the tab kept. Editing tools gate the same way. */
+    /** A form open in wide: the media list is disabled (not just untouchable), so TalkBack cannot activate it. The tools
+     *  stay on until the form holds a change, which choosing another tool would drop; closing brings all back with the tab
+     *  kept. Editing tools hold nothing, so only the timeline's clip actions wait for them. */
     @Test fun gatedToolsAreDisabledForTalkBack() {
         node("videos.tool.split").assertIsEnabled()
-        node("videos.tool.effects").performClick(); idle()
-        assertTrue(poll(10.0) { exists("videos.panel.header") })
-        node("videos.tool.split").assertIsNotEnabled()
-        node("videos.tool.clip").assertIsNotEnabled()
+        openAudioGain()
+        assertTrue(poll(10.0) { exists("videos.form") })
+        node("videos.tool.split").assertIsEnabled()
+        val field = "videos.form.clip.audioGain.db.value"
+        node(field).performScrollTo().performClick(); idle()
+        node(field).performTextReplacement("6"); idle()
+        for (tag in listOf("videos.tool.split", "videos.tool.clip", "videos.undo")) node(tag).assertIsNotEnabled()
         node("videos.inspector.tab.media").performClick(); idle()
         node("videos.mediaColumn.photos").assertIsNotEnabled()
         node("videos.inspector.tab.properties").performClick(); idle()
-        node("videos.panel.close").performClick(); idle()
+        node("studio.panel.cancel").performClick(); idle()
         node("videos.tool.split").assertIsEnabled()
         assertTrue("the tab is kept", selected("videos.inspector.tab.properties"))
         assertTrue("Properties returns to the clip", poll(5.0) { exists("videos.inspector.clip") })
-        // Editing tools inline gate the same way: the tools and the toolbar's clip actions (wide has no context bar) wait.
+        // Editing tools: the toolbar's clip actions (wide has no context bar) wait.
         node("videos.timeline.duplicate").assertIsEnabled()
         node("videos.tool.tools").performClick(); idle()
-        assertTrue("the tools are in the inspector", poll(10.0) { exists("videos.tools.done") })
-        assertTrue(inside(bounds("videos.tools.done"), bounds("videos.inspector")))
-        node("videos.tool.split").assertIsNotEnabled()
+        assertTrue("the tools are in the inspector", poll(10.0) { exists("studio.panel.close") })
+        assertTrue(inside(bounds("studio.panel.close"), bounds("videos.inspector")))
+        node("videos.tool.split").assertIsEnabled()
         node("videos.timeline.duplicate").assertIsNotEnabled()
-        node("videos.tools.done").performClick(); idle()
+        node("studio.panel.close").performClick(); idle()
         node("videos.tool.split").assertIsEnabled()
         node("videos.timeline.duplicate").assertIsEnabled()
     }
@@ -407,17 +414,17 @@ class VideoInspectorTest {
         assertFalse("then closed", main { model.toolsOpen })
     }
 
-    /** Editing tools › Scopes in the inspector, then compact: the tools sheet shows the same page; back to wide, inline. */
+    /** Editing tools › Scopes in the inspector, then compact: the tools panel shows the same page; back to wide, inline. */
     @Test fun toolsPageSurvivesWideToCompact() {
         node("videos.tool.tools").performClick(); idle()
         node("videos.tools.page.scopes").performScrollTo().performClick(); idle()
-        assertTrue("the page shows in place", poll(5.0) { exists("videos.tools.back") })
+        assertTrue("the page shows in place", poll(5.0) { exists("studio.panel.back") })
         wide(false)
-        assertTrue("compact: the sheet on the same page", poll(10.0) { !exists("videos.inspector") && exists("videos.tools.back") })
+        assertTrue("compact: the panel on the same page", poll(10.0) { !exists("videos.inspector") && exists("studio.panel.back") })
         wide(true)
-        assertTrue(poll(10.0) { exists("videos.inspector") && exists("videos.tools.back") })
-        node("videos.tools.back").performClick(); idle()
-        assertTrue("back to the list", poll(5.0) { exists("videos.tools.page.scopes") && !exists("videos.tools.back") })
+        assertTrue(poll(10.0) { exists("videos.inspector") && exists("studio.panel.back") })
+        node("studio.panel.back").performClick(); idle()
+        assertTrue("back to the list", poll(5.0) { exists("videos.tools.page.scopes") && !exists("studio.panel.back") })
     }
 
     /** Editing tools › Keyframe graph with a keyframe chosen and its interpolation changed but not applied: another
@@ -447,14 +454,14 @@ class VideoInspectorTest {
         assertTrue("another tab keeps the keyframe", poll(5.0) { exists(interpolation) })
         assertEquals("and its unapplied interpolation", hold, shown())
         wide(false)
-        assertTrue("compact: the sheet on the same keyframe", poll(10.0) { !exists("videos.inspector") && exists(interpolation) })
+        assertTrue("compact: the panel on the same keyframe", poll(10.0) { !exists("videos.inspector") && exists(interpolation) })
         assertEquals(hold, shown())
         wide(true)
         assertTrue(poll(10.0) { exists("videos.inspector") && exists(interpolation) })
         assertEquals(hold, shown())
-        node("videos.tools.back").performClick(); idle()
+        node("studio.panel.back").performClick(); idle()
         node("videos.tools.page.keyframes").performScrollTo().performClick(); idle()
-        assertTrue("in again: no keyframe chosen", poll(5.0) { exists("videos.tools.back") && !exists(interpolation) })
+        assertTrue("in again: no keyframe chosen", poll(5.0) { exists("studio.panel.back") && !exists(interpolation) })
     }
 
     /** Effect controls' eyedropper armed in the inspector stays armed in compact, and a tab switch keeps it too. */
@@ -466,12 +473,12 @@ class VideoInspectorTest {
         node("$row.eyedropper").performScrollTo().performClick(); idle()
         assertEquals(row, main { model.samplingId })
         wide(false)
-        assertTrue("compact: the form in the bottom panel", poll(10.0) { !exists("videos.inspector") && exists("videos.panel.header") })
+        assertTrue("compact: the form in the bottom panel", poll(10.0) { !exists("videos.inspector") && exists("videos.form") })
         assertEquals("still armed", row, main { model.samplingId })
         wide(true)
         assertTrue(poll(10.0) { exists("videos.inspector") })
         assertEquals("still armed in wide", row, main { model.samplingId })
-        node("videos.panel.close").performClick(); idle()
+        node("studio.panel.cancel").performClick(); idle()
         assertEquals("a close ends it", null, main { model.samplingId })
     }
 
@@ -484,12 +491,12 @@ class VideoInspectorTest {
         assertTrue("the mask on the preview", waitFor(10.0) { model.previewTool.target is VideoPreviewTarget.Mask })
         node("videos.inspector.tab.history").performClick(); idle()
         assertTrue(selected("videos.inspector.tab.history"))
-        assertTrue("parked: out of TalkBack's tree", merged("videos.panel.header") == 0)
+        assertTrue("parked: out of TalkBack's tree", merged("videos.form") == 0)
         assertTrue("the mask stays", main { model.previewTool.target is VideoPreviewTarget.Mask })
         node("videos.inspector.tab.properties").performClick(); idle()
-        assertEquals("the form shows again", 1, merged("videos.panel.header"))
-        assertTrue("in the inspector", inside(compose.onNodeWithTag("videos.panel.header").fetchSemanticsNode().boundsInRoot, bounds("videos.inspector")))
-        node("videos.panel.close").performClick(); idle()
+        assertEquals("the form shows again", 1, merged("videos.form"))
+        assertTrue("in the inspector", inside(bounds("videos.form"), bounds("videos.inspector")))
+        node("studio.panel.cancel").performClick(); idle()
         assertTrue("a close ends the mask", waitFor(5.0) { model.previewTool.target !is VideoPreviewTarget.Mask })
     }
 
@@ -520,7 +527,7 @@ class VideoInspectorTest {
         node("videos.inspector.tab.properties").performClick(); idle()
         assertEquals("AB", node("videos.panel.title.text").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
         // Closing the panel ends the session at once: one step with the typed text.
-        node("videos.panel.close").performClick(); idle()
+        node("studio.panel.close").performClick(); idle()
         assertEquals(null, main { model.titles.editing })
         assertTrue("the title reads AB", waitFor(10.0) { !model.busy && model.titles.text(title!!) == "AB" })
     }

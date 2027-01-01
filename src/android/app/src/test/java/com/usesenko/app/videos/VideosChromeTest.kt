@@ -3,8 +3,8 @@ package com.usesenko.app.videos
 import com.usesenko.app.R
 import com.usesenko.app.images.ImagesFold
 import com.usesenko.app.images.ImagesLayout
-import com.usesenko.app.ui.editor.EditorHeaderItem
 import com.usesenko.app.ui.editor.EditorHeaderRules
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -12,7 +12,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Videos V2 chrome (Android): the layout rule and the header rules against the shared tables, rename validation, Share,
@@ -42,7 +41,7 @@ class VideosChromeTest {
             // `crease` (absent: the device lies flat) and `keyboard` (absent: 0) are optional; the height input is the
             // visible height plus the keyboard's.
             val crease = c.optDouble("crease").takeUnless { it.isNaN() }?.toFloat()
-            val height = VideosLayout.layoutHeight(c.getDouble("height").toFloat(), c.optDouble("keyboard", 0.0).toFloat(), 0f)
+            val height = (c.getDouble("height") + c.optDouble("keyboard", 0.0)).toFloat()
             val expected = when (c.getString("expect")) {
                 "wide" -> VideosLayoutMode.WIDE; "landscape" -> VideosLayoutMode.LANDSCAPE; "tabletop" -> VideosLayoutMode.TABLETOP
                 else -> VideosLayoutMode.COMPACT
@@ -75,16 +74,6 @@ class VideosChromeTest {
         assertEquals(VideosLayoutMode.COMPACT, VideosLayout.mode(852f, 883f, 1.5f, null))
     }
 
-    /** The height input adds back what the soft keyboard covers beyond the navigation bar, so typing never flips wide (B6). */
-    @Test fun imeDoesNotFlipWide() {
-        assertEquals(820f, VideosLayout.layoutHeight(paneHeightDp = 420f, imeDp = 400f, navigationDp = 0f))
-        assertEquals(820f, VideosLayout.layoutHeight(paneHeightDp = 420f, imeDp = 448f, navigationDp = 48f))
-        // No keyboard: the navigation bar alone adds nothing.
-        assertEquals(800f, VideosLayout.layoutHeight(paneHeightDp = 800f, imeDp = 0f, navigationDp = 48f))
-        assertEquals(VideosLayoutMode.WIDE, VideosLayout.mode(1180f, VideosLayout.layoutHeight(420f, 448f, 48f), 1f, null))
-        assertEquals("without the keyboard term it would flip", VideosLayoutMode.LANDSCAPE, VideosLayout.mode(1180f, 420f, 1f, null))
-    }
-
     /** Tabletop comes before wide, needs 160 above the crease and 140 below it, and ignores accessibility text. */
     @Test fun tabletopThresholds() {
         assertEquals(VideosLayoutMode.TABLETOP, VideosLayout.mode(1000f, 700f, 1f, 160f))
@@ -114,25 +103,6 @@ class VideosChromeTest {
         assertEquals(VideosLayout.TABLETOP_TYPING_ROOM, 500f - squeezed.flatTop)
         // Never below the 160 above the crease, so the preview being typed on stays in view.
         assertEquals(VideosTabletopSplit(152f, 168f), VideosLayout.tabletopSplit(229f, 234f, 300f))
-        // The bottom form panel: at most the flat half at rest (the area's height, keyboard counted in, less flatTop), so
-        // its top lands on flatTop; never under 120 (tabletop leaves at least 140 - 8 below flatTop).
-        assertEquals(492f, VideosLayout.tabletopPanelMax(areaDp = 900f, flatTopDp = 408f))
-        assertEquals(120f, VideosLayout.tabletopPanelMax(areaDp = 534f, flatTopDp = 530f))
-        // Typing in the panel lifts it over the keyboard: then it is at most what the keyboard leaves under the squeezed
-        // flatTop (the panel's foot rides imeDp above the area's), never over the resting cap, never under 120.
-        assertEquals(492f, VideosLayout.tabletopTypingPanelMax(restMaxDp = 492f, areaDp = 900f, imeDp = 0f, flatTopDp = 408f))
-        assertEquals(220f, VideosLayout.tabletopTypingPanelMax(restMaxDp = 492f, areaDp = 900f, imeDp = 400f, flatTopDp = 280f))
-        assertEquals(120f, VideosLayout.tabletopTypingPanelMax(restMaxDp = 492f, areaDp = 534f, imeDp = 300f, flatTopDp = 168f))
-    }
-
-    /** The bar holds the title only where it has room: wide, landscape and a tabletop window from 560 dp; compact and a
-     *  narrower tabletop window (a phone with the debug seam) keep the title row under the bar. */
-    @Test fun titleInline() {
-        assertFalse(VideosLayout.titleInline(VideosLayoutMode.COMPACT, 900f))
-        assertTrue(VideosLayout.titleInline(VideosLayoutMode.WIDE, 700f))
-        assertTrue(VideosLayout.titleInline(VideosLayoutMode.LANDSCAPE, 400f))
-        assertTrue(VideosLayout.titleInline(VideosLayoutMode.TABLETOP, 560f))
-        assertFalse(VideosLayout.titleInline(VideosLayoutMode.TABLETOP, 559f))
     }
 
     /** Tabletop's flat half scrolls (the context bar and tool strip pinned) at large text or when, at rest, it is under
@@ -172,116 +142,21 @@ class VideosChromeTest {
         } finally { VideosLayout.wideMinWidthOverride = null; VideosLayout.debugTabletopAnyWindow = false }
     }
 
-    /** Wide: tool column (60, 52 dp tiles; landscape's trailing rail stays 80) | monitor column | inspector (320), with 12
-     *  around and between them. Same constants as iOS. */
+    /** Wide: tool column (60) | monitor column | inspector (320), edge to edge. Same constants as iOS. */
     @Test fun wideMonitorColumn() {
         assertEquals(60f, VideosLayout.WIDE_TOOL_COLUMN)
-        assertEquals(52f, VideosLayout.WIDE_TOOL_TILE)
-        assertEquals(80f, VideosLayout.LANDSCAPE_TOOL_RAIL)
         assertEquals(320f, VideosLayout.WIDE_INSPECTOR_WIDTH)
-        assertEquals(752f, VideosLayout.wideMonitorColumn(1180f))
+        assertEquals(800f, VideosLayout.wideMonitorColumn(1180f))
         assertEquals(0f, VideosLayout.wideMonitorColumn(300f))
     }
 
     @Test fun wideMonitorFillsLessThanHalf() {
         // Fold open (852 × ~780 dp of editor): 16:9 of the column caps it, the timeline takes the rest.
         val column = VideosLayout.wideMonitorColumn(852f)
-        assertEquals(852f - 60 - 320 - 4 * 12, column, 0.01f)
+        assertEquals(852f - 60 - 320, column, 0.01f)
         assertEquals(column * 9 / 16, VideosLayout.wideMonitorHeight(column, 780f), 0.01f)
         assertEquals(120f, VideosLayout.wideMonitorHeight(100f, 200f), 0.01f)
         assertEquals(1000f * 0.55f - 48f, VideosLayout.wideMonitorHeight(2000f, 1000f), 0.01f)
-    }
-
-    /**
-     * Every Android case of header-cases.json through EditorHeaderRules with the table's label width. The device test
-     * (VideosTransportTest.headerShowsDoneShareAndMore) measures each label and checks it agrees.
-     */
-    @Test fun headerCases() {
-        val cases = shared("shared/videos/ui/header-cases.json").filter { it.getString("platform") == "android" }
-        assertTrue(cases.size >= 10)
-        fun items(array: JSONArray) = (0 until array.length()).map { EditorHeaderItem.valueOf(array.getString(it).uppercase()) }
-        for (c in cases) {
-            val name = c.getString("name")
-            val all = items(c.getJSONArray("items"))
-            assertEquals(name, VideosChrome.headerItems, all)
-            val width = c.getInt("width")
-            assertEquals(name, items(c.getJSONArray("expectItems")), EditorHeaderRules.items(all, width))
-            assertEquals(name, c.getBoolean("expectDoneLabel"), EditorHeaderRules.doneShowsLabel(width, c.getDouble("labelWidth").toFloat(), all.size))
-            assertTrue(name, EditorHeaderItem.SHARE in EditorHeaderRules.items(all, width))
-        }
-    }
-
-    /** Ask Senko in the header (V5): between Redo and Share; Redo folds first, Share stays; the wide pill shows only where
-     *  the bar has room. iOS twin: testAskHeaderRules. */
-    @Test fun askHeaderRules() {
-        val all = listOf(EditorHeaderItem.UNDO, EditorHeaderItem.REDO, EditorHeaderItem.ASK, EditorHeaderItem.SHARE, EditorHeaderItem.MORE)
-        assertEquals(all, VideosChrome.headerItems)
-        assertEquals(328, EditorHeaderRules.redoMinWidthDp(all.size))
-        assertEquals(all - EditorHeaderItem.REDO, EditorHeaderRules.items(all, 327))
-        assertEquals(all, EditorHeaderRules.items(all, 328))
-        assertTrue(VideosChrome.showsAskPill(wide = true, barWidthDp = 1024f))
-        assertTrue(VideosChrome.showsAskPill(wide = true, barWidthDp = 600f))
-        assertFalse(VideosChrome.showsAskPill(wide = true, barWidthDp = 599f))
-        assertFalse(VideosChrome.showsAskPill(wide = false, barWidthDp = 1024f))
-    }
-
-    /**
-     * Landscape with Ask Senko's sheet (phase 4 plan, "Videos landscape"; R10): at every workspace height a landscape phone
-     * gives (down to a 360 dp phone's ≈ 250 dp) and every collapsed sheet up to the old two-row one, the viewer bar (the
-     * column's 12 dp top, the 48 dp bar and 8 dp above the sheet) stays above the collapsed sheet; the monitor takes what is left,
-     * never more than without the sheet, at least 48 wherever that fits; closed, it is as before, at least 80. iOS twin:
-     * testLandscapeMonitorLeavesTheCollapsedSheet.
-     */
-    @Test fun landscapeMonitorLeavesTheCollapsedSheet() {
-        val transport = 12f + VideosLayout.VIEWER_BAR_HEIGHT + 8f
-        for (height in (240..420 step 4).map { it.toFloat() }) {
-            for (reserve in (90..150 step 6).map { it.toFloat() }) {
-                if (height - reserve < transport) continue // no phone is this short: the transport alone doesn't fit
-                val closed = VideosLayout.landscapeMonitorHeight(height, 840f * 0.42f, 0f)
-                val monitor = VideosLayout.landscapeMonitorHeight(height, column = 840f * 0.42f, askReserve = reserve)
-                assertTrue("never more than without the sheet", monitor <= closed)
-                assertTrue("the transport above the sheet at $height, reserve $reserve", monitor + transport + reserve <= height + 0.01f)
-                if (height - reserve - transport >= VideosLayout.LANDSCAPE_ASK_MONITOR_MIN)
-                    assertTrue("48 where it fits: $monitor at $height, $reserve", monitor >= minOf(VideosLayout.LANDSCAPE_ASK_MONITOR_MIN, closed))
-            }
-        }
-        assertEquals(VideosLayout.VIEWER_BAR_HEIGHT + 64f, VideosLayout.LANDSCAPE_TRANSPORT_ROOM)
-        assertEquals(12f + VideosLayout.VIEWER_BAR_HEIGHT + 8f, VideosLayout.LANDSCAPE_ASK_TRANSPORT_ROOM)
-        assertEquals(minOf(390f - 112f, 354f * 9f / 16f), VideosLayout.landscapeMonitorHeight(390f, 354f, 0f))
-        // 24 more than with the old 72 dp transport row (188 against 164).
-        assertEquals(188f, VideosLayout.landscapeMonitorHeight(300f, 354f, 0f))
-        assertEquals("closed: at least 80", 80f, VideosLayout.landscapeMonitorHeight(180f, 354f, 0f))
-        assertEquals(390f - 68f - 150f, VideosLayout.landscapeMonitorHeight(390f, 354f, 150f))
-        assertEquals("never more than without the sheet", 354f * 9f / 16f, VideosLayout.landscapeMonitorHeight(390f, 354f, 120f))
-        assertEquals("a 360 dp phone, the one-row sheet", 250f - 68f - 110f, VideosLayout.landscapeMonitorHeight(250f, 354f, 110f))
-        // The 48 boundary: with exactly 48 left above the bar the monitor gets 48; one less and it gets 47, not 48, so the
-        // bar stays above the sheet (iOS would floor at 48 here).
-        assertEquals("48 fits", 48f, VideosLayout.landscapeMonitorHeight(68f + 110f + 48f, 354f, 110f))
-        assertEquals("48 does not fit", 47f, VideosLayout.landscapeMonitorHeight(68f + 110f + 47f, 354f, 110f))
-        assertEquals("nothing left", 0f, VideosLayout.landscapeMonitorHeight(68f + 110f - 10f, 354f, 110f))
-    }
-
-    /** The notice floats 8dp below the monitor's top edge (the monitor sits 8dp down when compact, 12dp otherwise; on a
-     *  half-open fold, 12dp down in the upper half). */
-    @Test fun noticeFloatsBelowTheMonitorTop() {
-        assertEquals(16f, VideosLayout.noticeTop(VideosLayoutMode.COMPACT))
-        assertEquals(20f, VideosLayout.noticeTop(VideosLayoutMode.LANDSCAPE))
-        assertEquals(20f, VideosLayout.noticeTop(VideosLayoutMode.WIDE))
-        assertEquals(20f, VideosLayout.noticeTop(VideosLayoutMode.TABLETOP))
-    }
-
-    /** Tour item 7: the notice card covers the monitor's column only; in wide windows it starts past the tool column and
-     *  ends where the monitor does, before the inspector (its 12dp paddings included). iOS twin
-     *  testNoticeFrameCoversTheMonitorColumn. */
-    @Test fun noticeFrameCoversTheMonitorColumn() {
-        assertEquals(0f to 360f, VideosLayout.noticeFrame(VideosLayoutMode.COMPACT, 360f))
-        assertEquals(0f to 800f * 0.42f + 24f, VideosLayout.noticeFrame(VideosLayoutMode.LANDSCAPE, 800f))
-        val (start, width) = VideosLayout.noticeFrame(VideosLayoutMode.WIDE, 1194f)
-        assertEquals("it starts where the monitor does", 12f + 60f + 12f, start + 12f)
-        assertEquals(VideosLayout.wideMonitorColumn(1194f), width - 24f)
-        assertEquals("it ends where the monitor does", 84f + VideosLayout.wideMonitorColumn(1194f), start + width - 12f, 0.01f)
-        assertEquals("never over the inspector", 1194f - 12f - 320f, start + width, 0.01f)
-        assertEquals(0f to 951f, VideosLayout.noticeFrame(VideosLayoutMode.TABLETOP, 951f))
     }
 
     /** Tour item 12: the engine's "Mask (n)" reads in the app's language; other names stay as they are. */
@@ -336,34 +211,26 @@ class VideosChromeTest {
         assertEquals("Video.gif", VideosChrome.saveName("  ", "gif"))
     }
 
-    @Test fun titleDetail() {
-        assertEquals("0:06 · 1280 × 720 · 24 fps", VideosChrome.titleDetail(144, 24, 1, 1280, 720))
-        assertEquals("0:12 · 1920 × 1080 · 29.97 fps", VideosChrome.titleDetail(360, 30_000, 1_001, 1920, 1080))
-        // The project summary's Frame rate row writes the rate the same way.
+    /** The project summary's Frame rate row and the menu's Info. */
+    @Test fun frameRateText() {
         assertEquals("24 fps", VideosChrome.frameRateText(24, 1))
         assertEquals("29.97 fps", VideosChrome.frameRateText(30_000, 1_001))
-        assertEquals("1:02:05 · 1080 × 1920 · 30 fps", VideosChrome.titleDetail((3_600L + 125) * 30, 30, 1, 1080, 1920))
-        assertEquals("0:00 · 1080 × 1080 · 60 fps", VideosChrome.titleDetail(0, 60, 1, 1080, 1080))
-        assertEquals("0:01 · 640 × 480 · 23.976 fps", VideosChrome.titleDetail(24, 24_000, 1_001, 640, 480))
-        // The localized unit wraps the rate.
-        assertEquals("0:06 · 1280 × 720 · 24 BpS", VideosChrome.titleDetail(144, 24, 1, 1280, 720) { "$it BpS" })
-        // Zero or missing rates never divide by zero.
-        assertEquals("0:10 · 0 × 0 · 1 fps", VideosChrome.titleDetail(10, 0, 0, 0, 0))
+        assertEquals("23.976 fps", VideosChrome.frameRateText(24_000, 1_001))
     }
 
     /** Phone column (I1): the monitor never takes the timeline's header, ruler and two tracks. */
     @Test fun compactMonitorLeavesTheTimelineRoom() {
-        // 360 × 800 phone, workspace ≈ 520 dp: 16:9 of the 336 dp column.
-        assertEquals(336f * 9 / 16, VideosLayout.compactMonitorHeight(360f, 520f), 0.01f)
+        // 360 × 800 phone, workspace ≈ 520 dp: 16:9 of the width.
+        assertEquals(360f * 9 / 16, VideosLayout.compactMonitorHeight(360f, 520f), 0.01f)
         // Short: the timeline's minimum wins over 16:9 (and 40 %).
-        assertEquals(450f - 48 - 24 - 218, VideosLayout.compactMonitorHeight(500f, 450f), 0.01f)
+        assertEquals(440f - 48 - 218, VideosLayout.compactMonitorHeight(500f, 440f), 0.01f)
         // Very short: never under 120.
         assertEquals(120f, VideosLayout.compactMonitorHeight(360f, 300f), 0.01f)
         // Tall and narrow: 40 % of the height is not the cap; 16:9 of the column is.
-        assertEquals(40 * 9f / 16 * 10, VideosLayout.compactMonitorHeight(424f, 2000f), 0.01f)
+        assertEquals(400f * 9 / 16, VideosLayout.compactMonitorHeight(400f, 2000f), 0.01f)
         for (h in 300..1400 step 50) {
             val m = VideosLayout.compactMonitorHeight(360f, h.toFloat())
-            assertTrue("$h", m >= 120f && (m == 120f || h - m - VideosLayout.VIEWER_BAR_HEIGHT - 24 >= VideosLayout.COMPACT_TIMELINE_MIN - 0.01f))
+            assertTrue("$h", m >= 120f && (m == 120f || h - m - VideosLayout.VIEWER_BAR_HEIGHT >= VideosLayout.COMPACT_TIMELINE_MIN - 0.01f))
         }
     }
 
@@ -376,7 +243,7 @@ class VideosChromeTest {
         for (f in listOf(1f, 1.1f, 1.2f, 1.3f, 1.4f, 1.49f)) { val m = VideosLayout.compactTimelineMin(f); assertTrue("$f", m >= last); last = m }
         // 360 × 800 at 1.3: the monitor shrinks so two tracks stay in the panel.
         val monitor = VideosLayout.compactMonitorHeight(360f, 520f, 1.3f)
-        assertTrue("$monitor", 520f - monitor - VideosLayout.VIEWER_BAR_HEIGHT - 24f >= VideosLayout.compactTimelineMin(1.3f) - 0.01f)
+        assertTrue("$monitor", 520f - monitor - VideosLayout.VIEWER_BAR_HEIGHT >= VideosLayout.compactTimelineMin(1.3f) - 0.01f)
     }
 
     /** "Editing…" only for work that changes the project (M2): never for the playhead or the selection. */
@@ -401,10 +268,8 @@ class VideosChromeTest {
         assertEquals(1000f * 0.55f - 72f + 24f, VideosLayout.wideMonitorHeight(2000f, 1000f), 0.01f)
         // The wide top row holds the monitor and the bar.
         assertEquals(346f + 48f, VideosLayout.wideTopRowHeight(monitor = 346f, height = 760f), 0.01f)
-        // Compact: h - bar - 24 - the timeline's floor (the 16:9 and 40 % caps far away), 24 more than with 72.
-        assertEquals(450f - 72 - 24 - 218 + 24, VideosLayout.compactMonitorHeight(500f, 450f), 0.01f)
-        // Landscape: the column keeps the bar and its 64 of gaps (136 with the old row).
-        assertEquals(390f - 136f + 24f, VideosLayout.landscapeMonitorHeight(390f, 1000f, 0f), 0.01f)
+        // Compact: h - bar - the timeline's floor (the 16:9 and 40 % caps far away), 24 more than with 72.
+        assertEquals(440f - 72 - 218 + 24, VideosLayout.compactMonitorHeight(500f, 440f), 0.01f)
         assertEquals(VideosLayout.VIEWER_BAR_HEIGHT + 12 + 48 + 64 + 64, VideosLayout.TABLETOP_FLAT_MIN)
     }
 

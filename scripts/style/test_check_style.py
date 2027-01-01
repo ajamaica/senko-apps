@@ -1207,9 +1207,10 @@ class StudioShellChrome(unittest.TestCase):
     CHROME = (".sideRailActions(true) {", "ToolbarItem(placement: .topBarTrailing) {", "ToolbarItemGroup(placement: .bottomBar) {",
               "ToolbarItem {", "ToolbarItemGroup {",
               "SenkoModeControl(modes: modes, selection: $mode)", "SenkoToolStrip(items: items, axis: .horizontal)")
-    ANDROID = tuple("src/android/app/src/main/java/com/usesenko/app/images/ui/" + name for name in ("ImagesEditor.kt", "ImagesShell.kt", "ImagesWideChrome.kt"))
+    ANDROID = tuple("src/android/app/src/main/java/com/usesenko/app/" + name for name in (
+        "images/ui/ImagesEditor.kt", "images/ui/ImagesShell.kt", "images/ui/ImagesWideChrome.kt", "videos/VideosEditor.kt", "videos/VideosShell.kt"))
     ANDROID_CHROME = ("SenkoNavigationBar(title = {})", "SenkoEditorTitleButton(title, state)", "SenkoToolStrip(items, label, tag)",
-                      "EditorHeaderCapsule(Modifier) {", "CenterAlignedTopAppBar(title = {})", "BottomAppBar(actions = {})")
+                      "CenterAlignedTopAppBar(title = {})", "BottomAppBar(actions = {})")
 
     def hits(self, rel, text):
         self.write(rel, text)
@@ -1232,6 +1233,8 @@ class StudioShellChrome(unittest.TestCase):
             # A tool's item, and a name that only ends like one, are not chrome.
             self.assertEqual(self.hits(rel, "val a = SenkoToolStripItem(id, label, icon)\n"), [])
         library = "src/android/app/src/main/java/com/usesenko/app/images/ui/ImagesScreen.kt"
+        self.assertEqual(self.hits(library, self.ANDROID_CHROME[0] + "\n"), [])
+        library = "src/android/app/src/main/java/com/usesenko/app/videos/VideosScreen.kt"
         self.assertEqual(self.hits(library, self.ANDROID_CHROME[0] + "\n"), [])
 
     def test_studio_shell_reads_files_that_exist(self):

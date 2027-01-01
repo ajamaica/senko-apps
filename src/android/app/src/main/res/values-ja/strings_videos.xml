@@ -23,8 +23,6 @@
     <string name="videos_just_now">たった今</string>
     <string name="videos_undo">取り消す</string>
     <string name="videos_redo">やり直す</string>
-    <string name="videos_share">共有</string>
-    <string name="videos_video_actions">動画のアクション</string>
     <string name="videos_share_video">動画を共有</string>
     <string name="videos_share_send">共有</string>
     <string name="videos_save_to_files">ファイルに保存</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">動画を書き出すにはクリップを追加してください</string>
     <string name="videos_share_no_app">このファイルを共有できるアプリがありません。</string>
     <string name="videos_menu_settings">プロジェクト設定…</string>
-    <string name="videos_menu_mixer">オーディオミキサー</string>
     <string name="videos_menu_tools">編集ツール</string>
     <string name="videos_menu_relink">メディアを再リンク（%1$d）</string>
-    <string name="videos_menu_delete">動画を削除…</string>
-    <string name="videos_rename_title">動画の名前を変更</string>
-    <string name="videos_rename_field">名前</string>
     <string name="videos_delete_title">動画を削除しますか？</string>
     <string name="videos_delete_message">「%1$s」と読み込んだメディアが削除されます。この操作は取り消せません。</string>
     <string name="videos_delete">削除</string>
@@ -1449,7 +1443,6 @@
     <string name="videos_fx_path_points">パスのポイント</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">編集ツールに戻る</string>
     <string name="videos_tools_playback">再生</string>
     <string name="videos_tools_gpu">高速レンダリング</string>
     <string name="videos_tools_color_delivery">カラーと納品</string>
@@ -1575,6 +1568,7 @@
     <string name="videos_err_hdr_space">HDR を書き出す前に HDR の作業用色空間を選択してください。</string>
     <string name="videos_err_gpu">このデバイスでは高速レンダリングを使用できません。</string>
     <string name="videos_err_engine">ビデオエンジンはこの操作を完了できませんでした。</string>
+    <string name="videos_still_working">ビデオはまだ処理中です。少し待ってからもう一度お試しください。</string>
     <string name="videos_err_update">この動画を更新できませんでした。</string>
     <string name="videos_err_engine_missing">このビルドにビデオエンジンがありません: %1$s</string>
     <string name="videos_err_close_first">削除する前にこのプロジェクトを閉じてください。</string>

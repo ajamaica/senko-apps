@@ -6,7 +6,6 @@
     <string name="editor_editing">Editando…</string>
     <string name="editor_not_saved">Sin guardar</string>
     <string name="editor_rename">Renombrar</string>
-    <string name="editor_rename_menu">Renombrar…</string>
     <string name="editor_close_panel">Cerrar panel</string>
     <string name="editor_eyedropper">Cuentagotas</string>
     <string name="editor_color_custom">Personalizado…</string>

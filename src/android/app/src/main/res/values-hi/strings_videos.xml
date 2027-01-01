@@ -22,8 +22,6 @@
     <string name="videos_just_now">अभी-अभी</string>
     <string name="videos_undo">पहले जैसा करें</string>
     <string name="videos_redo">फिर से करें</string>
-    <string name="videos_share">शेयर करें</string>
-    <string name="videos_video_actions">वीडियो की कार्रवाइयाँ</string>
     <string name="videos_share_video">वीडियो शेयर करें</string>
     <string name="videos_share_send">शेयर करें</string>
     <string name="videos_save_to_files">फ़ाइलें में सहेजें</string>
@@ -37,12 +35,8 @@
     <string name="videos_share_empty">वीडियो एक्सपोर्ट करने के लिए एक क्लिप जोड़ें</string>
     <string name="videos_share_no_app">कोई भी ऐप यह फ़ाइल शेयर नहीं कर सकता।</string>
     <string name="videos_menu_settings">प्रोजेक्ट सेटिंग्स…</string>
-    <string name="videos_menu_mixer">ऑडियो मिक्सर</string>
     <string name="videos_menu_tools">एडिटिंग टूल</string>
     <string name="videos_menu_relink">मीडिया फिर से लिंक करें (%1$d)</string>
-    <string name="videos_menu_delete">वीडियो हटाएँ…</string>
-    <string name="videos_rename_title">वीडियो का नाम बदलें</string>
-    <string name="videos_rename_field">नाम</string>
     <string name="videos_delete_title">वीडियो हटाएँ?</string>
     <string name="videos_delete_message">“%1$s” और उसकी इंपोर्ट की गई मीडिया हटा दी जाएगी। इसे पहले जैसा नहीं किया जा सकता।</string>
     <string name="videos_delete">हटाएँ</string>
@@ -1449,7 +1443,6 @@
     <string name="videos_fx_path_points">पाथ पॉइंट</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">एडिटिंग टूल पर वापस जाएँ</string>
     <string name="videos_tools_playback">प्लेबैक</string>
     <string name="videos_tools_gpu">तेज़ रेंडरिंग</string>
     <string name="videos_tools_color_delivery">रंग और डिलीवरी</string>
@@ -1576,6 +1569,7 @@
     <string name="videos_err_hdr_space">HDR एक्सपोर्ट करने से पहले कोई HDR वर्किंग स्पेस चुनें।</string>
     <string name="videos_err_gpu">इस डिवाइस पर तेज़ रेंडरिंग उपलब्ध नहीं है।</string>
     <string name="videos_err_engine">वीडियो इंजन यह कार्रवाई पूरी नहीं कर सका।</string>
+    <string name="videos_still_working">वीडियो अभी काम कर रहा है। थोड़ी देर बाद फिर से कोशिश करें।</string>
     <string name="videos_err_update">यह वीडियो अपडेट नहीं हो सका।</string>
     <string name="videos_err_engine_missing">इस बिल्ड में वीडियो इंजन नहीं है: %1$s</string>
     <string name="videos_err_close_first">इसे हटाने से पहले यह प्रोजेक्ट बंद करें।</string>

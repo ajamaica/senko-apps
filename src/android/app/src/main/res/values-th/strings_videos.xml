@@ -23,8 +23,6 @@
     <string name="videos_just_now">เมื่อสักครู่</string>
     <string name="videos_undo">เลิกทำ</string>
     <string name="videos_redo">ทำซ้ำ</string>
-    <string name="videos_share">แชร์</string>
-    <string name="videos_video_actions">การทำงานของวิดีโอ</string>
     <string name="videos_share_video">แชร์วิดีโอ</string>
     <string name="videos_share_send">แชร์</string>
     <string name="videos_save_to_files">บันทึกลงในไฟล์</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">เพิ่มคลิปเพื่อส่งออกวิดีโอ</string>
     <string name="videos_share_no_app">ไม่มีแอปที่แชร์ไฟล์นี้ได้</string>
     <string name="videos_menu_settings">การตั้งค่าโปรเจกต์…</string>
-    <string name="videos_menu_mixer">มิกเซอร์เสียง</string>
     <string name="videos_menu_tools">เครื่องมือตัดต่อ</string>
     <string name="videos_menu_relink">ลิงก์สื่อใหม่ (%1$d)</string>
-    <string name="videos_menu_delete">ลบวิดีโอ…</string>
-    <string name="videos_rename_title">เปลี่ยนชื่อวิดีโอ</string>
-    <string name="videos_rename_field">ชื่อ</string>
     <string name="videos_delete_title">ลบวิดีโอใช่ไหม</string>
     <string name="videos_delete_message">“%1$s” และสื่อที่นำเข้าจะถูกลบ การกระทำนี้เลิกทำไม่ได้</string>
     <string name="videos_delete">ลบ</string>
@@ -1449,7 +1443,6 @@
     <string name="videos_fx_path_points">จุดของเส้นทาง</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">กลับไปที่เครื่องมือตัดต่อ</string>
     <string name="videos_tools_playback">การเล่น</string>
     <string name="videos_tools_gpu">การเรนเดอร์แบบเร่ง</string>
     <string name="videos_tools_color_delivery">สีและการส่งมอบ</string>
@@ -1575,6 +1568,7 @@
     <string name="videos_err_hdr_space">เลือกพื้นที่สีที่ใช้งานแบบ HDR ก่อนส่งออก HDR</string>
     <string name="videos_err_gpu">การเรนเดอร์แบบเร่งใช้ไม่ได้ในอุปกรณ์นี้</string>
     <string name="videos_err_engine">เอนจินวิดีโอทำงานนี้ให้เสร็จไม่ได้</string>
+    <string name="videos_still_working">วิดีโอยังทำงานอยู่ ลองอีกครั้งในอีกสักครู่</string>
     <string name="videos_err_update">อัปเดตวิดีโอนี้ไม่ได้</string>
     <string name="videos_err_engine_missing">บิลด์นี้ไม่มีเอนจินวิดีโอ: %1$s</string>
     <string name="videos_err_close_first">ปิดโปรเจกต์นี้ก่อนลบ</string>

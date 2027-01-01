@@ -23,8 +23,6 @@
     <string name="videos_just_now">zojuist</string>
     <string name="videos_undo">Herstel</string>
     <string name="videos_redo">Opnieuw</string>
-    <string name="videos_share">Deel</string>
-    <string name="videos_video_actions">Video-acties</string>
     <string name="videos_share_video">Deel video</string>
     <string name="videos_share_send">Deel</string>
     <string name="videos_save_to_files">Bewaar in Bestanden</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Voeg een clip toe om een video te exporteren</string>
     <string name="videos_share_no_app">Geen app kan dit bestand delen.</string>
     <string name="videos_menu_settings">Projectinstellingen…</string>
-    <string name="videos_menu_mixer">Audiomixer</string>
     <string name="videos_menu_tools">Bewerkingstools</string>
     <string name="videos_menu_relink">Koppel media opnieuw (%1$d)</string>
-    <string name="videos_menu_delete">Verwijder video…</string>
-    <string name="videos_rename_title">Wijzig naam van video</string>
-    <string name="videos_rename_field">Naam</string>
     <string name="videos_delete_title">Video verwijderen?</string>
     <string name="videos_delete_message">“%1$s” en de geïmporteerde media worden verwijderd. Dit kan niet ongedaan worden gemaakt.</string>
     <string name="videos_delete">Verwijder</string>
@@ -1450,7 +1444,6 @@
     <string name="videos_fx_path_points">Padpunten</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Terug naar bewerkingstools</string>
     <string name="videos_tools_playback">Afspelen</string>
     <string name="videos_tools_gpu">Versnelde weergave</string>
     <string name="videos_tools_color_delivery">Kleur en levering</string>
@@ -1577,6 +1570,7 @@
     <string name="videos_err_hdr_space">Kies een HDR-werkruimte voordat je HDR exporteert.</string>
     <string name="videos_err_gpu">Versnelde weergave is niet beschikbaar op dit apparaat.</string>
     <string name="videos_err_engine">De video-engine kon deze bewerking niet voltooien.</string>
+    <string name="videos_still_working">Video’s is nog bezig. Probeer het zo opnieuw.</string>
     <string name="videos_err_update">Kan deze video niet bijwerken.</string>
     <string name="videos_err_engine_missing">De video-engine ontbreekt in deze build: %1$s</string>
     <string name="videos_err_close_first">Sluit dit project voordat je het verwijdert.</string>
