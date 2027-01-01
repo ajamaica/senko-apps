@@ -18,20 +18,16 @@
     <string name="deck_play">Odtwórz</string>
     <string name="deck_play_current">Odtwórz od bieżącego slajdu</string>
     <string name="deck_play_start">Odtwórz od początku</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Obrazy</string>
-    <string name="deck_share_more_formats">Więcej formatów</string>
     <string name="deck_text_outline">Konspekt tekstu</string>
     <string name="deck_export_options">Opcje eksportu i drukowania…</string>
-    <string name="deck_info">Informacje o prezentacji</string>
     <string name="deck_view">Widok</string>
     <string name="deck_format">Format</string>
     <string name="deck_slide_show">Pokaz slajdów</string>
     <string name="deck_rehearse">Próba pokazu z pomiarem czasu</string>
     <string name="deck_delete_title">Usunąć prezentację?</string>
     <string name="deck_delete_message">Ta prezentacja zostanie usunięta z Dokumentów.</string>
-    <string name="deck_saved">Zapisano</string>
     <string name="deck_saving">Zapisywanie…</string>
     <string name="deck_unavailable_title">Ta prezentacja jest niedostępna</string>
     <string name="deck_unavailable_message">Mogła zostać usunięta lub zmieniono jej nazwę w Dokumentach.</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">Przenieś w górę</string>
     <string name="deck_move_down">Przenieś w dół</string>
     <string name="deck_delete_slide_menu">Usuń slajd</string>
-    <string name="deck_rename_title">Zmień nazwę prezentacji</string>
     <string name="deck_share_potx">Szablon programu PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">Pokaz programu PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">Plik Slides (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">Ścieżki ruchu</string>
     <string name="deck_gallery_empty">Brak elementów</string>
     <string name="deck_moretools_find">Znajdź narzędzie</string>
-    <string name="deck_moretools_menu">Więcej narzędzi…</string>
     <string name="deck_picture_menu">Obraz…</string>
     <string name="deck_audio_menu">Dźwięk…</string>
     <string name="deck_video_menu">Wideo…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">Przesunięcie duplikatu: %1$d pkt</string>
     <string name="deck_prefs_undo_history">Historia cofania: %1$d</string>
     <string name="deck_prefs_note">Każda zmiana jest zapisywana na tym urządzeniu. Rozmiar interfejsu zależy od ustawień urządzenia, a motyw od ustawienia Wygląd w Senko.</string>
-    <string name="deck_about">O Slajdach</string>
     <string name="deck_about_title">Senko Slajdy</string>
     <string name="deck_about_powered">Działa dzięki DeckCraft 0.20.0. Prezentacje i edycja działają na tym urządzeniu.</string>
     <string name="deck_about_notices">Kod źródłowy i informacje o licencjach</string>

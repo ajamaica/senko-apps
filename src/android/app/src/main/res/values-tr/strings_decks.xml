@@ -18,20 +18,16 @@
     <string name="deck_play">Oynat</string>
     <string name="deck_play_current">Geçerli Slayttan Oynat</string>
     <string name="deck_play_start">Baştan Oynat</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Görüntüler</string>
-    <string name="deck_share_more_formats">Diğer Biçimler</string>
     <string name="deck_text_outline">Metin Ana Hattı</string>
     <string name="deck_export_options">Dışa Aktarma Seçenekleri ve Yazdır…</string>
-    <string name="deck_info">Sunum Bilgisi</string>
     <string name="deck_view">Görünüm</string>
     <string name="deck_format">Biçim</string>
     <string name="deck_slide_show">Slayt Gösterisi</string>
     <string name="deck_rehearse">Zamanlamaları Prova Et</string>
     <string name="deck_delete_title">Sunum Silinsin mi?</string>
     <string name="deck_delete_message">Bu sunum Belgeler’den silinecek.</string>
-    <string name="deck_saved">Kaydedildi</string>
     <string name="deck_saving">Kaydediliyor…</string>
     <string name="deck_unavailable_title">Bu sunum kullanılamıyor</string>
     <string name="deck_unavailable_message">Belgeler’de silinmiş veya yeniden adlandırılmış olabilir.</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">Yukarı Taşı</string>
     <string name="deck_move_down">Aşağı Taşı</string>
     <string name="deck_delete_slide_menu">Slaytı Sil</string>
-    <string name="deck_rename_title">Sunuyu Yeniden Adlandır</string>
     <string name="deck_share_potx">PowerPoint Şablonu (.potx)</string>
     <string name="deck_share_ppsx">PowerPoint Gösterisi (.ppsx)</string>
     <string name="deck_share_deckcraft">Slides Dosyası (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">Hareket Yolları</string>
     <string name="deck_gallery_empty">Öğe yok</string>
     <string name="deck_moretools_find">Araç bul</string>
-    <string name="deck_moretools_menu">Diğer Araçlar…</string>
     <string name="deck_picture_menu">Resim…</string>
     <string name="deck_audio_menu">Ses…</string>
     <string name="deck_video_menu">Video…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">Çoğaltma kaydırması: %1$d nk</string>
     <string name="deck_prefs_undo_history">Geri alma geçmişi: %1$d</string>
     <string name="deck_prefs_note">Her düzenleme bu cihaza kaydedilir. Arayüz boyutu cihaz ayarlarınızı, tema ise Senko’nun Görünüm ayarını izler.</string>
-    <string name="deck_about">Slaytlar Hakkında</string>
     <string name="deck_about_title">Senko Slaytlar</string>
     <string name="deck_about_powered">DeckCraft 0.20.0 ile desteklenir. Sunular ve düzenleme bu cihazda çalışır.</string>
     <string name="deck_about_notices">Kaynak ve lisans bildirimleri</string>

@@ -66,7 +66,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import com.usesenko.app.decks.slidesStripVisibility
+import com.usesenko.app.ui.shell.holdsPlace
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.boundsInWindow
@@ -635,7 +635,7 @@ private fun VideoDeleteDialog(title: String, confirmTag: String, busy: Boolean, 
     /** The phone's bar shows: a clip is selected, and no bottom form covers it (a form beside it leaves it, waiting). */
     val compactBar = model.selected != null && (command == null || formBeside)
     /** Under Ask Senko's sheet the strip and the phone's context bar step aside but keep their room (Photos' rule). */
-    val covered = Modifier.slidesStripVisibility(!askCovers)
+    val covered = Modifier.holdsPlace(!askCovers)
     /** The context bar (VideoContextBar.kt): busy or recording disables it; a form beside it does too. */
     @Composable fun ContextBar(panel: Boolean = false) {
         if (model.selected == null) return

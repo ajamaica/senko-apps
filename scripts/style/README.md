@@ -233,8 +233,10 @@ Rules:
 - `office-shell`: iOS `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(` (or either with a `{` and no parentheses)
   or `SenkoToolDock(` in a file under `src/ios/Office/` or `src/ios/Decks/UI/`: the Office app shell
   (`src/ios/Office/Shell/`, not read) draws an editor's chrome. The documents list (`src/ios/Office/UI/`) is not an
-  editor and is not read. A sheet's own navigation bar keeps its buttons with a marker. Not seen: chrome behind a helper
-  that lives outside these folders.
+  editor and is not read. Android: `SenkoNavigationBar(`, `SenkoEditorTitleButton(`, `SenkoToolDock(`, a Material
+  `TopAppBar(` (and its variants) or `BottomAppBar(` under the app package's `office/` or `decks/`, except `office/shell/`
+  and the documents list in `office/ui/`. A sheet's own navigation bar keeps its buttons with a marker. Not seen: chrome
+  behind a helper that lives outside these folders.
 - `studio-shell`: iOS `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(` (or either with a `{` and no
   parentheses), `SenkoModeControl(` or `SenkoToolStrip(` in an editor on the studio app shell. The files are listed by
   name (`STUDIO_EDITORS` in `check_style.py`): Photos' `ImagesEditorView.swift`, `ImagesShell.swift` and

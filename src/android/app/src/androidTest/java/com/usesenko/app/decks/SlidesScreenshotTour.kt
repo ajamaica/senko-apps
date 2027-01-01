@@ -100,7 +100,7 @@ class SlidesScreenshotTour {
         idle(600)
     }
 
-    /** Popup menu items carry no test tags (only the screen's own window exposes them), so they are found by their text. */
+    /** The rail's menu items, found by their text. */
     private fun nodeText(text: String): android.view.accessibility.AccessibilityNodeInfo? {
         val automation = instrumentation.uiAutomation
         automation.serviceInfo = automation.serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
@@ -124,7 +124,7 @@ class SlidesScreenshotTour {
     /** Closes [layers] open popups or dialogs, one Back each, and checks the editor is still there (a stray Back would leave it). */
     private fun closeMenus(layers: Int = 1) {
         repeat(layers) { back() }
-        waitFor { node("slides.editor.more") } ?: throw AssertionError("the editor left the screen after closing a menu")
+        waitFor { node("office.title") } ?: throw AssertionError("the editor left the screen after closing a menu")
     }
 
     /** A real long press at the middle of the tile: down, hold, up. */
@@ -180,7 +180,7 @@ class SlidesScreenshotTour {
         clearStore()
         val project = model.office { officeCreate() }
         val scenario = ActivityScenario.launch<DeckActivity>(DeckActivity.intent(context, project.id))
-        waitFor(25_000) { node("slides.editor.done") } ?: throw AssertionError("no Slides editor")
+        waitFor(25_000) { node("office.close") } ?: throw AssertionError("no Slides editor")
         waitFor(25_000) { node("slides.rail.slide.1") } ?: throw AssertionError("no rail")
         idle(1_000)
         return project to scenario
@@ -191,15 +191,14 @@ class SlidesScreenshotTour {
         try {
             shoot("$stem-editor")
 
-            longPress("slides.editor.play"); waitFor { nodeText("Play from Start") } ?: throw AssertionError("no play menu"); shoot("$stem-play-menu"); closeMenus()
-            click("slides.editor.share"); waitFor { nodeText("PDF") } ?: throw AssertionError("no share menu"); shoot("$stem-share-menu"); closeMenus()
-            click("slides.editor.more"); shoot("$stem-more-menu")
-            clickText("View"); shoot("$stem-more-view-menu"); closeMenus()
-            click("slides.editor.more"); clickText("Presentation Info")
-            idle(1_000); shoot("$stem-info"); closeMenus()
-            if (node("slides.editor.title") != null) click("slides.editor.title") else { click("slides.editor.more"); clickText("Rename") } // short windows hide the title row
-            idle(1_200)
-            shoot("$stem-rename"); closeMenus()
+            longPress("office.action"); waitFor { node("slides.play.start") } ?: throw AssertionError("no play menu"); shoot("$stem-play-menu"); closeMenus()
+            click("office.title"); waitFor { node("office.menu.share") } ?: throw AssertionError("no Document menu"); idle(600); shoot("$stem-menu")
+            click("office.menu.export"); waitFor { node("slides.menu.export.pdf") } ?: throw AssertionError("no export menu"); shoot("$stem-export-menu")
+            back(); closeMenus()
+            for (group in listOf("format", "insert", "design", "animate")) {
+                if (node("office.dock.$group") == null) break   // The ribbon has them on wide.
+                click("office.dock.$group"); idle(600); shoot("$stem-$group"); closeMenus()
+            }
 
             longPress("slides.rail.slide.1")
             waitFor { nodeText("New Slide") } ?: throw AssertionError("no rail menu")

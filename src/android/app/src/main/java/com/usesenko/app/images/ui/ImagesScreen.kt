@@ -101,7 +101,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import com.usesenko.app.decks.slidesStripVisibility
+import com.usesenko.app.ui.shell.holdsPlace
 import com.usesenko.app.ui.editor.panel.EditorChatPanelPlacement
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -649,7 +649,7 @@ private fun ColumnScope.CompactPanel(state: ImagesState, model: ImagesModel, hei
     if (split?.strip != false) {
         HorizontalDivider()
         // Under Ask Senko's card the strip steps aside but keeps its room, so the canvas doesn't resize (Slides' S4 #16).
-        Row(Modifier.fillMaxWidth().onSizeChanged { stripDp = it.height / density.density + 1f }.slidesStripVisibility(stripShown).background(MaterialTheme.colorScheme.surface).horizontalScroll(strip)
+        Row(Modifier.fillMaxWidth().onSizeChanged { stripDp = it.height / density.density + 1f }.holdsPlace(stripShown).background(MaterialTheme.colorScheme.surface).horizontalScroll(strip)
             .padding(vertical = 4.dp).testTag("images.tools.strip")) { Tools(state, model, compact = true) }
     }
 }

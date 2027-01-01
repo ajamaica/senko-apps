@@ -8,10 +8,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.usesenko.app.ui.direction.physicalPosition
+
+/** Popups and dialogs are their own windows, so the root's testTagsAsResourceId does not reach them: each opts in. */
+internal val SlidesPopupTags = Modifier.semantics { testTagsAsResourceId = true }
+
 val LocalDeckHinges = staticCompositionLocalOf { emptyList<DeckLayout.Rect>() }
 /**
  * The Slides dialogs' window: the system Dialog, laid out inside the part of the screen clear of a fold's hinge

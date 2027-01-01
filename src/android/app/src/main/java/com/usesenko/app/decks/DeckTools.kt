@@ -164,6 +164,7 @@ internal fun DeckControlForm(model: DeckModel, control: JSONObject, dismiss: () 
     DeckDialog(onDismissRequest = { if (!model.busy) dismiss() },properties = DialogProperties(usePlatformDefaultWidth = false)) {
       CompositionLocalProvider(LocalOfficeFormatPalette provides palette,LocalContentColor provides palette.ink) {
         Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("slides.form"),color = palette.surface,contentColor = palette.ink) {
+            // style: exception (System alerts, menus and lists: the control form's own bar, not the presentation's)
             Scaffold(containerColor = palette.surface,contentColor = palette.ink,topBar = { SenkoNavigationBar(title = { Text(words.word(control.getString("label"))) },navigationIcon = {
                 SenkoCloseButton(dismiss,Modifier.padding(start = SenkoSpace.s4).testTag("slides.form.cancel"),enabled = !model.busy,description = stringResource(R.string.deck_cancel))
             },actions = {

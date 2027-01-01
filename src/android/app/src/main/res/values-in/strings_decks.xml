@@ -18,20 +18,16 @@
     <string name="deck_play">Putar</string>
     <string name="deck_play_current">Putar dari Slide Saat Ini</string>
     <string name="deck_play_start">Putar dari Awal</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Gambar</string>
-    <string name="deck_share_more_formats">Format Lainnya</string>
     <string name="deck_text_outline">Kerangka Teks</string>
     <string name="deck_export_options">Opsi Ekspor dan Cetak…</string>
-    <string name="deck_info">Info Presentasi</string>
     <string name="deck_view">Tampilan</string>
     <string name="deck_format">Format</string>
     <string name="deck_slide_show">Tayangan Slide</string>
     <string name="deck_rehearse">Latih Pengaturan Waktu</string>
     <string name="deck_delete_title">Hapus Presentasi?</string>
     <string name="deck_delete_message">Presentasi ini akan dihapus dari Dokumen.</string>
-    <string name="deck_saved">Tersimpan</string>
     <string name="deck_saving">Menyimpan…</string>
     <string name="deck_unavailable_title">Presentasi ini tidak tersedia</string>
     <string name="deck_unavailable_message">Mungkin telah dihapus atau diganti namanya di Dokumen.</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">Naikkan</string>
     <string name="deck_move_down">Turunkan</string>
     <string name="deck_delete_slide_menu">Hapus Slide</string>
-    <string name="deck_rename_title">Ganti Nama Presentasi</string>
     <string name="deck_share_potx">Templat PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">Tayangan PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">File Slides (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">Jalur Gerak</string>
     <string name="deck_gallery_empty">Tidak ada item</string>
     <string name="deck_moretools_find">Cari alat</string>
-    <string name="deck_moretools_menu">Alat Lainnya…</string>
     <string name="deck_picture_menu">Gambar…</string>
     <string name="deck_audio_menu">Audio…</string>
     <string name="deck_video_menu">Video…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">Offset duplikat: %1$d pt</string>
     <string name="deck_prefs_undo_history">Riwayat urungkan: %1$d</string>
     <string name="deck_prefs_note">Setiap perubahan disimpan di perangkat ini. Ukuran antarmuka mengikuti pengaturan perangkat; tema mengikuti pengaturan Tampilan Senko.</string>
-    <string name="deck_about">Tentang Slide</string>
     <string name="deck_about_title">Senko Slide</string>
     <string name="deck_about_powered">Didukung oleh DeckCraft 0.20.0. Presentasi dan pengeditan berjalan di perangkat ini.</string>
     <string name="deck_about_notices">Sumber dan pemberitahuan lisensi</string>

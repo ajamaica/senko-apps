@@ -19,20 +19,16 @@
     <string name="deck_play">Riproduci</string>
     <string name="deck_play_current">Riproduci dalla diapositiva corrente</string>
     <string name="deck_play_start">Riproduci dall’inizio</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Immagini</string>
-    <string name="deck_share_more_formats">Altri formati</string>
     <string name="deck_text_outline">Contorno testo</string>
     <string name="deck_export_options">Opzioni di esportazione e stampa…</string>
-    <string name="deck_info">Info presentazione</string>
     <string name="deck_view">Vista</string>
     <string name="deck_format">Formato</string>
     <string name="deck_slide_show">Presentazione</string>
     <string name="deck_rehearse">Prova tempi</string>
     <string name="deck_delete_title">Eliminare la presentazione?</string>
     <string name="deck_delete_message">Questa presentazione verrà eliminata da Documenti.</string>
-    <string name="deck_saved">Salvato</string>
     <string name="deck_saving">Salvataggio…</string>
     <string name="deck_unavailable_title">Questa presentazione non è disponibile</string>
     <string name="deck_unavailable_message">Potrebbe essere stato eliminato o rinominato in Documenti.</string>
@@ -49,7 +45,6 @@
     <string name="deck_move_up">Sposta su</string>
     <string name="deck_move_down">Sposta giù</string>
     <string name="deck_delete_slide_menu">Elimina diapositiva</string>
-    <string name="deck_rename_title">Rinomina presentazione</string>
     <string name="deck_share_potx">Modello PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">Presentazione PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">File Presentazioni (.deckcraft)</string>
@@ -227,7 +222,6 @@
     <string name="deck_section_motionpath">Percorsi di movimento</string>
     <string name="deck_gallery_empty">Nessun elemento</string>
     <string name="deck_moretools_find">Trova uno strumento</string>
-    <string name="deck_moretools_menu">Altri strumenti…</string>
     <string name="deck_picture_menu">Immagine…</string>
     <string name="deck_audio_menu">Audio…</string>
     <string name="deck_video_menu">Video…</string>
@@ -406,7 +400,6 @@
     <string name="deck_prefs_duplicate_offset">Scostamento duplicato: %1$d pt</string>
     <string name="deck_prefs_undo_history">Cronologia annullamenti: %1$d</string>
     <string name="deck_prefs_note">Ogni modifica viene salvata su questo dispositivo. La dimensione dell’interfaccia segue le impostazioni del dispositivo; il tema segue l’impostazione Aspetto di Senko.</string>
-    <string name="deck_about">Info su Presentazioni</string>
     <string name="deck_about_title">Senko Presentazioni</string>
     <string name="deck_about_powered">Basato su DeckCraft 0.20.0. Presentazioni e modifiche vengono eseguite su questo dispositivo.</string>
     <string name="deck_about_notices">Avvisi su sorgenti e licenze</string>

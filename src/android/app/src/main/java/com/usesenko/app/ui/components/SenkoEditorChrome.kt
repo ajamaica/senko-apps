@@ -92,23 +92,6 @@ object SenkoEditorMetrics {
 /** The hand over every clickable editor control (a pointer or a trackpad). */
 private fun Modifier.hand(): Modifier = pointerHoverIcon(PointerIcon.Hand)
 
-/**
- * Editor header: the bar across the top of a document editor. [leading] (the close button) sits at the start, then
- * the [actions] at the end, 4 dp from the edges; the bar draws no fill of its own (the editor gives it its bar colour).
- */
-@Composable
-fun SenkoEditorHeader(
-    leading: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    actions: @Composable RowScope.() -> Unit,
-) {
-    Row(modifier.fillMaxWidth().padding(horizontal = SenkoSpace.s4), verticalAlignment = Alignment.CenterVertically) {
-        leading()
-        Spacer(Modifier.weight(1f))
-        actions()
-    }
-}
-
 /** An editor's app: its name and glyph, and what its shell calls the open file (its menu and the menu's last section). */
 enum class SenkoEditorApp(
     @StringRes val label: Int,
@@ -119,50 +102,6 @@ enum class SenkoEditorApp(
     Docs(R.string.document_app_docs, Icons.Outlined.Description),
     Sheets(R.string.document_app_sheets, Icons.Outlined.GridOn),
     Slides(R.string.document_app_slides, Icons.Outlined.Slideshow),
-}
-
-/** Shared by rename buttons and read-only document headings. */
-@Composable
-fun SenkoDocumentHeading(
-    title: String,
-    app: SenkoEditorApp,
-    modifier: Modifier = Modifier,
-    state: String = "",
-    stateIsError: Boolean = false,
-) {
-    val colors = MaterialTheme.colorScheme
-    val large = LocalDensity.current.fontScale >= 1.3f
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(title, color = colors.onSurface, style = if (large) SenkoType.title else SenkoType.headline,
-            textAlign = TextAlign.Center, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
-            Icon(app.icon, null, Modifier.size(SenkoIconSize.small), tint = colors.primary)
-            Text(stringResource(app.label), style = SenkoType.caption, color = colors.onSurfaceVariant)
-            if (!large && state.isNotBlank()) Text(state, style = SenkoType.caption,
-                color = if (stateIsError) colors.error else colors.onSurfaceVariant)
-        }
-        if (large && state.isNotBlank()) Text(state, style = SenkoType.footnote, textAlign = TextAlign.Center,
-            color = if (stateIsError) colors.error else colors.onSurfaceVariant)
-    }
-}
-
-/** The document name, app and save state form one rename target. */
-@Composable
-fun SenkoEditorTitle(
-    title: String,
-    state: String,
-    stateIsError: Boolean,
-    clickLabel: String,
-    tag: String,
-    modifier: Modifier = Modifier,
-    app: SenkoEditorApp = SenkoEditorApp.Docs,
-    compact: Boolean = false,
-    onClick: () -> Unit,
-) {
-    SenkoDocumentHeading(title, app,
-        modifier.fillMaxWidth().heightIn(min = SenkoControl.hitArea).clickable(onClickLabel = clickLabel, onClick = onClick)
-            .padding(horizontal = if (compact) SenkoSpace.s4 else SenkoSpace.s20, vertical = SenkoSpace.s4).testTag(tag),
-        state, stateIsError)
 }
 
 /**

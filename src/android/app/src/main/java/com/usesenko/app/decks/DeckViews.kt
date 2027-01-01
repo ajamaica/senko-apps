@@ -49,23 +49,8 @@ import org.json.JSONObject
 import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.components.SenkoMenuTrailing
 
-/** The view modes and display toggles of Slides' ⋯ > View page; [close] dismisses it. */
-@Composable internal fun DeckViewMenuItems(model: DeckModel, close: () -> Unit) {
-    // Each view mode (an id) shows the View tab's word for it.
-    listOf("Normal" to R.string.deck_tool_normal,"Outline" to R.string.deck_tool_outline,"Sorter" to R.string.deck_tool_sorter, // l10n-ok: view-mode ids
-        "Notes page" to R.string.deck_tool_notespage,"Reading" to R.string.deck_tool_reading).forEach { (mode,word) ->
-        SenkoMenuItem(stringResource(word), onClick = { close(); model.setView(mode) }) }
-    SenkoMenuDivider()
-    listOf<Triple<Int,Boolean,(Boolean) -> Unit>>(
-        Triple(R.string.deck_tool_gridlines,model.gridlines) { model.gridlines = it },Triple(R.string.deck_tool_guides,model.guides) { model.guides = it },
-        Triple(R.string.deck_tool_ruler,model.ruler) { model.ruler = it },Triple(R.string.deck_tool_grayscale,model.grayscale) { model.grayscale = it },
-        Triple(R.string.deck_tool_notes,model.showNotes) { model.showNotes = it },Triple(R.string.deck_tool_objects,model.showObjects) { model.showObjects = it },
-    ).forEach { (label,checked,set) ->
-        SenkoMenuItem(stringResource(label), onClick = { set(!checked) }, trailing = SenkoMenuTrailing.Checkbox(checked))
-    }
-}
 /** The editor's main area for the view mode; [onCanvasTouch] runs when a touch lands on the slide (the root takes the keys back). */
-@Composable internal fun DeckMainView(model: DeckModel, modifier: Modifier, onCanvasTouch: () -> Unit = {}) {
+@Composable internal fun DeckMainView(model: DeckModel, modifier: Modifier, viewport: SlideViewport = rememberSlideViewport(), onCanvasTouch: () -> Unit = {}) {
     Column(modifier) {
         DeckMasterRail(model)
         if(model.viewMode=="Sorter") SenkoChip(stringResource(R.string.deck_sorter_select),Icons.Outlined.Checklist,model.slideMultiselect,{model.slideMultiselect=!model.slideMultiselect},Modifier.padding(horizontal = SenkoSpace.s20))
@@ -102,7 +87,7 @@ import com.usesenko.app.ui.components.SenkoMenuTrailing
                 SenkoField(stringResource(R.string.deck_speaker_notes),model.draft,{ model.draft = it },singleLine = false,minLines = 8)
                 SenkoActionButton(stringResource(R.string.deck_notes_save),Icons.Outlined.Check,{ model.command("slide.notes",JSONObject().put("text",model.draft)) },SenkoActionKind.Primary,enabled = !model.busy)
             }
-            else -> DeckCanvas(model, Modifier.weight(1f), onTouch = onCanvasTouch)
+            else -> DeckCanvas(model, Modifier.weight(1f), viewport, onTouch = onCanvasTouch)
         }
         if(model.showNotes && model.viewMode != "Notes page") Row(Modifier.padding(SenkoSpace.s12),verticalAlignment = Alignment.Bottom,horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
             SenkoField(stringResource(R.string.deck_speaker_notes),model.draft,{ model.draft = it },singleLine = false,maxLines = 4,testTag = "slides.notes",modifier = Modifier.weight(1f))

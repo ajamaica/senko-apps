@@ -18,20 +18,16 @@
     <string name="deck_play">Lire</string>
     <string name="deck_play_current">Lire à partir de la diapositive actuelle</string>
     <string name="deck_play_start">Lire depuis le début</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Images</string>
-    <string name="deck_share_more_formats">Autres formats</string>
     <string name="deck_text_outline">Plan du texte</string>
     <string name="deck_export_options">Options d’export et impression…</string>
-    <string name="deck_info">Informations sur la présentation</string>
     <string name="deck_view">Affichage</string>
     <string name="deck_format">Format</string>
     <string name="deck_slide_show">Diaporama</string>
     <string name="deck_rehearse">Répéter le minutage</string>
     <string name="deck_delete_title">Supprimer la présentation ?</string>
     <string name="deck_delete_message">Cette présentation sera supprimée de Documents.</string>
-    <string name="deck_saved">Enregistré</string>
     <string name="deck_saving">Enregistrement…</string>
     <string name="deck_unavailable_title">Cette présentation n’est pas disponible</string>
     <string name="deck_unavailable_message">Elle a peut-être été supprimée ou renommée dans Documents.</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">Monter</string>
     <string name="deck_move_down">Descendre</string>
     <string name="deck_delete_slide_menu">Supprimer la diapositive</string>
-    <string name="deck_rename_title">Renommer la présentation</string>
     <string name="deck_share_potx">Modèle PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">Diaporama PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">Fichier Slides (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">Trajectoires</string>
     <string name="deck_gallery_empty">Aucun élément</string>
     <string name="deck_moretools_find">Rechercher un outil</string>
-    <string name="deck_moretools_menu">Plus d’outils…</string>
     <string name="deck_picture_menu">Image…</string>
     <string name="deck_audio_menu">Audio…</string>
     <string name="deck_video_menu">Vidéo…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">Décalage de duplication : %1$d pt</string>
     <string name="deck_prefs_undo_history">Historique d’annulation : %1$d</string>
     <string name="deck_prefs_note">Chaque modification est enregistrée sur cet appareil. La taille de l’interface suit les réglages de l’appareil ; le thème suit le réglage Apparence de Senko.</string>
-    <string name="deck_about">À propos de Diapositives</string>
     <string name="deck_about_title">Senko Diapositives</string>
     <string name="deck_about_powered">Optimisé par DeckCraft 0.20.0. Les présentations et la modification s’exécutent sur cet appareil.</string>
     <string name="deck_about_notices">Code source et mentions de licence</string>

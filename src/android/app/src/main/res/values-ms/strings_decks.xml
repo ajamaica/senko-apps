@@ -18,20 +18,16 @@
     <string name="deck_play">Main</string>
     <string name="deck_play_current">Main dari Slaid Semasa</string>
     <string name="deck_play_start">Main dari Permulaan</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Imej</string>
-    <string name="deck_share_more_formats">Lebih Banyak Format</string>
     <string name="deck_text_outline">Rangka Teks</string>
     <string name="deck_export_options">Pilihan Eksport dan Cetak…</string>
-    <string name="deck_info">Maklumat Pembentangan</string>
     <string name="deck_view">Lihat</string>
     <string name="deck_format">Format</string>
     <string name="deck_slide_show">Tayangan Slaid</string>
     <string name="deck_rehearse">Latih Masa</string>
     <string name="deck_delete_title">Padam Pembentangan?</string>
     <string name="deck_delete_message">Pembentangan ini akan dipadam daripada Dokumen.</string>
-    <string name="deck_saved">Disimpan</string>
     <string name="deck_saving">Menyimpan…</string>
     <string name="deck_unavailable_title">Pembentangan ini tidak tersedia</string>
     <string name="deck_unavailable_message">Ia mungkin telah dipadam atau dinamakan semula dalam Dokumen.</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">Alih ke Atas</string>
     <string name="deck_move_down">Alih ke Bawah</string>
     <string name="deck_delete_slide_menu">Padam Slaid</string>
-    <string name="deck_rename_title">Namakan Semula Pembentangan</string>
     <string name="deck_share_potx">Templat PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">Tayangan PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">Fail Slides (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">Laluan Gerakan</string>
     <string name="deck_gallery_empty">Tiada item</string>
     <string name="deck_moretools_find">Cari alat</string>
-    <string name="deck_moretools_menu">Lagi Alat…</string>
     <string name="deck_picture_menu">Gambar…</string>
     <string name="deck_audio_menu">Audio…</string>
     <string name="deck_video_menu">Video…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">Ofset pendua: %1$d pt</string>
     <string name="deck_prefs_undo_history">Sejarah buat asal: %1$d</string>
     <string name="deck_prefs_note">Setiap pengeditan disimpan pada peranti ini. Saiz antara muka mengikut tetapan peranti anda; tema mengikut tetapan Penampilan Senko.</string>
-    <string name="deck_about">Perihal Slaid</string>
     <string name="deck_about_title">Senko Slaid</string>
     <string name="deck_about_powered">Dikuasakan oleh DeckCraft 0.20.0. Persembahan dan pengeditan dijalankan pada peranti ini.</string>
     <string name="deck_about_notices">Sumber dan notis lesen</string>

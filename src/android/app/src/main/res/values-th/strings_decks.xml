@@ -18,20 +18,16 @@
     <string name="deck_play">เล่น</string>
     <string name="deck_play_current">เล่นจากสไลด์ปัจจุบัน</string>
     <string name="deck_play_start">เล่นจากจุดเริ่มต้น</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">รูปภาพ</string>
-    <string name="deck_share_more_formats">รูปแบบอื่น ๆ</string>
     <string name="deck_text_outline">เค้าโครงข้อความ</string>
     <string name="deck_export_options">ตัวเลือกการส่งออกและพิมพ์…</string>
-    <string name="deck_info">ข้อมูลงานนำเสนอ</string>
     <string name="deck_view">มุมมอง</string>
     <string name="deck_format">รูปแบบ</string>
     <string name="deck_slide_show">สไลด์โชว์</string>
     <string name="deck_rehearse">ซ้อมจับเวลา</string>
     <string name="deck_delete_title">ลบงานนำเสนอไหม</string>
     <string name="deck_delete_message">งานนำเสนอนี้จะถูกลบออกจากเอกสาร</string>
-    <string name="deck_saved">บันทึกแล้ว</string>
     <string name="deck_saving">กำลังบันทึก…</string>
     <string name="deck_unavailable_title">งานนำเสนอนี้ไม่พร้อมใช้งาน</string>
     <string name="deck_unavailable_message">อาจถูกลบหรือเปลี่ยนชื่อในเอกสาร</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">ย้ายขึ้น</string>
     <string name="deck_move_down">ย้ายลง</string>
     <string name="deck_delete_slide_menu">ลบสไลด์</string>
-    <string name="deck_rename_title">เปลี่ยนชื่องานนำเสนอ</string>
     <string name="deck_share_potx">เทมเพลต PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">สไลด์โชว์ PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">ไฟล์ Slides (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">เส้นทางการเคลื่อนที่</string>
     <string name="deck_gallery_empty">ไม่มีรายการ</string>
     <string name="deck_moretools_find">ค้นหาเครื่องมือ</string>
-    <string name="deck_moretools_menu">เครื่องมือเพิ่มเติม…</string>
     <string name="deck_picture_menu">รูปภาพ…</string>
     <string name="deck_audio_menu">เสียง…</string>
     <string name="deck_video_menu">วิดีโอ…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">ระยะเลื่อนเมื่อทำซ้ำ: %1$d พอยต์</string>
     <string name="deck_prefs_undo_history">ประวัติการเลิกทำ: %1$d</string>
     <string name="deck_prefs_note">ทุกการแก้ไขจะบันทึกลงในอุปกรณ์เครื่องนี้ ขนาดอินเทอร์เฟซเป็นไปตามการตั้งค่าอุปกรณ์ และธีมเป็นไปตามการตั้งค่าการแสดงผลของ Senko</string>
-    <string name="deck_about">เกี่ยวกับสไลด์</string>
     <string name="deck_about_title">Senko สไลด์</string>
     <string name="deck_about_powered">ขับเคลื่อนโดย DeckCraft 0.20.0 งานนำเสนอและการแก้ไขทำงานบนอุปกรณ์นี้</string>
     <string name="deck_about_notices">ซอร์สและประกาศสัญญาอนุญาต</string>

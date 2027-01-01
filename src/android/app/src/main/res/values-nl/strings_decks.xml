@@ -19,20 +19,16 @@
     <string name="deck_play">Speel af</string>
     <string name="deck_play_current">Speel af vanaf huidige dia</string>
     <string name="deck_play_start">Speel af vanaf begin</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Afbeeldingen</string>
-    <string name="deck_share_more_formats">Meer formaten</string>
     <string name="deck_text_outline">Tekstcontour</string>
     <string name="deck_export_options">Exportopties en afdrukken…</string>
-    <string name="deck_info">Presentatie-info</string>
     <string name="deck_view">Weergave</string>
     <string name="deck_format">Opmaak</string>
     <string name="deck_slide_show">Diavoorstelling</string>
     <string name="deck_rehearse">Oefen timing</string>
     <string name="deck_delete_title">Presentatie verwijderen?</string>
     <string name="deck_delete_message">Deze presentatie wordt verwijderd uit Documenten.</string>
-    <string name="deck_saved">Bewaard</string>
     <string name="deck_saving">Bewaren…</string>
     <string name="deck_unavailable_title">Deze presentatie is niet beschikbaar</string>
     <string name="deck_unavailable_message">Het is mogelijk verwijderd of hernoemd in Documenten.</string>
@@ -49,7 +45,6 @@
     <string name="deck_move_up">Omhoog</string>
     <string name="deck_move_down">Omlaag</string>
     <string name="deck_delete_slide_menu">Verwijder dia</string>
-    <string name="deck_rename_title">Wijzig naam van presentatie</string>
     <string name="deck_share_potx">PowerPoint-sjabloon (.potx)</string>
     <string name="deck_share_ppsx">PowerPoint-voorstelling (.ppsx)</string>
     <string name="deck_share_deckcraft">Presentatiebestand (.deckcraft)</string>
@@ -227,7 +222,6 @@
     <string name="deck_section_motionpath">Bewegingspaden</string>
     <string name="deck_gallery_empty">Geen items</string>
     <string name="deck_moretools_find">Zoek een tool</string>
-    <string name="deck_moretools_menu">Meer tools…</string>
     <string name="deck_picture_menu">Afbeelding…</string>
     <string name="deck_audio_menu">Audio…</string>
     <string name="deck_video_menu">Video…</string>
@@ -406,7 +400,6 @@
     <string name="deck_prefs_duplicate_offset">Verschuiving bij dupliceren: %1$d pt</string>
     <string name="deck_prefs_undo_history">Herstelgeschiedenis: %1$d</string>
     <string name="deck_prefs_note">Elke wijziging wordt op dit apparaat bewaard. De interfacegrootte volgt je apparaatinstellingen; het thema volgt de instelling Weergave van Senko.</string>
-    <string name="deck_about">Over Presentaties</string>
     <string name="deck_about_title">Senko Slides</string>
     <string name="deck_about_powered">Mogelijk gemaakt door DeckCraft 0.20.0. Presentaties en bewerken draaien op dit apparaat.</string>
     <string name="deck_about_notices">Bron- en licentievermeldingen</string>

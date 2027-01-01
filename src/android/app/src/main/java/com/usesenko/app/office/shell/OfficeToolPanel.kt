@@ -79,13 +79,15 @@ internal fun OfficeToolPanel(
     onOpen: (String?) -> Unit,
     modifier: Modifier = Modifier,
     drag: Modifier = Modifier,
+    /** Off in a pane that always shows a group. */
+    closes: Boolean = true,
     body: @Composable (String) -> Unit,
 ) = Column(modifier) {
     Row(drag.fillMaxWidth().padding(start = SenkoSpace.s16, end = SenkoSpace.s8, bottom = SenkoSpace.s8),
         verticalAlignment = Alignment.CenterVertically) {
         GroupTabs(groups, open, { onOpen(it) }, Modifier.weight(1f))
         Spacer(Modifier.width(SenkoSpace.s8))
-        SenkoCloseButton({ onOpen(null) }, Modifier.testTag("office.panel.close"))
+        if (closes) SenkoCloseButton({ onOpen(null) }, Modifier.testTag("office.panel.close"))
     }
     Box(Modifier.weight(1f).fillMaxWidth()) { body(open) }
 }
@@ -216,7 +218,7 @@ private fun PanelSheet(
         ) {
             Box(Modifier.size(GrabberWidth, GrabberHeight).clip(CircleShape).background(colors.outline))
         }
-        OfficeToolPanel(groups, open, onOpen, Modifier.weight(1f).fillMaxWidth().padding(bottom = foot), drag, body)
+        OfficeToolPanel(groups, open, onOpen, Modifier.weight(1f).fillMaxWidth().padding(bottom = foot), drag, body = body)
     }
 }
 

@@ -11,12 +11,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.R
 import com.usesenko.app.decks.office.SlideRibbon
 import com.usesenko.app.decks.office.SlideSelectionFormat
+import com.usesenko.app.decks.office.formatTabs
 import com.usesenko.app.office.editor.click
 import com.usesenko.app.office.editor.idle
 import com.usesenko.app.office.editor.node
+import com.usesenko.app.office.editor.reach
 import com.usesenko.app.office.editor.resetWindow
 import com.usesenko.app.office.editor.screenDensity
 import com.usesenko.app.office.editor.shell
+import com.usesenko.app.office.editor.showWhole
 import com.usesenko.app.office.editor.waitFor
 import org.junit.After
 import org.junit.Assert.assertNotEquals
@@ -82,7 +85,7 @@ class SlidesQualityTest {
         created += project
         scenario = ActivityScenario.launch(DeckActivity.intent(context, project.id))
         until(what = "the deck to open") { model.opened && !model.busy }
-        waitFor(20_000) { node("slides.editor.title") } ?: throw AssertionError("no editor: ${tags("")}")
+        waitFor(20_000) { node("office.title") } ?: throw AssertionError("no editor: ${tags("")}")
         idle(800)
     }
 
@@ -105,6 +108,7 @@ class SlidesQualityTest {
             n.viewIdResourceName?.takeIf { it.startsWith(prefix) }?.let(out::add)
             for (i in 0 until n.childCount) n.getChild(i)?.let(::walk)
         }
+        instrumentation.uiAutomation.clearCache()
         instrumentation.uiAutomation.windows.mapNotNull { it.root }.filter { it.packageName == instrumentation.targetContext.packageName }.forEach(::walk)
         return out.distinct()
     }
@@ -139,9 +143,11 @@ class SlidesQualityTest {
      * shows as the sliver the card leaves beside it. Only a rail thumbnail (`slides.rail.slide.*`) outside the card whose
      * bounds meet one of the card's edges is excused, and only along the axis that edge cuts (a thumbnail beside the
      * card's left or right edge: its width; above or below it: its height). Its label and the other axis are audited.
+     * So is a tab of the tool panel over an Insert tile the list's top edge cuts: Compose gives the tile its 48 dp past
+     * that edge, over the tab, while touches there still go to the tab.
      */
     private fun coveredAxes(id: String?, bounds: Rect, covers: List<Rect>): Pair<Boolean, Boolean> {
-        if (id?.startsWith("slides.rail.slide.") != true) return false to false
+        if (id?.startsWith("slides.rail.slide.") != true && id?.startsWith("office.panel.") != true) return false to false
         var width = false
         var height = false
         for (cover in covers) {
@@ -159,10 +165,11 @@ class SlidesQualityTest {
         if (node.isClickable || node.isLongClickable || node.isCheckable) {
             checked++
             val describe = { "[$state] id=${node.viewIdResourceName} class=${node.className} bounds=$bounds text='${node.text}' desc='${node.contentDescription}'" }
-            if (label(node).isBlank()) problems += "no label: ${describe()}"
             val (coveredWidth, coveredHeight) = coveredAxes(node.viewIdResourceName, bounds, covers)
             val cutWidth = coveredWidth || scrollers.any { it.horizontal && it.cuts(bounds) }
             val cutHeight = coveredHeight || scrollers.any { !it.horizontal && it.cuts(bounds) }
+            // A cut control's words may be past the edge too: it is heard once it scrolls into view.
+            if (!cutWidth && !cutHeight && label(node).isBlank()) problems += "no label: ${describe()}"
             if ((!cutWidth && bounds.width() < minimum) || (!cutHeight && bounds.height() < minimum)) problems += "under 48 dp: ${describe()}"
         }
         val inner = if (node.isScrollable) scrollers + scroller(node, bounds) else scrollers
@@ -177,7 +184,10 @@ class SlidesQualityTest {
         automation.clearCache()
         val roots = automation.windows.mapNotNull { it.root }.filter { it.packageName == instrumentation.targetContext.packageName }
         assertTrue("no window of the app in $state", roots.isNotEmpty())
-        val covers = listOfNotNull(node("slides.ask.card")?.let { card -> Rect().also(card::getBoundsInScreen) })
+        fun bounds(tag: String) = node(tag)?.let { found -> Rect().also(found::getBoundsInScreen) }
+        val list = bounds("slides.insert")
+        val covers = listOfNotNull(bounds("slides.ask.card")) +
+            if (list == null) emptyList() else tags("slides.insert.").mapNotNull(::bounds).filter { it.top < list.top }
         val checked = roots.sumOf { walk(it, state, 48 * screenDensity() - 1, emptyList(), covers) }
         assertTrue("$state: nothing walked", checked > 0)
     }
@@ -186,31 +196,37 @@ class SlidesQualityTest {
     private fun require(tag: String, state: String): AccessibilityNodeInfo =
         waitFor(4_000) { node(tag)?.takeIf { it.isVisibleToUser } } ?: throw AssertionError("[$state] no $tag on screen")
 
-    /** The + grid's tiles, by their ids (it composes lazily, so the walk scrolls it), and nothing it does not know. */
+    /** Insert's tiles, by their ids (it composes lazily, so the walk scrolls it), and nothing it does not know. */
     private val gridTags = SlideRibbon.INSERT_GRID.map { "slides.insert.${it.tag}" }
 
-    /** Scrolls the + grid back to its start. */
+    /** Scrolls Insert back to its start. */
     private fun gridToStart() {
-        for (i in 0 until 10) { if (node("slides.insert.grid")?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) != true) break; idle(300) }
+        for (i in 0 until 10) { if (node("slides.insert")?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) != true) break; idle(300) }
     }
 
     /**
-     * Walks the + grid by its known tiles: from its start, a page at a time, [each] runs on every tile that has come
+     * Walks Insert by its known tiles: from its start, a page at a time, [each] runs on every tile that has come
      * into view, and the walk fails on a tile it does not know or one it never reached (lesson (c) of the iOS walk).
      */
     private fun walkGrid(state: String, each: (String) -> Unit) {
         gridToStart()
         val seen = linkedSetOf<String>()
-        val known = gridTags.toSet() + setOf("slides.insert", "slides.insert.close", "slides.insert.grid")
+        val known = gridTags.toSet() + setOf("slides.insert")
         for (page in 0 until 10) {
             val now = tags("slides.insert").filter { tag -> node(tag)?.isVisibleToUser == true }
-            now.filter { it !in known }.forEach { problems += "[$state] an unknown + tile: $it" }
-            now.filter { it in gridTags && it !in seen }.forEach { seen += it; each(it) }
+            now.filter { it !in known }.forEach { problems += "[$state] an unknown Insert tile: $it" }
+            now.filter { it in gridTags && it !in seen }.forEach {
+                // A tile the list's edge cuts has its words past it: it is brought whole into view first.
+                node(it)?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+                idle(250)
+                seen += it
+                each(it)
+            }
             if (seen.size == gridTags.size) break
-            if (node("slides.insert.grid")?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) != true) break
+            if (node("slides.insert")?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) != true) break
             idle(400)
         }
-        (gridTags - seen).forEach { problems += "[$state] the + grid never showed $it" }
+        (gridTags - seen).forEach { problems += "[$state] Insert never showed $it" }
     }
 
     private fun auditWalk(language: String?) {
@@ -231,29 +247,36 @@ class SlidesQualityTest {
                 audit("$state-more")
                 back()
             } else {
-                click("slides.editor.format")
-                waitFor { node("slides.format.sheet") } ?: throw AssertionError("no Aa sheet")
-                for (tab in model.selectionFormat.phoneTabs) { click(tab.testTag); audit("$state-format-${tab.tag}") }
-                back()
-                click("slides.editor.insert")
-                waitFor { node("slides.insert.grid") } ?: throw AssertionError("no + grid")
+                selectATextBox()
+                click("office.dock.format")
+                waitFor { node("slides.format.sheet") } ?: throw AssertionError("no tool panel")
+                for (tab in model.selectionFormat.formatTabs) { click(tab.testTag); audit("$state-format-${tab.tag}") }
+                for (group in listOf("design", "animate")) { click("office.panel.$group"); audit("$state-$group") }
+                click("office.panel.insert")
+                waitFor { node("slides.insert") } ?: throw AssertionError("no Insert")
                 audit("$state-insert")
-                // The grid composes lazily: what scrolls into view is audited too.
+                // The tiles compose lazily: what scrolls into view is audited too.
                 walkGrid("$state-insert") { }
                 audit("$state-insert-end")
-                back()
+                // More Tools ends every panel.
+                click("office.panel.format")
+                waitFor { node("slides.format.sheet") } ?: throw AssertionError("no Format")
+                reach("slides.format.moretools", inside = "slides.format.sheet") ?: throw AssertionError("no More Tools in Format")
+                click("slides.format.moretools")
+                waitFor { node("slides.moretools.search") } ?: throw AssertionError("no More Tools")
+                audit("$state-moretools")
+                click("slides.moretools.done")
+                waitFor { if (node("slides.moretools") == null) true else null } ?: throw AssertionError("More Tools stayed open")
             }
-            // More Tools, from ⋯ (preflight F10), and ⋯ itself on the way.
-            click("slides.editor.more")
-            waitFor { node("slides.editor.moretools") } ?: throw AssertionError("no More Tools in ⋯")
-            audit("$state-moremenu")
-            click("slides.editor.moretools")
-            waitFor { node("slides.moretools.search") } ?: throw AssertionError("no More Tools")
-            audit("$state-moretools")
-            click("slides.moretools.done")
-            waitFor { if (node("slides.moretools") == null) true else null } ?: throw AssertionError("More Tools stayed open")
-            click(if (tablet) "slides.ribbon.asksenko" else "slides.ask")
-            waitFor { node("slides.ask.prompt") } ?: throw AssertionError("no Ask card")
+            // The Document menu, from its top to its last row.
+            click("office.title")
+            waitFor { node("office.menu.share") } ?: throw AssertionError("no Document menu")
+            audit("$state-menu")
+            reach("office.menu.delete", inside = "office.menu") ?: throw AssertionError("no Delete in the Document menu")
+            audit("$state-menu-end")
+            back()
+            click("office.ask")
+            waitFor { node("slides.ask.field") } ?: throw AssertionError("no Ask Senko panel")
             audit("$state-ask")
             click("slides.ask.minimize")
             closeDeck()
@@ -291,48 +314,33 @@ class SlidesQualityTest {
         open(language, "1080x2400", 480)   // 360 dp wide
         var state = "$language-360"
         val english = instrumentation.targetContext.getString(R.string.common_close)
-        assertNotEquals("the editor is in $language", english, node("slides.editor.done")?.let(::label))
-        // The phone bar (SlidesTopBar below 480 dp): Play and Share lead ⋯ instead.
-        for (tag in listOf("slides.editor.done", "slides.editor.undo", "slides.editor.insert", "slides.editor.format", "slides.ask",
-                "slides.editor.more", "slides.editor.title")) problems += fits(tag, state)
-        for (tag in listOf("slides.editor.play", "slides.editor.share")) if (node(tag) != null) problems += "[$state] $tag is in the 360 dp bar"
-        // ⋯ is long enough to scroll: its first item, then (scrolled to its end) its last, and every item seen on the way.
-        click("slides.editor.more")
-        val menu = listOf("slides.editor.play", "slides.editor.play.start", "slides.editor.share", "slides.editor.redo", "slides.editor.rename",
-            "slides.editor.info", "slides.editor.preferences", "slides.editor.about", "slides.editor.moretools", "slides.editor.view",
-            "slides.editor.rehearse") + SlideRibbon.PHONE_MENU.map { "slides.editor.${it.tag}" } + "slides.editor.delete"
-        problems += fits(menu.first(), "$state-more")
-        val reached = linkedSetOf<String>()
-        for (page in 0 until 6) {
-            menu.filter { it !in reached && node(it)?.isVisibleToUser == true }.forEach { tag ->
-                val n = node(tag)!!
-                val r = Rect().also(n::getBoundsInScreen)
-                // A row the menu's edge cuts is checked once it has scrolled whole into view.
-                if (r.height() >= 48 * screenDensity() - 1) { reached += tag; problems += fits(n, "[$state-more] $tag") }
-            }
-            if (menu.last() in reached) break
-            val scroller = node(menu.first())?.parent ?: node("slides.editor.delete")?.parent ?: break
-            if (!scroller.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) break
-            idle(400)
+        assertNotEquals("the editor is in $language", english, node("office.close")?.let(::label))
+        for (tag in listOf("office.close", "office.title", "office.undo", "office.redo", "office.ask", "office.dock.format", "office.dock.insert",
+                "office.dock.design", "office.dock.animate", "office.action")) problems += fits(tag, state)
+        // The Document menu: it is long enough to scroll, so each row is brought into view first.
+        click("office.title")
+        val menu = listOf("office.menu.name", "office.menu.share", "office.menu.export", "office.menu.print", "office.menu.copy",
+            "office.menu.zoomOut", "office.menu.zoomIn", "slides.menu.normal", "slides.menu.outline", "slides.menu.sorter", "slides.menu.reading",
+            "office.menu.find") + (SlideRibbon.PHONE_MENU - SlideRibbon.Tool.FIND).map { "slides.menu.${it.tag}" } +
+            listOf("office.menu.info", "office.menu.preferences", "office.menu.about", "office.menu.delete")
+        for (tag in menu) {
+            if (reach(tag, inside = "office.menu") == null) problems += "[$state-menu] no $tag" else problems += fits(tag, "$state-menu")
         }
-        (menu - reached).forEach { problems += "[$state-more] $it never showed whole" }
-        problems += fits(menu.last(), "$state-more")
         back()
-        // Aa: its tabs never scroll (they wrap), so each of the selection's tabs is on screen.
-        click("slides.editor.format")
-        waitFor { node("slides.format.sheet") } ?: throw AssertionError("no Aa sheet")
-        for (tab in model.selectionFormat.phoneTabs) problems += fits(tab.testTag, "$state-format")
-        for (tag in listOf("slides.format.undo", "slides.format.redo", "slides.format.close")) problems += fits(tag, "$state-format")
-        back()
-        // +: walked by its known tiles (it composes lazily).
-        click("slides.editor.insert")
-        waitFor { node("slides.insert.grid") } ?: throw AssertionError("no + grid")
-        problems += fits("slides.insert.close", "$state-insert")
+        // Format's tabs never scroll (they wrap), so each of the selection's tabs is on screen.
+        selectATextBox()
+        click("office.dock.format")
+        waitFor { node("slides.format.sheet") } ?: throw AssertionError("no tool panel")
+        for (tab in model.selectionFormat.formatTabs) problems += fits(tab.testTag, "$state-format")
+        problems += fits("office.panel.close", "$state-format")
+        // Insert: walked by its known tiles (it composes lazily).
+        click("office.panel.insert")
+        waitFor { node("slides.insert") } ?: throw AssertionError("no Insert")
         walkGrid("$state-insert") { tag -> problems += fits(tag, "$state-insert") }
         back()
-        click("slides.ask")
-        waitFor { node("slides.ask.prompt") } ?: throw AssertionError("no Ask card")
-        for (tag in listOf("slides.ask.prompt", "slides.ask.send", "slides.ask.minimize")) problems += fits(tag, "$state-ask")
+        click("office.ask")
+        waitFor { node("slides.ask.field") } ?: throw AssertionError("no Ask Senko panel")
+        for (tag in listOf("slides.ask.field", "slides.ask.send", "slides.ask.minimize")) problems += fits(tag, "$state-ask")
         click("slides.ask.minimize")
         closeDeck()
 
@@ -341,8 +349,7 @@ class SlidesQualityTest {
         open(language, "1200x1920", 320)
         state = "$language-600"
         selectATextBox()
-        for (tag in listOf("slides.editor.done", "slides.editor.undo", "slides.editor.redo", "slides.ask", "slides.editor.play",
-                "slides.editor.share", "slides.editor.more", "slides.editor.title")) problems += fits(tag, state)
+        for (tag in listOf("office.close", "office.title", "office.undo", "office.redo", "office.action", "office.ask")) problems += fits(tag, state)
         for (tab in SlideRibbon.tabs(model.selectionFormat.context)) {
             val shown = reach(tab, state) ?: continue
             if (!shown.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { problems += "[$state] ${tab.testTag} refused the click"; continue }
@@ -364,7 +371,7 @@ class SlidesQualityTest {
                 else overflow.filter { find(menu, it) == null }.forEach { problems += "[$state-${tab.tag}] $it is neither on the row nor in More" }
                 back()
             }
-            if (tab == SlideRibbon.Tab.HOME) problems += fits("slides.ribbon.asksenko", "$state-${tab.tag}")
+            problems += fits("office.ask", "$state-${tab.tag}")
         }
         assertTrue(problems.distinct().joinToString("\n"), problems.isEmpty())
     }
@@ -401,6 +408,8 @@ class SlidesQualityTest {
         for (i in 0 until 12) { if (strip()?.first?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) != true) break; idle(300) }
         for (i in 0 until 12) {
             whole()?.let { return it }
+            // A page can cut a long tab at both of its ends: brought into view, it is whole.
+            strip()?.let { showWhole(tab.testTag, it.second) }?.let { return it }
             if (strip()?.first?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) != true) break
             idle(400)
         }

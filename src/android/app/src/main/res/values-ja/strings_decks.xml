@@ -18,20 +18,16 @@
     <string name="deck_play">再生</string>
     <string name="deck_play_current">現在のスライドから再生</string>
     <string name="deck_play_start">最初から再生</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">画像</string>
-    <string name="deck_share_more_formats">その他の形式</string>
     <string name="deck_text_outline">テキストアウトライン</string>
     <string name="deck_export_options">書き出しオプションと印刷…</string>
-    <string name="deck_info">プレゼンテーション情報</string>
     <string name="deck_view">表示</string>
     <string name="deck_format">書式</string>
     <string name="deck_slide_show">スライドショー</string>
     <string name="deck_rehearse">タイミングをリハーサル</string>
     <string name="deck_delete_title">プレゼンテーションを削除しますか？</string>
     <string name="deck_delete_message">このプレゼンテーションは「書類」から削除されます。</string>
-    <string name="deck_saved">保存済み</string>
     <string name="deck_saving">保存中…</string>
     <string name="deck_unavailable_title">このプレゼンテーションは利用できません</string>
     <string name="deck_unavailable_message">「書類」で削除または名前変更された可能性があります。</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">上へ移動</string>
     <string name="deck_move_down">下へ移動</string>
     <string name="deck_delete_slide_menu">スライドを削除</string>
-    <string name="deck_rename_title">プレゼンテーションの名前を変更</string>
     <string name="deck_share_potx">PowerPoint テンプレート (.potx)</string>
     <string name="deck_share_ppsx">PowerPoint スライド ショー (.ppsx)</string>
     <string name="deck_share_deckcraft">Slides ファイル (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">アニメーションの軌跡</string>
     <string name="deck_gallery_empty">項目なし</string>
     <string name="deck_moretools_find">ツールを検索</string>
-    <string name="deck_moretools_menu">その他のツール…</string>
     <string name="deck_picture_menu">画像…</string>
     <string name="deck_audio_menu">オーディオ…</string>
     <string name="deck_video_menu">ビデオ…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">複製時のずれ: %1$d pt</string>
     <string name="deck_prefs_undo_history">取り消し履歴: %1$d</string>
     <string name="deck_prefs_note">編集内容はすべてこのデバイスに保存されます。インターフェイスのサイズはデバイスの設定に従い、テーマはSenkoの「外観」設定に従います。</string>
-    <string name="deck_about">スライドについて</string>
     <string name="deck_about_title">Senko スライド</string>
     <string name="deck_about_powered">DeckCraft 0.20.0 を使用しています。プレゼンテーションと編集はこのデバイス上で動作します。</string>
     <string name="deck_about_notices">ソースとライセンス表示</string>

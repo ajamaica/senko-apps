@@ -1240,14 +1240,10 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **Use for:** the chrome around a document editor's content (Docs, Sheets, Slides): the bars, headers, tabs and
   tools. The page, grid and slides stay the editor's own. All in `SenkoEditorChrome.kt`; sizes in
   `SenkoEditorMetrics` (tool 44, field 44, tool row 52, stacked label line 13).
-- **Editor header and title:** `SenkoEditorHeader(leading) { actions }`, the close button at the start and
-  `SenkoIconButton`s at the end, 4 from the edges, no fill of its own. `SenkoEditorTitle(title, state,
-  stateIsError, clickLabel, tag, app) { rename }` wraps `SenkoDocumentHeading` in a rename target at least
-  48 tall. Centre the filename in `headline` above the app glyph, name and save state in `caption`.
-  Use `error` for a failed save. At large sizes allow two title lines and put the state on its own line.
-  Sheets uses the heading alone when the name has no action. The Docs, Sheets and Slides editors take their bars
-  from the [Office app shell](#office-app-shell); there the title is a button that opens the Document menu and does
-  not rename.
+- **Title:** `SenkoEditorTitleButton(app, title, state, onClick)`, the title in an app shell's bar: the name in
+  `headline` with a small chevron, the save state under it in `caption` (`error` for a failed save), at least 48 tall. A
+  tap opens the shell's menu, where the name is changed. The bar around it is the
+  [Office app shell](#office-app-shell)'s or the studio one's.
 - **Keyboard bar:** `SenkoKeyboardBar(toolsTag, trailing) { tools }`, 12 sides and 6 top and bottom; the tools
   scroll sideways in their own row and `trailing` (Ask Senko) stays at the end. In the Office app shell the app
   supplies `tools` and the shell owns `trailing`.
@@ -1565,7 +1561,8 @@ counted as a second place, and Ask Senko stays in the context menus. Docs' Find 
 The shell owns these (`OfficeShellRules`, `ShellRail`); an editor only reports its state, except where a rule says
 otherwise.
 
-- The dock hides while the app reports text editing and while Ask Senko is open. Each app passes one `isEditingText`
+- The dock hides while the app reports text editing and while Ask Senko is open. Under Ask Senko's sheet it keeps its room
+  on Android (`Modifier.holdsPlace`), so the canvas doesn't move. Each app passes one `isEditingText`
   value (Docs page focus; Sheets cell or formula editing; Slides text editing, the notes field included; in each, a
   focused find field). The rule is editing state, not keyboard frames.
 - When editing starts, the shell closes the tool panel's sheet, as it would share the screen with the keyboard; the 320
@@ -1627,9 +1624,9 @@ never a Material default in its place.
 | Find bar | `SenkoFindBar` | `SenkoFindBar` |
 | Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardBarContent` with `ShellKeyboardClusterView` in a UIKit input accessory | `SenkoKeyboardBar` |
 
-**Android** has the same zones and the same command homes. Sheets and Docs are on its `OfficeShell`; Slides follows. It
+**Android** has the same zones and the same command homes, with Sheets, Docs and Slides on its `OfficeShell`. It
 has no side rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them
-inside it. The editor passes the form it is in (`OfficeShellRules.form`), its tool groups as `OfficeTools`, Ask Senko's
+inside it. On a hinge Slides' second pane shows the tool panel at all times, so that panel has no close button. The editor passes the form it is in (`OfficeShellRules.form`), its tool groups as `OfficeTools`, Ask Senko's
 panel in `over`, and in `beside` the padding that keeps the editor clear of that panel where it is a side column.
 
 #### How to put an editor on the shell
@@ -1661,7 +1658,8 @@ panel in `over`, and in `beside` the padding that keeps the editor clear of that
 10. Check the three layouts (phone, folded, wide) on iOS, with the keyboard up and Ask Senko open, at the largest text
     size and in right-to-left, and compare them with the gallery's shell states.
 
-The style check (`office-shell`) refuses `sideRailActions`, `ToolbarItem` and `SenkoToolDock` in an editor's files. A
+The style check (`office-shell`) refuses `sideRailActions`, `ToolbarItem` and `SenkoToolDock` in an editor's files, and on
+Android `SenkoNavigationBar`, `SenkoEditorTitleButton`, `SenkoToolDock` and the Material app bars. A
 sheet of the editor's own keeps its navigation bar's buttons with a marker that says so.
 
 #### Known limitations of the shell
@@ -2350,7 +2348,8 @@ on-token values included, so write `SenkoIconSize.*`; an iOS
 `.senkoFit(_:)`), `motion` (a raw duration, curve or spring in an animation call, or a hand-written press scale; use the
 `SenkoMotion` tokens and the micro-animation helpers), `office-shell` (iOS: `.sideRailActions(`, `ToolbarItem(`,
 `ToolbarItemGroup(` or `SenkoToolDock(` under `src/ios/Office/` or `src/ios/Decks/UI/`, outside the shell itself and the
-documents list in `src/ios/Office/UI/`), `circle-press` (iOS: a `Button` whose label holds a `SenkoCircleLabel` and whose
+documents list in `src/ios/Office/UI/`; Android: `SenkoNavigationBar(`, `SenkoEditorTitleButton(`, `SenkoToolDock(` or a
+Material app bar under `office/` or `decks/`, outside `office/shell/` and `office/ui/`), `circle-press` (iOS: a `Button` whose label holds a `SenkoCircleLabel` and whose
 own style is `.plain`; use `.buttonStyle(.senkoCircle)`, or `SenkoCircleButton`. A style set on a container around the
 button or given through a helper, a ternary or a variable, `PlainButtonStyle.plain`, a qualified `SwiftUI.Button`, and a
 label built by a helper are not seen), `studio-shell` (iOS: `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(`,

@@ -1745,17 +1745,6 @@ class StyleComponentTest {
         compose.runOnIdle { assertTrue(opened) }
     }
 
-    @Test fun editorIdentityKeepsSaveStatusAndRename() {
-        var renamed = false
-        themed {
-            SenkoEditorTitle("Budget", "Not saved", true, "Rename", "editor", app = SenkoEditorApp.Slides) { renamed = true }
-        }
-        compose.onNodeWithText(compose.activity.getString(SenkoEditorApp.Slides.label), useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Not saved", useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag("editor").performClick()
-        compose.runOnIdle { assertTrue(renamed) }
-    }
-
     @Test fun actionTileKeepsItsHeightAndSaysWhyItIsOff() {
         themed { SenkoActionTile("Share", Icons.Outlined.Add, {}, Modifier.width(80.dp).testTag("tile"), enabled = false, note = "Add a clip") }
         compose.onNodeWithTag("tile").assertHeightIsEqualTo(62.dp).assertIsNotEnabled()

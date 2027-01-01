@@ -18,20 +18,16 @@
     <string name="deck_play">播放</string>
     <string name="deck_play_current">从当前幻灯片播放</string>
     <string name="deck_play_start">从头播放</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">图片</string>
-    <string name="deck_share_more_formats">更多格式</string>
     <string name="deck_text_outline">文本大纲</string>
     <string name="deck_export_options">导出选项和打印…</string>
-    <string name="deck_info">演示文稿信息</string>
     <string name="deck_view">视图</string>
     <string name="deck_format">格式</string>
     <string name="deck_slide_show">幻灯片放映</string>
     <string name="deck_rehearse">排练计时</string>
     <string name="deck_delete_title">要删除演示文稿吗？</string>
     <string name="deck_delete_message">此演示文稿将从“文档”中删除。</string>
-    <string name="deck_saved">已保存</string>
     <string name="deck_saving">正在保存…</string>
     <string name="deck_unavailable_title">此演示文稿不可用</string>
     <string name="deck_unavailable_message">它可能已在“文档”中被删除或重命名。</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">上移</string>
     <string name="deck_move_down">下移</string>
     <string name="deck_delete_slide_menu">删除幻灯片</string>
-    <string name="deck_rename_title">重命名演示文稿</string>
     <string name="deck_share_potx">PowerPoint 模板 (.potx)</string>
     <string name="deck_share_ppsx">PowerPoint 放映文件 (.ppsx)</string>
     <string name="deck_share_deckcraft">Slides 文件 (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">动作路径</string>
     <string name="deck_gallery_empty">无项目</string>
     <string name="deck_moretools_find">查找工具</string>
-    <string name="deck_moretools_menu">更多工具…</string>
     <string name="deck_picture_menu">图片…</string>
     <string name="deck_audio_menu">音频…</string>
     <string name="deck_video_menu">视频…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">复制偏移：%1$d 磅</string>
     <string name="deck_prefs_undo_history">撤销历史记录：%1$d</string>
     <string name="deck_prefs_note">每次编辑都会保存在此设备上。界面大小跟随设备设置，主题跟随 Senko 的“外观”设置。</string>
-    <string name="deck_about">关于幻灯片</string>
     <string name="deck_about_title">Senko 幻灯片</string>
     <string name="deck_about_powered">由 DeckCraft 0.20.0 提供支持。演示文稿和编辑均在此设备上运行。</string>
     <string name="deck_about_notices">源代码和许可声明</string>

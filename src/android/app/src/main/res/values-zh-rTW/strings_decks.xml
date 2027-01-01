@@ -18,20 +18,16 @@
     <string name="deck_play">播放</string>
     <string name="deck_play_current">從目前投影片播放</string>
     <string name="deck_play_start">從頭播放</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">圖片</string>
-    <string name="deck_share_more_formats">更多格式</string>
     <string name="deck_text_outline">文字大綱</string>
     <string name="deck_export_options">匯出選項與列印…</string>
-    <string name="deck_info">簡報資訊</string>
     <string name="deck_view">檢視</string>
     <string name="deck_format">格式</string>
     <string name="deck_slide_show">投影片放映</string>
     <string name="deck_rehearse">排練計時</string>
     <string name="deck_delete_title">要刪除簡報嗎？</string>
     <string name="deck_delete_message">此簡報將從「文件」中刪除。</string>
-    <string name="deck_saved">已保存</string>
     <string name="deck_saving">正在儲存…</string>
     <string name="deck_unavailable_title">此簡報無法使用</string>
     <string name="deck_unavailable_message">它可能已在「文件」中被刪除或重新命名。</string>
@@ -48,7 +44,6 @@
     <string name="deck_move_up">上移</string>
     <string name="deck_move_down">下移</string>
     <string name="deck_delete_slide_menu">刪除投影片</string>
-    <string name="deck_rename_title">重新命名簡報</string>
     <string name="deck_share_potx">PowerPoint 範本 (.potx)</string>
     <string name="deck_share_ppsx">PowerPoint 播放檔 (.ppsx)</string>
     <string name="deck_share_deckcraft">Slides 檔案 (.deckcraft)</string>
@@ -226,7 +221,6 @@
     <string name="deck_section_motionpath">移動路徑</string>
     <string name="deck_gallery_empty">沒有項目</string>
     <string name="deck_moretools_find">尋找工具</string>
-    <string name="deck_moretools_menu">更多工具…</string>
     <string name="deck_picture_menu">圖片…</string>
     <string name="deck_audio_menu">音訊…</string>
     <string name="deck_video_menu">視訊…</string>
@@ -400,7 +394,6 @@
     <string name="deck_prefs_duplicate_offset">複製位移：%1$d 點</string>
     <string name="deck_prefs_undo_history">還原記錄：%1$d</string>
     <string name="deck_prefs_note">每次編輯都會儲存在此裝置上。介面大小會跟隨裝置設定，主題則跟隨 Senko 的「外觀」設定。</string>
-    <string name="deck_about">關於投影片</string>
     <string name="deck_about_title">Senko 投影片</string>
     <string name="deck_about_powered">由 DeckCraft 0.20.0 提供技術支援。簡報與編輯皆在此裝置上執行。</string>
     <string name="deck_about_notices">原始碼與授權聲明</string>

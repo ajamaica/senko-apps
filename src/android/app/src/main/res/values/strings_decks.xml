@@ -19,20 +19,16 @@
     <string name="deck_play">Play</string>
     <string name="deck_play_current">Play from Current Slide</string>
     <string name="deck_play_start">Play from Start</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">Images</string>
-    <string name="deck_share_more_formats">More Formats</string>
     <string name="deck_text_outline">Text Outline</string>
     <string name="deck_export_options">Export Options and Print…</string>
-    <string name="deck_info">Presentation Info</string>
     <string name="deck_view">View</string>
     <string name="deck_format">Format</string>
     <string name="deck_slide_show">Slide Show</string>
     <string name="deck_rehearse">Rehearse Timings</string>
     <string name="deck_delete_title">Delete Presentation?</string>
     <string name="deck_delete_message">This presentation will be deleted from Documents.</string>
-    <string name="deck_saved">Saved</string>
     <string name="deck_saving">Saving…</string>
     <string name="deck_unavailable_title">This presentation isn\'t available</string>
     <string name="deck_unavailable_message">It may have been deleted or renamed in Documents.</string>
@@ -49,7 +45,6 @@
     <string name="deck_move_up">Move Up</string>
     <string name="deck_move_down">Move Down</string>
     <string name="deck_delete_slide_menu">Delete Slide</string>
-    <string name="deck_rename_title">Rename Presentation</string>
     <string name="deck_share_potx">PowerPoint Template (.potx)</string>
     <string name="deck_share_ppsx">PowerPoint Show (.ppsx)</string>
     <string name="deck_share_deckcraft">Slides File (.deckcraft)</string>
@@ -227,7 +222,6 @@
     <string name="deck_section_motionpath">Motion Paths</string>
     <string name="deck_gallery_empty">No items</string>
     <string name="deck_moretools_find">Find a tool</string>
-    <string name="deck_moretools_menu">More Tools…</string>
     <string name="deck_picture_menu">Picture…</string>
     <string name="deck_audio_menu">Audio…</string>
     <string name="deck_video_menu">Video…</string>
@@ -409,7 +403,6 @@
     <string name="deck_prefs_duplicate_offset">Duplicate offset: %1$d pt</string>
     <string name="deck_prefs_undo_history">Undo history: %1$d</string>
     <string name="deck_prefs_note">Each edit saves on this device. Interface size follows your device settings; the theme follows Senko\'s Appearance setting.</string>
-    <string name="deck_about">About Slides</string>
     <string name="deck_about_title">Senko Slides</string>
     <string name="deck_about_powered">Powered by DeckCraft 0.20.0. Presentations and editing run on this device.</string>
     <string name="deck_about_notices">Source and license notices</string>

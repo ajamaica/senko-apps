@@ -9,7 +9,6 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.res.stringResource
 import com.usesenko.app.R
@@ -33,8 +32,6 @@ import com.usesenko.app.decks.office.SlideSelectionFormat
 import com.usesenko.app.decks.office.SlidesCanvasMenu
 import com.usesenko.app.decks.office.SlidesCanvasTools
 import com.usesenko.app.decks.office.SlidesPathRow
-import com.usesenko.app.decks.office.SlidesPathRowPlaceholder
-import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
@@ -42,14 +39,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.*
 import org.json.JSONArray
-import org.json.JSONObject
 import com.usesenko.app.ui.direction.physicalPosition
+import com.usesenko.app.ui.theme.SenkoSpace
 
 @Composable
-internal fun DeckCanvas(model: DeckModel, modifier: Modifier, onTouch: () -> Unit = {}) {
-    var zoom by rememberSaveable { mutableFloatStateOf(1f) }
-    var panX by rememberSaveable { mutableFloatStateOf(0f) }
-    var panY by rememberSaveable { mutableFloatStateOf(0f) }
+internal fun DeckCanvas(model: DeckModel, modifier: Modifier, viewport: SlideViewport = rememberSlideViewport(), onTouch: () -> Unit = {}) {
+    var zoom by viewport::zoom
+    var panX by viewport::panX
+    var panY by viewport::panY
     var points by remember { mutableStateOf(emptyList<Offset>()) }
     // The object menu's anchor (slide-box pixels) and whether the press left an object selected; this canvas's presses.
     var menu by remember { mutableStateOf<CanvasMenu?>(null) }
@@ -70,16 +67,9 @@ internal fun DeckCanvas(model: DeckModel, modifier: Modifier, onTouch: () -> Uni
     val touch by rememberUpdatedState(onTouch)
     val bytes = model.gesturePreview ?: model.preview
     val bitmap = remember(bytes) { bytes?.let { BitmapFactory.decodeByteArray(it,0,it.size)?.asImageBitmap() } }
-    // The floating control's measured size (with the path row while it shows or is reserved), so the fitted slide keeps
-    // clear of it: the band rule (SlideCanvas.toolsBand).
-    var tools by remember { mutableStateOf(androidx.compose.ui.geometry.Size(236f, 50f)) }
     val drawingPath = model.state.optJSONObject("canvas")?.optBoolean("drawingFreeform") == true
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val area = androidx.compose.ui.geometry.Size(maxWidth.value, maxHeight.value)
-        val band = if (bitmap == null || !model.opened) 0f else SlideCanvas.toolsBand(area, bitmap.width.toFloat() / bitmap.height, tools)
-        // Centred below the band, inside its 16 dp margin: the slide box's own coordinates (selectAt, strokes, the menu's
-        // anchor) don't change with it.
-        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().padding(top = band.dp).padding(16.dp),contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().padding(SenkoSpace.s16), contentAlignment = Alignment.Center) {
             if(bitmap != null) {
                 val aspect = bitmap.width.toFloat()/bitmap.height
                 val width = minOf(maxWidth,maxHeight*aspect)*zoom
@@ -283,16 +273,9 @@ internal fun DeckCanvas(model: DeckModel, modifier: Modifier, onTouch: () -> Uni
             } else Text(stringResource(R.string.deck_canvas_empty))
         }
         if (model.opened) {
-            val density = LocalDensity.current
-            Column(Modifier.align(Alignment.TopEnd).padding(SlideCanvas.TOOLS_INSET.dp)
-                .onSizeChanged { size -> with(density) { tools = androidx.compose.ui.geometry.Size(size.width.toDp().value, size.height.toDp().value) } },
-                horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SlidesCanvasTools(model, zoom, onZoom = { step ->
-                    zoom = SlideCanvas.zoom(step, zoom.toDouble()).toFloat()
-                    if (step == SlideCanvas.Zoom.FIT) { panX = 0f; panY = 0f }
-                })
+            Column(Modifier.align(Alignment.TopEnd).padding(SenkoSpace.s12), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+                SlidesCanvasTools(model)
                 if (drawingPath) SlidesPathRow(model)
-                else if (SlideCanvas.reservesPathRow(SlideCanvas.tool(model.touchTool))) SlidesPathRowPlaceholder(model)
             }
         }
     }

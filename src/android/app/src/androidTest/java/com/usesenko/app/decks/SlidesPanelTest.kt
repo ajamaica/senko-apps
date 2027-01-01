@@ -35,12 +35,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.decks.office.LocalSlidesRouter
 import com.usesenko.app.decks.office.SlideGallery
 import com.usesenko.app.decks.office.SlideRibbon
-import com.usesenko.app.decks.office.SlidesFormatPanel
-import com.usesenko.app.decks.office.SlidesFormatSheet
 import com.usesenko.app.decks.office.SlidesFormatTab
-import com.usesenko.app.decks.office.SlidesInsertGrid
+import com.usesenko.app.decks.office.SlidesPanel
 import com.usesenko.app.decks.office.SlidesRouter
 import com.usesenko.app.decks.office.SlidesWords
+import com.usesenko.app.decks.office.formatTabs
 import com.usesenko.app.decks.office.slidesFormatPalette
 import com.usesenko.app.decks.office.slidesTabsFit
 import com.usesenko.app.office.editor.LocalOfficeFormatPalette
@@ -60,13 +59,13 @@ import org.junit.runner.RunWith
 import java.util.Collections
 
 /**
- * The Aa panel's tabs follow the selection, Bold runs, a lost tab falls back, the tabs wrap at the largest text size
- * and the fit follows the shared Tabs; the + grid has every insert, closes only once an insert succeeded and hands off
- * only after it has gone; the Aa sheet closes before every hand-off (form, More Tools, importer, the editors).
- * iOS twin: SlidesFormatSheetTests.
+ * Slides' tool panel: Format's tabs follow the selection, Bold runs, a lost tab falls back, the tabs wrap at the largest text
+ * size and the fit follows the shared tabs; Insert has every insert, closes only once an insert succeeded and hands off only
+ * after it has gone; a panel over the canvas closes before every hand-off (form, More Tools, importer, the editors).
+ * iOS twin: SlidesPanelTests.
  */
 @RunWith(AndroidJUnit4::class)
-class SlidesFormatSheetTest {
+class SlidesPanelTest {
     @get:Rule val rule = createComposeRule()
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as android.app.Application
     private val model get() = DeckModel.get(app)
@@ -103,23 +102,25 @@ class SlidesFormatSheetTest {
 
     @Test fun tabsFollowTheSelectionAndBoldRuns() {
         var tab by mutableStateOf(SlidesFormatTab.TEXT)
-        rule.setContent { SenkoTheme(darkTheme = false) { SlidesFormatPanel(model, tab, { tab = it }, {}) } }
+        var group by mutableStateOf(SlidesGroup.FORMAT)
+        rule.setContent { SenkoTheme(darkTheme = false) { SlidesPanel(model, group, tab, { tab = it }, null) } }
         rule.waitForIdle()
-        assertEquals("nothing selected: the first of Slide · Design · Animate", SlidesFormatTab.SLIDE, tab)
-        listOf(SlidesFormatTab.SLIDE, SlidesFormatTab.DESIGN, SlidesFormatTab.ANIMATE).forEach { rule.onNodeWithTag(it.testTag).assertExists() }
-        listOf(SlidesFormatTab.TEXT, SlidesFormatTab.SHAPE, SlidesFormatTab.ARRANGE).forEach { rule.onNodeWithTag(it.testTag).assertDoesNotExist() }
-        listOf("slides.format.panel", "slides.format.undo", "slides.format.redo", "slides.format.close", "slides.format.newslide", "slides.format.moretools").forEach { rule.onNodeWithTag(it).assertExists() }
+        // Nothing selected: the slide's own tools, with no tabs; Design and Animate are the panel's other groups.
+        SlidesFormatTab.entries.forEach { rule.onNodeWithTag(it.testTag).assertDoesNotExist() }
+        listOf("slides.format.newslide", "slides.format.moretools").forEach { rule.onNodeWithTag(it).assertExists() }
+        rule.runOnUiThread { group = SlidesGroup.DESIGN }
+        rule.onNodeWithTag("slides.format.theme").assertExists()
+        rule.runOnUiThread { group = SlidesGroup.FORMAT }
         insertTextBox()
         rule.runOnUiThread { tab = SlidesFormatTab.TEXT }
         rule.onNodeWithTag(SlidesFormatTab.TEXT.testTag).assertIsSelected()
         rule.onNodeWithTag("slides.format.bold").performClick()
         settle()
         assertTrue(model.selectionFormat.bold)
-        // Review Focus 1: Shape open, the selection goes: the new first tab.
+        // Review Focus 1: Shape open, the selection goes: the slide's tools again.
         rule.runOnUiThread { tab = SlidesFormatTab.SHAPE; model.command("edit.deselect") }
         settle()
-        rule.waitForIdle()
-        assertEquals(SlidesFormatTab.SLIDE, tab)
+        rule.onNodeWithTag("slides.format.newslide").assertExists()
     }
 
     /** The text's line is as wide as its word (an ellipsis lays it out narrower than its intrinsic width). */
@@ -135,7 +136,7 @@ class SlidesFormatSheetTest {
     /** Every tab of the selection is on screen with its word whole (never ellipsized, never scrolled away). */
     private fun assertTabsWhole() {
         rule.waitForIdle()
-        for (tab in model.selectionFormat.phoneTabs) {
+        for (tab in model.selectionFormat.formatTabs) {
             rule.onNodeWithTag(tab.testTag).assertIsDisplayed()
             val word = app.getString(SlidesWords.phoneTab(tab))
             assertTrue("$word is cut", whole(wordIn(word, tab.testTag)))
@@ -146,11 +147,10 @@ class SlidesFormatSheetTest {
         rule.setContent {
             SenkoTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
-                    Box(Modifier.requiredWidth(260.dp)) { SlidesFormatPanel(model, SlidesFormatTab.TEXT, {}, {}) }
+                    Box(Modifier.requiredWidth(260.dp)) { SlidesPanel(model, SlidesGroup.FORMAT, SlidesFormatTab.TEXT, {}, null) }
                 }
             }
         }
-        assertTabsWhole()   // Slide · Design · Animate
         insertTextBox()
         assertTabsWhole()   // Text · Shape · Arrange
         // Wrapped onto more lines: TalkBack hears the real rows.
@@ -161,7 +161,7 @@ class SlidesFormatSheetTest {
 
     /** S4 critique #6: on a phone-wide panel, Duplicate · Hide Slide · Delete share one line, as iOS (Delete no longer wraps). */
     @Test fun theSlideRowKeepsDeleteBesideHideSlide() {
-        rule.setContent { SenkoTheme(darkTheme = false) { Box(Modifier.requiredWidth(393.dp)) { SlidesFormatPanel(model, SlidesFormatTab.SLIDE, {}, {}) } } }
+        rule.setContent { SenkoTheme(darkTheme = false) { Box(Modifier.requiredWidth(393.dp)) { SlidesPanel(model, SlidesGroup.FORMAT, SlidesFormatTab.SLIDE, {}, null) } } }
         rule.waitForIdle()
         val duplicate = rule.onNodeWithTag("slides.format.duplicateslide").getUnclippedBoundsInRoot()
         val hide = rule.onNodeWithTag("slides.format.hideslide").getUnclippedBoundsInRoot()
@@ -172,18 +172,9 @@ class SlidesFormatSheetTest {
         assertTrue("Hide Slide fits between them", delete.right <= 393.dp)
     }
 
-    @Test fun tabsSitBesideTheButtonsWhenTheyFit() {
-        rule.setContent { SenkoTheme(darkTheme = false) { Box(Modifier.requiredWidth(480.dp)) { SlidesFormatPanel(model, SlidesFormatTab.SLIDE, {}, {}) } } }
-        assertTabsWhole()
-        val tab = rule.onNodeWithTag(SlidesFormatTab.SLIDE.testTag).getUnclippedBoundsInRoot()
-        val undo = rule.onNodeWithTag("slides.format.undo").getUnclippedBoundsInRoot()
-        assertTrue("one header line", tab.top < undo.bottom && undo.top < tab.bottom)
-        assertTrue("tabs first", tab.right <= undo.left)
-    }
-
     /**
      * slidesTabsFit mirrors the shared Tabs' private geometry: at its threshold the shared Tabs show every word whole,
-     * and 4 dp narrower they cut one. Fails if SenkoPanelTabs' weights, dividers or padding drift. Every Aa tab set, at 1× and 2×.
+     * and 4 dp narrower they cut one. Fails if SenkoPanelTabs' weights, dividers or padding drift. Every tab set, at 1× and 2×.
      */
     @Test fun tabsFitFollowsTheSharedTabs() {
         val sets = listOf(
@@ -229,10 +220,10 @@ class SlidesFormatSheetTest {
     }
 
     @Test fun insertGridHasEveryInsert() {
-        rule.setContent { SenkoTheme(darkTheme = false) { SlidesInsertGrid(model) {} } }
+        rule.setContent { SenkoTheme(darkTheme = false) { SlidesPanel(model, SlidesGroup.INSERT, SlidesFormatTab.TEXT, {}, {}) } }
         rule.onNodeWithTag("slides.insert").assertExists()
         SlideRibbon.INSERT_GRID.forEach {
-            rule.onNodeWithTag("slides.insert.grid").performScrollToNode(hasTestTag("slides.insert.${it.tag}"))
+            rule.onNodeWithTag("slides.insert").performScrollToNode(hasTestTag("slides.insert.${it.tag}"))
             rule.onNodeWithTag("slides.insert.${it.tag}").assertExists()
         }
     }
@@ -240,18 +231,18 @@ class SlidesFormatSheetTest {
     private fun showGrid() {
         rule.setContent {
             SenkoTheme(darkTheme = false) {
-                CompositionLocalProvider(LocalSlidesRouter provides recorder) { SlidesInsertGrid(model) { events += "dismiss" } }
+                CompositionLocalProvider(LocalSlidesRouter provides recorder) { SlidesPanel(model, SlidesGroup.INSERT, SlidesFormatTab.TEXT, {}, { events += "dismiss" }) }
             }
         }
     }
 
     @Test fun insertGridHandsOffAfterItHasGone() {
         showGrid()
-        rule.onNodeWithTag("slides.insert.grid").performScrollToNode(hasTestTag("slides.insert.moretools"))
+        rule.onNodeWithTag("slides.insert").performScrollToNode(hasTestTag("slides.insert.moretools"))
         rule.onNodeWithTag("slides.insert.moretools").performClick()
         rule.waitUntil(5_000) { events.size >= 2 }
         rule.waitForIdle()
-        assertEquals("the grid goes first, then More Tools reaches the screen; one close", listOf("dismiss", "moreTools:Insert"), events.toList())
+        assertEquals("Insert goes first, then More Tools reaches the screen; one close", listOf("dismiss", "moreTools:Insert"), events.toList())
     }
 
     @Test fun insertGridClosesOnceTheInsertRan() {
@@ -263,7 +254,7 @@ class SlidesFormatSheetTest {
         assertTrue("the new text box is selected", SlidesFormatTab.TEXT in model.selectionFormat.phoneTabs)
     }
 
-    /** A form tool whose catalog entry has no fields runs at once; when that run fails the grid stays open. */
+    /** A form tool whose catalog entry has no fields runs at once; when that run fails Insert stays open. */
     @Test fun aFailedInsertLeavesTheGridOpen() {
         rule.runOnUiThread {
             val catalog = JSONObject(model.catalog.toString())
@@ -276,21 +267,21 @@ class SlidesFormatSheetTest {
             model.catalog = catalog
         }
         showGrid()
-        rule.onNodeWithTag("slides.insert.grid").performScrollToNode(hasTestTag("slides.insert.symbol"))
+        rule.onNodeWithTag("slides.insert").performScrollToNode(hasTestTag("slides.insert.symbol"))
         rule.onNodeWithTag("slides.insert.symbol").performClick()
         settle()
         rule.waitForIdle()
         assertNotNull("the run failed", model.error)
-        assertEquals("nothing closed the grid", emptyList<String>(), events.toList())
+        assertEquals("nothing closed Insert", emptyList<String>(), events.toList())
         rule.onNodeWithTag("slides.insert.symbol").assertIsDisplayed()
     }
 
-    /** The Aa sheet with the recorder behind it; [dismissed] records the editors' state when the sheet went. */
+    /** The panel over the canvas with the recorder behind it; [dismissed] records the editors' state when the sheet went. */
     private fun showSheet(tab: SlidesFormatTab) {
         rule.setContent {
             SenkoTheme(darkTheme = false) {
                 CompositionLocalProvider(LocalSlidesRouter provides recorder) {
-                    SlidesFormatSheet(model, tab, {}) { events += "dismiss(text=${model.textEditing},table=${model.tableEditing})" }
+                    SlidesPanel(model, SlidesGroup.FORMAT, tab, {}, { events += "dismiss(text=${model.textEditing},table=${model.tableEditing})" })
                 }
             }
         }
@@ -352,23 +343,23 @@ class SlidesFormatSheetTest {
         rule.waitForIdle()
     }
 
-    /** Review N1 (iOS parity): a gallery pick in the Aa sheet keeps it open for more formatting; nothing dismisses it. */
+    /** Review N1 (iOS parity): a gallery pick in the panel keeps it open for more formatting; nothing dismisses it. */
     @Test fun galleryPicksKeepTheSheetOpen() {
-        var tab by mutableStateOf(SlidesFormatTab.SLIDE)
+        var group by mutableStateOf(SlidesGroup.FORMAT)
         rule.setContent {
             SenkoTheme(darkTheme = false) {
-                CompositionLocalProvider(LocalSlidesRouter provides recorder) { SlidesFormatSheet(model, tab, { tab = it }) { events += "dismiss" } }
+                CompositionLocalProvider(LocalSlidesRouter provides recorder) { SlidesPanel(model, group, SlidesFormatTab.SLIDE, {}, { events += "dismiss" }) }
             }
         }
         val slides = slideCount()
         pickFirst("slides.format.newslide", SlideGallery.NEW_SLIDE)
         assertEquals("New Slide ran", slides + 1, slideCount())
-        rule.runOnUiThread { tab = SlidesFormatTab.DESIGN }
+        rule.runOnUiThread { group = SlidesGroup.DESIGN }
         val revision = model.state.opt("revision")
         pickFirst("slides.format.theme", SlideGallery.THEMES)
         assertTrue("the theme ran", model.state.opt("revision") != revision)
         assertEquals("no close, no dismiss", emptyList<String>(), events.toList())
-        rule.onNodeWithTag(SlidesFormatTab.DESIGN.testTag).assertIsDisplayed()
+        rule.onNodeWithTag("slides.format.theme").assertIsDisplayed()
     }
 
     @Test fun aTableStylePickKeepsTheSheetOpen() {

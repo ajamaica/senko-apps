@@ -340,7 +340,7 @@ object SlideRibbon {
     }
 
     /**
-     * The phone ⋯ menu's Review items (no ribbon on a phone): Find and Replace, then Show Comments, Check Spelling and
+     * The Document menu's Find and its Review section: Find and Replace, then Show Comments, Check Spelling and
      * Check Accessibility (each opening the review dialog on its native query), then Compare. Pinned by ribbon-cases.json
      * `phoneMenu`. iOS twin: SlideRibbon.phoneMenu.
      */

@@ -1,31 +1,14 @@
 package com.usesenko.app.decks.office
 
-import com.usesenko.app.ui.components.SenkoMark
-import com.usesenko.app.ui.theme.SenkoControl
-import com.usesenko.app.ui.theme.SenkoIconSize
-import com.usesenko.app.ui.theme.SenkoOpacity
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import com.usesenko.app.office.editor.hand
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,7 +28,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.rememberTextMeasurer
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.snapshotFlow
@@ -61,9 +43,6 @@ import com.usesenko.app.office.editor.OfficeRibbonTabs
 import com.usesenko.app.office.editor.RibbonEntry
 import com.usesenko.app.office.editor.TAB_LEAD
 import com.usesenko.app.office.editor.TAB_PADDING
-import com.usesenko.app.ui.editor.panel.AskSenkoWorkingRing
-import com.usesenko.app.ui.editor.panel.askSenkoWorking
-import com.usesenko.app.ui.editor.panel.askSenkoWorkingState
 
 /**
  * The Slides ribbon (spec §4.1–4.2): the shared tabs, in a strip that scrolls (plan ruling 8; each tab keeps its
@@ -75,6 +54,8 @@ import com.usesenko.app.ui.editor.panel.askSenkoWorkingState
 @Composable
 fun SlidesRibbon(
     model: DeckModel, tab: SlideRibbon.Tab, onTab: (SlideRibbon.Tab) -> Unit, modifier: Modifier = Modifier,
+    /** At the tab row's end, on every tab (Ask Senko). */
+    trailing: @Composable () -> Unit = {},
 ) {
     val palette = slidesFormatPalette()
     val format = model.selectionFormat
@@ -126,8 +107,7 @@ fun SlidesRibbon(
     CompositionLocalProvider(LocalOfficeFormatPalette provides palette, LocalContentColor provides palette.ink) {
         Surface(color = palette.surface, modifier = modifier.fillMaxWidth().testTag("slides.ribbon")) {
             Column {
-                // Home's tab row also holds Ask Senko's pill at its end, as Sheets has it (Ask plan ruling 14).
-                Row(Modifier.fillMaxWidth().testTag("slides.ribbon.tabrow"), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(end = SenkoSpace.s8).testTag("slides.ribbon.tabrow"), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).onSizeChanged { viewport = it.width }.horizontalScroll(strip)) {
                         OfficeRibbonTabs(tabs.indexOf(shown), { index ->
                             // Opening a context tab scrolls to the strip's end (LaunchedEffect(shown)), so only one scroll runs.
@@ -135,7 +115,7 @@ fun SlidesRibbon(
                             if (tabs[index] != shown) { tapped = true; onTab(tabs[index]) }
                         }, tabs.map { SlidesWords.tab(it) to it.testTag }, groupTag = "slides.ribbon.tabs")
                     }
-                    if (shown == SlideRibbon.Tab.HOME) AskSenkoPill(model)
+                    trailing()
                 }
                 val group = SlideRibbon.moreToolsGroup(shown, format.kind)
                 val groups = SlideRibbon.groups(shown).map { tools ->
@@ -166,32 +146,5 @@ internal object SlidesTabStrip {
         left < value -> left
         right > value + viewport -> right - viewport
         else -> null
-    }
-}
-
-/**
- * Ask Senko on Home beside the tabs, as Sheets has it (Ask plan ruling 14); the tool row keeps its fits. The Senko mark (never
- * a sparkle) grows with the text, capped; it reads as selected while the card is open (task-7 M5).
- */
-@Composable
-private fun AskSenkoPill(model: DeckModel) {
-    val ember = MaterialTheme.colorScheme.primary
-    val label = stringResource(com.usesenko.app.R.string.deck_ask)
-    val mark = (SenkoIconSize.control * LocalDensity.current.fontScale).coerceAtMost(SenkoIconSize.display)
-    // The panel minimized while Senko works: a ring turns around the mark.
-    val working = askSenkoWorking(model.askPanel)
-    Row(
-        Modifier.padding(end = SenkoSpace.s12).heightIn(min = SenkoControl.hitArea).clip(CircleShape).background(ember.copy(alpha = SenkoOpacity.toneFill))
-            .clickable(enabled = model.opened) { model.openAsk(withSelection = false) }.hand()
-            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = label; selected = model.askOpen }
-            .askSenkoWorkingState(working)
-            .padding(horizontal = SenkoSpace.s12).testTag("slides.ribbon.asksenko"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s6),
-    ) {
-        AskSenkoWorkingRing(working, ringSize = (mark + SenkoSpace.s10).coerceAtMost(SenkoControl.Circle.diameter), color = ember) {
-            SenkoMark(mark, ember)
-        }
-        Text(label, color = ember, style = SenkoType.emphasis(SenkoType.body), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

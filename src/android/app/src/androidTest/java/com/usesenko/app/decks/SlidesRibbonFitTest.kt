@@ -15,6 +15,7 @@ import com.usesenko.app.office.editor.idle
 import com.usesenko.app.office.editor.node
 import com.usesenko.app.office.editor.resetWindow
 import com.usesenko.app.office.editor.shell
+import com.usesenko.app.office.editor.showWhole
 import com.usesenko.app.office.editor.waitFor
 import org.json.JSONObject
 import org.junit.After
@@ -108,6 +109,8 @@ class SlidesRibbonFitTest {
         idle(300)
         for (i in 0 until 12) {
             whollyShown(tab)?.let { return it }
+            // A page can cut a long tab at both of its ends: brought into view, it is whole.
+            showWhole(tab.testTag, strip().second)?.let { return Rect().also(it::getBoundsInScreen) }
             if (!strip().first.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) break
             idle(400)
         }

@@ -1,7 +1,6 @@
 package com.usesenko.app.decks.office
 
 import com.usesenko.app.decks.DeckModel
-import androidx.compose.ui.geometry.Size
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -54,7 +53,6 @@ class SlideCanvasTest {
         for (entry in cases.getJSONArray("pinch").objects()) {
             assertEquals(entry.getDouble("to"), SlideCanvas.pinch(entry.getDouble("start"), entry.getDouble("scale")), 1e-9)
         }
-        assertEquals("slides.canvas.tool.zoom.in", SlideCanvas.Zoom.IN.tag)
     }
 
     /** Review Focus 4 (S4 carry; ruling 16): a pinch keeps the point under the fingers still, with the clamped zoom. */
@@ -218,53 +216,18 @@ class SlideCanvasTest {
         assertEquals(SlideCanvas.Pointer.FINGER, SlideCanvas.pointer(androidx.compose.ui.input.pointer.PointerType.Unknown))
     }
 
-    /** Select's tap and every draw tool end Select Multiple; turning it on chooses Select, turning it off keeps the tool. */
+    /** Draw ▾ lists the six draw tools; Select heads them, as the way back, only while one is on. iOS twin: SlidesCanvasTools.choices. */
+    @Test fun selectHeadsTheDrawListOnlyWhileDrawing() {
+        assertEquals(SlideCanvas.DRAW_TOOLS, SlideCanvas.drawChoices(SlideCanvas.Tool.SELECT))
+        for (tool in SlideCanvas.DRAW_TOOLS) assertEquals(listOf(SlideCanvas.Tool.SELECT) + SlideCanvas.DRAW_TOOLS, SlideCanvas.drawChoices(tool))
+    }
+
+    /** Select and every draw tool end Select Multiple; turning it on chooses Select, turning it off keeps the tool. */
     @Test fun selectMultipleEndsWithSelectOrADrawTool() {
         assertEquals(SlideCanvas.Choice("Select", false), SlideCanvas.choose(SlideCanvas.Tool.SELECT))
         for (tool in SlideCanvas.DRAW_TOOLS) assertEquals(SlideCanvas.Choice(tool.touchTool, false), SlideCanvas.choose(tool))
         assertEquals(SlideCanvas.Choice("Select", true), SlideCanvas.selectMultiple(true, "Pen"))
         assertEquals(SlideCanvas.Choice("Select", false), SlideCanvas.selectMultiple(false, "Select"))
-        assertEquals(listOf(SlideCanvas.Tool.FREEFORM, SlideCanvas.Tool.CURVE), SlideCanvas.Tool.entries.filter { SlideCanvas.reservesPathRow(it) })
-    }
-
-    /**
-     * The band rule (Task 10 parity): at zoom 1 the fitted slide never sits under the floating control (with the path row
-     * while it shows or is reserved). Overlay sizes in dp, near those measured on the emulator: the control alone, with
-     * the path row, and both at the font-scale cap (the row wrapped).
-     */
-    @Test fun theFittedSlideKeepsClearOfTheControl() {
-        val aspect = 16f / 9f
-        val control = Size(236f, 50f)
-        val overlays = listOf(control, Size(340f, 108f), Size(260f, 214f))
-        // A phone in portrait has room above the slide: no band, the slide fills the width.
-        val portrait = Size(360f, 520f)
-        assertEquals(0f, SlideCanvas.toolsBand(portrait, aspect, control), 0f)
-        assertEquals(328f, SlideCanvas.slideFrame(portrait, aspect, control).width, 0.01f)
-        // A phone in landscape: the centred slide would sit under the control, so it fits below the control's band.
-        val landscape = Size(600f, 250f)
-        assertEquals(50f, SlideCanvas.toolsBand(landscape, aspect, control), 0f)
-        val fitted = SlideCanvas.slideFrame(landscape, aspect, control)
-        assertFalse(fitted.overlaps(SlideCanvas.toolsFrame(landscape, control)))
-        assertEquals(50f + 16f, fitted.top, 0.01f)
-        assertEquals(250f - 16f, fitted.bottom, 0.01f)
-        // A wide window's side margin holds the control: no band.
-        assertEquals(0f, SlideCanvas.toolsBand(Size(1400f, 500f), aspect, control), 0f)
-        var banded = 0
-        for (width in 240..1400 step 20) for (height in 200..1000 step 20) for (tools in overlays) {
-            val area = Size(width.toFloat(), height.toFloat())
-            // Too small to hold the overlay and any slide below it.
-            if (height < tools.height + 2 * SlideCanvas.TOOLS_INSET + 2 * SlideCanvas.SLIDE_MARGIN) continue
-            if (width < tools.width + 2 * SlideCanvas.TOOLS_INSET) continue
-            val slide = SlideCanvas.slideFrame(area, aspect, tools)
-            val band = SlideCanvas.toolsBand(area, aspect, tools)
-            if (band > 0) banded++
-            assertFalse("$area $tools: $slide under ${SlideCanvas.toolsFrame(area, tools)}", slide.overlaps(SlideCanvas.toolsFrame(area, tools)))
-            val margin = SlideCanvas.SLIDE_MARGIN - 0.01f
-            assertTrue("$area $tools: $slide inside the margins", slide.left >= margin && slide.right <= width - margin &&
-                slide.top >= band + margin && slide.bottom <= height - margin)
-            assertEquals(aspect, slide.width / slide.height, 0.001f)
-        }
-        assertTrue("the sweep reached banded areas: $banded", banded > 100)
     }
 
     /** The finger trail (DeckCanvas) is drawn only for the ink tools, which get no engine preview; a Select drag shows the

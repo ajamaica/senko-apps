@@ -19,20 +19,16 @@
     <string name="deck_play">تشغيل</string>
     <string name="deck_play_current">التشغيل من الشريحة الحالية</string>
     <string name="deck_play_start">التشغيل من البداية</string>
-    <string name="deck_share_powerpoint">PowerPoint</string>
     <string name="deck_share_pdf">PDF</string>
     <string name="deck_share_images">الصور</string>
-    <string name="deck_share_more_formats">تنسيقات أخرى</string>
     <string name="deck_text_outline">مخطط النص</string>
     <string name="deck_export_options">خيارات التصدير والطباعة…</string>
-    <string name="deck_info">معلومات العرض التقديمي</string>
     <string name="deck_view">عرض</string>
     <string name="deck_format">تنسيق</string>
     <string name="deck_slide_show">عرض الشرائح</string>
     <string name="deck_rehearse">التدريب على التوقيت</string>
     <string name="deck_delete_title">حذف العرض التقديمي؟</string>
     <string name="deck_delete_message">سيتم حذف هذا العرض التقديمي من المستندات.</string>
-    <string name="deck_saved">تم الحفظ</string>
     <string name="deck_saving">جارٍ الحفظ…</string>
     <string name="deck_unavailable_title">هذا العرض التقديمي غير متاح</string>
     <string name="deck_unavailable_message">ربما حُذف أو أُعيدت تسميته في المستندات.</string>
@@ -49,7 +45,6 @@
     <string name="deck_move_up">نقل لأعلى</string>
     <string name="deck_move_down">نقل لأسفل</string>
     <string name="deck_delete_slide_menu">حذف الشريحة</string>
-    <string name="deck_rename_title">إعادة تسمية العرض التقديمي</string>
     <string name="deck_share_potx">قالب PowerPoint (.potx)</string>
     <string name="deck_share_ppsx">عرض PowerPoint (.ppsx)</string>
     <string name="deck_share_deckcraft">ملف الشرائح (.deckcraft)</string>
@@ -227,7 +222,6 @@
     <string name="deck_section_motionpath">مسارات الحركة</string>
     <string name="deck_gallery_empty">لا توجد عناصر</string>
     <string name="deck_moretools_find">البحث عن أداة</string>
-    <string name="deck_moretools_menu">أدوات أخرى…</string>
     <string name="deck_picture_menu">صورة…</string>
     <string name="deck_audio_menu">الصوت…</string>
     <string name="deck_video_menu">فيديو…</string>
@@ -406,7 +400,6 @@
     <string name="deck_prefs_duplicate_offset">إزاحة التكرار: %1$d نقطة</string>
     <string name="deck_prefs_undo_history">سجل التراجع: %1$d</string>
     <string name="deck_prefs_note">يُحفظ كل تعديل على هذا الجهاز. يتبع حجم الواجهة إعدادات جهازك، ويتبع المظهر إعداد المظهر في Senko.</string>
-    <string name="deck_about">حول الشرائح</string>
     <string name="deck_about_title">Senko Slides</string>
     <string name="deck_about_powered">مدعوم بواسطة DeckCraft 0.20.0. تعمل العروض التقديمية والتحرير على هذا الجهاز.</string>
     <string name="deck_about_notices">إشعارات المصدر والترخيص</string>
