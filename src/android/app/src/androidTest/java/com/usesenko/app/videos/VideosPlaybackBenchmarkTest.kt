@@ -3,6 +3,7 @@ package com.usesenko.app.videos
 import android.app.Application
 import android.os.SystemClock
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -10,6 +11,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -18,13 +26,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.UUID
-import kotlin.math.PI
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
  * The V1 playback gate: a light project starts playing within 1 s of Play. The project is a
@@ -123,10 +124,10 @@ class VideosPlaybackBenchmarkTest {
             compose.setContent {
                 if (filmstrips) {
                     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth()) {
-                        Monitor(model, Modifier.fillMaxWidth(), 240.dp)
+                        Monitor(model, Modifier.fillMaxWidth().height(240.dp))
                         Timeline(model, scrollsTracks = true)
                     }
-                } else Monitor(model, Modifier.fillMaxWidth(), 240.dp)
+                } else Monitor(model, Modifier.fillMaxWidth().height(240.dp))
             }
             if (!immediately) compose.waitForIdle()
             var tiles = 0; var unread = 0; var queuedAtPlay = 0

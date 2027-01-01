@@ -1,52 +1,43 @@
 package com.usesenko.app.videos
 
-import com.usesenko.app.ui.components.SenkoField
-import com.usesenko.app.ui.components.SenkoFootnote
-import com.usesenko.app.ui.components.SenkoSectionEmpty
-import com.usesenko.app.ui.theme.LocalSenkoPalette
-import com.usesenko.app.ui.theme.SenkoRadius
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
-import kotlin.math.roundToInt
-import androidx.compose.ui.semantics.traversalIndex
-import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
-import androidx.activity.compose.BackHandler
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
-import com.usesenko.app.ui.editor.EditorPanelHeader
+import com.usesenko.app.ui.components.SenkoField
+import com.usesenko.app.ui.components.SenkoFootnote
+import com.usesenko.app.ui.components.SenkoSectionEmpty
+import com.usesenko.app.ui.direction.physicalPosition
 import com.usesenko.app.ui.editor.EditorPrimaryAction
 import com.usesenko.app.ui.editor.EditorTextAction
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoSpace
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
-import com.usesenko.app.ui.direction.physicalPosition
-import com.usesenko.app.ui.theme.SenkoIconSize
 
 // The Videos tool forms. From the editor: the curated forms (VideoCommandLabels) and the custom ones for trim and move,
 // effect controls, masks and the mixer, in the one control language (VideoControls.kt). From All editing commands
@@ -144,13 +135,12 @@ internal fun canonicalJson(value: Any?): String = when (value) {
     val creates = id in listOf("file.newColorMatte", "graphics.newText")
     val targetsClip = model.selected != null && !creates && fields.any { it.optString("name") in listOf("clip", "clips") }
     val needsChange = !creates && visible.isNotEmpty() && labels.params.values.none { it.choicesFrom == "effects" }
-    val changed = !needsChange || canonicalJson(params) != initial
+    val changed = canonicalJson(params) != initial
     val valid = tool.optBoolean("enabled") && fields.all { it.accepts(params.opt(it.getString("name"))) }
     if (labels.params.values.any { it.choicesFrom == "fonts" }) LaunchedEffect(Unit) { fonts = model.titleFonts() }
     fun set(name: String, value: Any?) { params = JSONObject(params.toString()).apply { if (value == null) remove(name) else put(name, value) } }
 
-    VideoFormScaffold(labels.icon, stringResource(labels.title), stringResource(if (creates) R.string.videos_form_create else R.string.editor_apply),
-        if (creates) Icons.Outlined.Add else Icons.Outlined.Check, valid && changed && !model.busy, { model.runEdit(id, params, onSuccess = dismiss) }, dismiss) {
+    VideoFormScaffold(model, valid && (changed || !needsChange) && !model.busy, changed, { model.runEdit(id, params, onSuccess = dismiss) }) {
         VideoFormSection(header = if (targetsClip) stringResource(R.string.videos_form_applies_to, model.selected!!.mediaName()) else null) {
             visible.forEach { name -> CuratedRow(id, name, labels.params.getValue(name), fields.firstOrNull { it.optString("name") == name }, params, model, fonts, ::set) }
             if (visible.isEmpty()) Text(stringResource(R.string.videos_form_no_settings_needed), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
@@ -240,18 +230,17 @@ private fun curatedRange(label: VideoParamLabel, axis: Int?, model: VideosModel)
 /** The generic form: one control per engine field, optional fields under More options. All editing commands only. */
 @Composable private fun RawForm(tool: JSONObject, model: VideosModel, dismiss: () -> Unit) {
     var params by remember(tool) { mutableStateOf(initialParams(tool, model)) }
+    val initial = remember(tool) { canonicalJson(params) }
     val fields = tool.optJSONArray("fields").objects()
     // The selected clip already fills clip fields, so they are not asked for again.
     val visible = fields.filter { !(model.selected != null && it.getString("name") in listOf("clip", "clips")) }
-    val icon = VideoCommandLabels.table[tool.optString("id")]?.icon ?: Icons.Outlined.Tune
     @Composable fun control(field: JSONObject) {
         ValueControl(field, params.opt(field.getString("name"))) { value ->
             params = JSONObject(params.toString()).apply { if (value == null) remove(field.getString("name")) else put(field.getString("name"), value) }
         }
     }
-    VideoFormScaffold(icon, videoCommandTitle(tool), stringResource(R.string.editor_apply), Icons.Outlined.Check,
-        !model.busy && tool.optBoolean("enabled") && fields.all { it.accepts(params.opt(it.getString("name"))) },
-        { model.runEdit(tool.getString("id"), params, onSuccess = dismiss) }, dismiss) {
+    VideoFormScaffold(model, !model.busy && tool.optBoolean("enabled") && fields.all { it.accepts(params.opt(it.getString("name"))) },
+        canonicalJson(params) != initial, { model.runEdit(tool.getString("id"), params, onSuccess = dismiss) }) {
         val selected = model.selected
         VideoFormSection(header = if (selected != null && fields.any { it.getString("name") in listOf("clip", "clips") }) stringResource(R.string.videos_form_applies_to, selected.mediaName()) else null) {
             visible.filter { !it.optBoolean("optional") }.forEach { control(it) }
@@ -432,9 +421,11 @@ private fun validPath(value: Any?): Boolean {
     val limit = Long.MAX_VALUE / model.ticksPerFrame.coerceAtLeast(1)
     val valid = clips.isNotEmpty() && !locked && tool.optBoolean("enabled") && !model.busy &&
         if (moving) VideoClipQuick.moved(clips, starts).isNotEmpty() else delta != 0L
+    val current = listOf(starts, delta, edge, mode, insert, linked)
+    val loaded = remember { current }
     fun label(param: String) = labels?.params?.get(param)?.label
     @Composable fun options(param: String) = labels?.params?.get(param)?.choices.orEmpty().map { (value, res) -> value to stringResource(res) }
-    VideoFormScaffold(labels?.icon ?: Icons.Outlined.Straighten, stringResource(labels?.title ?: R.string.videos_label_trim), stringResource(R.string.editor_apply), Icons.Outlined.Check, valid, {
+    VideoFormScaffold(model, valid, current != loaded, {
         if (moving) {
             val moves = JSONArray()
             VideoClipQuick.moved(clips, starts).forEach { clip ->
@@ -445,7 +436,7 @@ private fun validPath(value: Any?): Boolean {
         } else clips.firstOrNull()?.let { clip ->
             model.runEdit(id, JSONObject().put("clip", clip.getLong("clip")).put("edge", edge).put("mode", mode).put("delta", delta * model.ticksPerFrame), onSuccess = dismiss)
         }
-    }, dismiss) {
+    }) {
         when {
             clips.isEmpty() -> SenkoFootnote(stringResource(R.string.videos_form_select_clip))
             locked -> SenkoFootnote(stringResource(R.string.videos_form_unlock_track))
@@ -527,11 +518,10 @@ private fun validPath(value: Any?): Boolean {
         tool.showPoints(clip.optLong("clip"), index, owner = generation)
         tool.pointValues = values.filterKeys { it in changed && it in pointIds }
     }
-    VideoFormScaffold(Icons.Outlined.Tune, stringResource(R.string.videos_form_effect_controls), stringResource(R.string.editor_apply), Icons.Outlined.Check,
-        changed.isNotEmpty() && !model.busy && clip != null, {
-            // The changed parameters as one step "Edit <effect>" (VideosModel.applyEffectParams).
-            model.applyEffectParams(values.filterKeys { it in changed }, index, keyframe, onSuccess = dismiss)
-        }, dismiss) {
+    VideoFormScaffold(model, changed.isNotEmpty() && !model.busy && clip != null, changed.isNotEmpty() || keyframe, {
+        // The changed parameters as one step "Edit <effect>" (VideosModel.applyEffectParams).
+        model.applyEffectParams(values.filterKeys { it in changed }, index, keyframe, onSuccess = dismiss)
+    }) {
         if (clip == null || instances.isEmpty()) {
             // An empty state that offers the next step (icon and label) instead of a dead end.
             SenkoSectionEmpty(stringResource(R.string.videos_form_no_effects), message = stringResource(R.string.videos_form_no_effects_detail), icon = Icons.Outlined.Filter,
@@ -610,7 +600,7 @@ private fun validPath(value: Any?): Boolean {
     var feather by remember(selection) { mutableDoubleStateOf(mask?.optDouble("feather", 10.0) ?: 10.0) }
     var opacity by remember(selection) { mutableDoubleStateOf(mask?.optDouble("opacity", 100.0) ?: 100.0) }
     var expansion by remember(selection) { mutableDoubleStateOf(mask?.optDouble("expansion", 0.0) ?: 0.0) }
-    val current = listOf(name, inverted, mode, trackMethod, feather, opacity, expansion)
+    val current = if (creating) listOf(shape, centerX, centerY, width, height) else listOf(name, inverted, mode, trackMethod, feather, opacity, expansion)
     val loaded = remember(selection) { current }
     val valid = clip != null && !model.busy && if (creating) width > 0 && height > 0 else mask != null && current != loaded
     fun label(param: String) = labels?.params?.get(param)
@@ -620,32 +610,31 @@ private fun validPath(value: Any?): Boolean {
         VideoSliderControl(stringResource(l?.label ?: R.string.videos_label_feather), value, (l?.min ?: 0f).toDouble()..(l?.max ?: 100f).toDouble(), l?.step?.toDouble(), l?.unit,
             "videos.form.masks.set.$param", onChange = set)
     }
-    VideoFormScaffold(labels?.icon ?: Icons.Outlined.PanoramaFishEye, stringResource(labels?.title ?: R.string.videos_label_create_mask),
-        stringResource(if (creating) R.string.videos_form_create else R.string.editor_apply), if (creating) Icons.Outlined.Add else Icons.Outlined.Check, valid, {
-            val selected = clip ?: return@VideoFormScaffold
-            if (creating) {
-                // No effect named: the engine masks the clip's Opacity.
-                val params = JSONObject().put("clip", selected.getLong("clip")).put("shape", shape)
-                    .put("center", JSONArray(listOf(centerX, centerY))).put("size", JSONArray(listOf(width, height)))
-                // The engine draws a Bézier only from points: it starts as the box.
-                if (shape == "bezier") {
-                    val x0 = centerX - width / 2; val y0 = centerY - height / 2; val x1 = centerX + width / 2; val y1 = centerY + height / 2
-                    val vertices = JSONArray(listOf(x0 to y0, x1 to y0, x1 to y1, x0 to y1).map { (x, y) ->
-                        JSONObject().put("p", JSONArray(listOf(x, y))).put("in", JSONArray(listOf(0.0, 0.0))).put("out", JSONArray(listOf(0.0, 0.0)))
-                    })
-                    params.put("path", JSONObject().put("closed", true).put("vertices", vertices))
-                }
-                // Then Mask controls on the new mask (the engine selects it), drawn on the preview to shape it there.
-                model.runEdit("masks.add", params, onSuccess = { open("masks.set") })
-            } else if (mask != null) {
-                val params = JSONObject().put("clip", selected.getLong("clip")).put("effect", mask.getInt("effect")).put("mask", mask.getInt("mask"))
-                    .put("inverted", inverted).put("mode", mode).put("feather", feather).put("opacity", opacity).put("expansion", expansion).put("time", model.sequence.optLong("playhead"))
-                if (trackTouched) params.put("trackMethod", trackMethod)
-                // The name is written only when it was edited: a localized "Mask (1)" stays the engine's name.
-                if (name != shownName) params.put("name", name)
-                model.runEdit("masks.set", params, onSuccess = dismiss)
+    VideoFormScaffold(model, valid, current != loaded, {
+        val selected = clip ?: return@VideoFormScaffold
+        if (creating) {
+            // No effect named: the engine masks the clip's Opacity.
+            val params = JSONObject().put("clip", selected.getLong("clip")).put("shape", shape)
+                .put("center", JSONArray(listOf(centerX, centerY))).put("size", JSONArray(listOf(width, height)))
+            // The engine draws a Bézier only from points: it starts as the box.
+            if (shape == "bezier") {
+                val x0 = centerX - width / 2; val y0 = centerY - height / 2; val x1 = centerX + width / 2; val y1 = centerY + height / 2
+                val vertices = JSONArray(listOf(x0 to y0, x1 to y0, x1 to y1, x0 to y1).map { (x, y) ->
+                    JSONObject().put("p", JSONArray(listOf(x, y))).put("in", JSONArray(listOf(0.0, 0.0))).put("out", JSONArray(listOf(0.0, 0.0)))
+                })
+                params.put("path", JSONObject().put("closed", true).put("vertices", vertices))
             }
-        }, dismiss) {
+            // Then Mask controls on the new mask (the engine selects it), drawn on the preview to shape it there.
+            model.runEdit("masks.add", params, onSuccess = { open("masks.set") })
+        } else if (mask != null) {
+            val params = JSONObject().put("clip", selected.getLong("clip")).put("effect", mask.getInt("effect")).put("mask", mask.getInt("mask"))
+                .put("inverted", inverted).put("mode", mode).put("feather", feather).put("opacity", opacity).put("expansion", expansion).put("time", model.sequence.optLong("playhead"))
+            if (trackTouched) params.put("trackMethod", trackMethod)
+            // The name is written only when it was edited: a localized "Mask (1)" stays the engine's name.
+            if (name != shownName) params.put("name", name)
+            model.runEdit("masks.set", params, onSuccess = dismiss)
+        }
+    }) {
         when {
             clip == null -> SenkoFootnote(stringResource(R.string.videos_form_select_clip))
             creating -> {
@@ -709,11 +698,11 @@ private fun validPath(value: Any?): Boolean {
     @Composable fun title(param: String) = stringResource(label(param).label)
     val center = stringResource(R.string.videos_form_center)
     val resources = androidx.compose.ui.platform.LocalResources.current
-    VideoFormScaffold(labels.icon, stringResource(labels.title), stringResource(R.string.editor_apply), Icons.Outlined.Check, !model.busy && selected != null && current != loaded, {
+    VideoFormScaffold(model, !model.busy && selected != null && current != loaded, current != loaded, {
         val params = JSONObject().put("strip", strip).put("volumeDb", volume).put("mode", mode)
         if (!isMix) params.put("pan", pan).put("muted", muted).put("solo", solo).put("output", output)
         model.runEdit("mixer.setStrip", params, onSuccess = dismiss)
-    }, dismiss) {
+    }) {
         VideoFormSection {
             VideoMenuRow(title("strip"), VideoMixerChoices.strips(strips), strip, "videos.form.mixer.setStrip.strip") { strip = it }
             val v = label("volumeDb")
@@ -735,38 +724,47 @@ private fun validPath(value: Any?): Boolean {
 // MARK: - Scaffold and shared rows
 
 /**
- * A Videos tool panel: the panel header (the command's icon, its title, close), the form scrolling under it, and the
- * ember Apply (or Create) at the bottom. [onApply] null: a panel with nothing to commit.
+ * What the open form tells its panel's header, which is the shell's: whether Apply can run, what it runs, and whether the
+ * form holds a change that isn't in the project. A panel that writes as it is used (Title, Transition) never says so.
  */
-@Composable
-internal fun VideoFormScaffold(icon: ImageVector, title: String, applyLabel: String, applyIcon: ImageVector, canApply: Boolean, onApply: (() -> Unit)?, dismiss: () -> Unit,
-                               content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.padding(horizontal = 12.dp)) { EditorPanelHeader(icon, title, "videos.panel.header", "videos.panel.close", dismiss) }
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-        // A value still being typed commits (its field leaves focus) before Apply reads the form.
-        val focus = androidx.compose.ui.platform.LocalFocusManager.current
-        if (onApply != null) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            EditorPrimaryAction(applyLabel, applyIcon, { focus.clearFocus(); onApply() }, Modifier.testTag("videos.panel.apply"), enabled = canApply)
-        }
-    }
+@Stable
+internal class VideoFormHeader {
+    var canApply by mutableStateOf(false)
+    var changed by mutableStateOf(false)
+    /** Called only by the header's button, so a new one redraws nothing. */
+    var apply: () -> Unit = {}
+
+    fun reset() { canApply = false; changed = false; apply = {} }
 }
 
-/** A group of rows on a raised card (12dp), with an optional label above and a note below, as Photos' panels. */
+/** An open form's content, scrolling under the panel's header, which it tells about Apply ([VideoFormHeader]). */
+@Composable
+internal fun VideoFormScaffold(model: VideosModel, canApply: Boolean = false, changed: Boolean = false, onApply: () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+    // A value still being typed commits (its field leaves focus) before Apply reads the form.
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val apply by rememberUpdatedState(onApply)
+    SideEffect {
+        model.formHeader.canApply = canApply
+        model.formHeader.changed = changed
+        model.formHeader.apply = { focus.clearFocus(); apply() }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = SenkoSpace.s16, vertical = SenkoSpace.s8),
+        verticalArrangement = Arrangement.spacedBy(SenkoSpace.s12), content = content)
+}
+
+/** A group of rows on the panel's own surface, with an optional label above and a note below. Label, rows and note share
+ *  the panel's one edge: a card here would be the panel's own colour and only push its rows in. */
 @Composable
 internal fun VideoFormSection(header: String? = null, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (header != null) Text(header, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
-        Surface(shape = RoundedCornerShape(SenkoRadius.md), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), content = content)
-        }
-        if (footer != null) Text(footer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+        if (header != null) Text(header, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.fillMaxWidth(), content = content)
+        if (footer != null) Text(footer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 /**
- * "Exact values": the numbers the preview edits directly (mask geometry, effect points), on a card whose header row
+ * "Exact values": the numbers the preview edits directly (mask geometry, effect points), in a group whose header row
  * (icon, label, chevron; tag `videos.form.exactValues`) opens and closes it. It starts collapsed and stays as the person
  * left it for the rest of the session. iOS twin: VideoExactValues (VideoControls.swift).
  */
@@ -789,75 +787,34 @@ internal fun VideoExactValues(model: VideosModel, content: @Composable ColumnSco
     }
 }
 
-/** The width a tool form's column takes in landscape windows (the workspace reflows beside it; wide shows the form in
- *  the inspector). */
-internal val VIDEO_FORM_COLUMN = 360.dp
-
-/** Where the open form shows: the phone's bottom panel, landscape's side column, or wide's inspector (Properties). */
-internal enum class VideoFormPlace { BOTTOM, SIDE, INSPECTOR }
-
 /**
- * The open form's one host, in every arrangement. [place] BOTTOM: a bottom panel over the editor, at most two thirds of
- * [maxHeight] (45 % while the eyedropper is armed or [preview] — a mask or an effect's points shown on the preview — so the
- * monitor shows), over a dimmed scrim that closes it; there is no scrim while sampling or [preview], so the monitor takes
- * the touches. SIDE (landscape) and INSPECTOR (wide): the form fills [slot] (the side column's or Properties' place, in this
- * host's parent's pixels), never over the monitor. The form keeps one place in the composition whatever [place] is, so a
- * layout change moves it with its state (values, typing, the eyedropper); [shown] false parks it (laid out, not placed or
- * read by TalkBack: another inspector tab, or a slot not known yet). Back closes the eyedropper first, then the form.
- * [onBounds]: the panel's bounds in root coordinates (the guards let taps there through; the inspector reports its own).
- * [cap]: tabletop's bottom panel height instead (VideosLayout.tabletopPanelMax, the flat half at rest), so the panel's top
- * stays on the flat half and the preview in sight, whatever the form or the eyedropper.
+ * The open form's one host, in every arrangement: it draws the form over [slot] (root coordinates), the empty place the
+ * shell's panel, the inspector's Properties or landscape's side column holds for it. So the form keeps one place in the
+ * composition and a layout change moves it with its state (values, typing, the eyedropper). [shown] false, or a slot not
+ * known yet, parks it: laid out, not placed or read by TalkBack (another inspector tab). [onBack]: Back is the open form's
+ * even while it waits parked, never the project behind it, unless Ask Senko's panel has it ([takesBack]).
  */
 @Composable
-internal fun VideoFormPanel(place: VideoFormPlace, slot: androidx.compose.ui.geometry.Rect?, shown: Boolean, sampling: Boolean, maxHeight: Dp, cap: Dp? = null, onDismiss: () -> Unit,
-                            onCancelSampling: () -> Unit, onBounds: (androidx.compose.ui.geometry.Rect?) -> Unit = {}, preview: Boolean = false,
-                            liftsForKeyboard: Boolean = true, content: @Composable () -> Unit) {
-    // Back is the open form's whether it shows or waits parked behind another inspector tab: the eyedropper first, then the
-    // form; never the project behind it.
-    BackHandler { if (sampling) onCancelSampling() else onDismiss() }
-    DisposableEffect(Unit) { onDispose { onBounds(null) } }
-    val track = Modifier.onGloballyPositioned { if (place != VideoFormPlace.INSPECTOR) onBounds(it.boundsInRoot()) }.testTag("videos.panel")
-    val bottom = place == VideoFormPlace.BOTTOM
-    val outer = when {
-        bottom -> Modifier.fillMaxSize().then(if (liftsForKeyboard) Modifier.imePadding() else Modifier)
-        slot == null -> Modifier
-        else -> {
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            // The slot is a physical rect (boundsInRoot); offset would mirror it in RTL.
-            Modifier.physicalPosition { androidx.compose.ui.unit.IntOffset(slot.left.roundToInt(), slot.top.roundToInt()) }
-                .size(with(density) { slot.width.toDp() }, with(density) { slot.height.toDp() })
+internal fun VideoFormHost(slot: androidx.compose.ui.geometry.Rect?, shown: Boolean, takesBack: Boolean, onBack: () -> Unit, content: @Composable () -> Unit) {
+    BackHandler(takesBack, onBack)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val visible = shown && slot != null
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
+        // The slot is a physical rect; offset would mirror it in RTL.
+        val place = if (slot == null) Modifier else Modifier
+            .physicalPosition { androidx.compose.ui.unit.IntOffset((slot.left - origin.x).roundToInt(), (slot.top - origin.y).roundToInt()) }
+            .size(with(density) { slot.width.toDp() }, with(density) { slot.height.toDp() })
+        // The form reads right after its panel's header, as one unit.
+        Box(place.parked(!visible).semantics { isTraversalGroup = true; traversalIndex = 0f }.testTag("videos.form")) {
+            CompositionLocalProvider(LocalVideoFormVisible provides visible) { content() }
         }
     }
-    // The form reads right after the inspector's tabs in wide (its place on screen), as one unit.
-    Box(outer.parked(!shown).semantics { isTraversalGroup = true; traversalIndex = 0f }) {
-        if (bottom && !sampling && !preview) VideoScrim(onDismiss)
-        Surface(shape = if (bottom) RoundedCornerShape(topStart = SenkoRadius.lg, topEnd = SenkoRadius.lg) else androidx.compose.ui.graphics.RectangleShape,
-            color = MaterialTheme.colorScheme.surface, shadowElevation = when (place) { VideoFormPlace.BOTTOM -> 8.dp; VideoFormPlace.SIDE -> 4.dp; VideoFormPlace.INSPECTOR -> 0.dp },
-            modifier = when (place) {
-                VideoFormPlace.BOTTOM -> Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = cap ?: (maxHeight * (if (sampling || preview) 0.45f else 0.66f)))
-                VideoFormPlace.SIDE -> Modifier.fillMaxSize().imePadding()
-                VideoFormPlace.INSPECTOR -> Modifier.fillMaxSize()
-            }.then(track)) {
-            Column(Modifier.padding(top = 6.dp).then(if (place == VideoFormPlace.INSPECTOR) Modifier else Modifier.navigationBarsPadding())) {
-                if (bottom) Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .4f), CircleShape))
-                content()
-            }
-        }
-    }
-}
-
-/** The dim behind an open form: a tap closes the form. */
-@Composable
-internal fun BoxScope.VideoScrim(onDismiss: () -> Unit) {
-    val close = stringResource(R.string.editor_close_panel)
-    Box(Modifier.matchParentSize().background(LocalSenkoPalette.current.scrim)
-        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = close, onClick = onDismiss)
-        .semantics { contentDescription = close })
 }
 
 /**
- * While the eyedropper is armed, only the monitor and the open form take taps: any other press (the timeline, the rail,
- * the transport, Done) ends sampling and goes no further. [origin]: this node's position in root coordinates.
+ * While the eyedropper is armed, only the monitor and the open form take taps: any other press (the timeline, the tools,
+ * the transport, the bars) ends sampling and goes no further. [origin]: this node's position in root coordinates.
  */
 internal fun Modifier.samplingGuard(model: VideosModel, origin: androidx.compose.ui.geometry.Offset, panel: () -> androidx.compose.ui.geometry.Rect?): Modifier =
     pointerInput(model.samplingId != null, origin) {
@@ -878,9 +835,9 @@ internal fun Modifier.samplingGuard(model: VideosModel, origin: androidx.compose
     }
 
 /**
- * While a form shows a mask or an effect's points on the preview (no scrim), only the monitor, the transport, the open
- * form and the editor's header ([allowed], root coordinates) take presses: the timeline, media and tools ignore them, so the form never
- * loses its clip under it. [origin]: this node's position in root coordinates. iOS: `allowsHitTesting(!formOpen)`.
+ * While a command's form is open beside the timeline, only the ruler ([allowed], root coordinates) takes presses there: the
+ * clips ignore them, so the form never loses its clip under it. [origin]: this node's position in root coordinates. iOS:
+ * `allowsHitTesting(!formOpen)`.
  */
 internal fun Modifier.formGuard(active: Boolean, origin: androidx.compose.ui.geometry.Offset, allowed: () -> List<androidx.compose.ui.geometry.Rect>): Modifier =
     pointerInput(active, origin) {

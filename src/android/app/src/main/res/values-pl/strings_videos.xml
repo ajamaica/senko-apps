@@ -23,8 +23,6 @@
     <string name="videos_just_now">przed chwilą</string>
     <string name="videos_undo">Cofnij</string>
     <string name="videos_redo">Przywróć</string>
-    <string name="videos_share">Udostępnij</string>
-    <string name="videos_video_actions">Działania wideo</string>
     <string name="videos_share_video">Udostępnij wideo</string>
     <string name="videos_share_send">Udostępnij</string>
     <string name="videos_save_to_files">Zapisz w Plikach</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Dodaj klip, aby wyeksportować wideo</string>
     <string name="videos_share_no_app">Żadna aplikacja nie może udostępnić tego pliku.</string>
     <string name="videos_menu_settings">Ustawienia projektu…</string>
-    <string name="videos_menu_mixer">Mikser audio</string>
     <string name="videos_menu_tools">Narzędzia edycji</string>
     <string name="videos_menu_relink">Połącz ponownie multimedia (%1$d)</string>
-    <string name="videos_menu_delete">Usuń wideo…</string>
-    <string name="videos_rename_title">Zmień nazwę wideo</string>
-    <string name="videos_rename_field">Nazwa</string>
     <string name="videos_delete_title">Usunąć wideo?</string>
     <string name="videos_delete_message">„%1$s” i zaimportowane multimedia zostaną usunięte. Tej operacji nie można cofnąć.</string>
     <string name="videos_delete">Usuń</string>
@@ -1452,7 +1446,6 @@
     <string name="videos_fx_path_points">Punkty ścieżki</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Wróć do narzędzi edycji</string>
     <string name="videos_tools_playback">Odtwarzanie</string>
     <string name="videos_tools_gpu">Przyspieszone renderowanie</string>
     <string name="videos_tools_color_delivery">Kolor i dostarczanie</string>
@@ -1581,6 +1574,7 @@
     <string name="videos_err_hdr_space">Przed eksportem HDR wybierz roboczą przestrzeń HDR.</string>
     <string name="videos_err_gpu">Przyspieszone renderowanie jest niedostępne na tym urządzeniu.</string>
     <string name="videos_err_engine">Silnik wideo nie mógł ukończyć tej operacji.</string>
+    <string name="videos_still_working">Wideo nadal pracuje. Spróbuj ponownie za chwilę.</string>
     <string name="videos_err_update">Nie można zaktualizować tego wideo.</string>
     <string name="videos_err_engine_missing">W tej kompilacji brakuje silnika wideo: %1$s</string>
     <string name="videos_err_close_first">Zamknij ten projekt przed usunięciem.</string>

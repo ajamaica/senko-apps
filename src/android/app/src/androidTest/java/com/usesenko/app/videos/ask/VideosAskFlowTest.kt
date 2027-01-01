@@ -53,6 +53,9 @@ import com.usesenko.app.videos.VideosScreen
 import com.usesenko.app.videos.mediaName
 import com.usesenko.app.videos.objects
 import com.usesenko.app.videos.videoFixture
+import java.io.File
+import java.security.MessageDigest
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -71,9 +74,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.security.MessageDigest
-import java.util.UUID
 
 /**
  * Ask Senko in Videos on the real engine and the shared chat panel (phase 4 Task 9; spec §4, §7), through the real
@@ -290,14 +290,14 @@ class VideosAskFlowTest {
 
     private val wide get() = main { model.layoutMode } == VideosLayoutMode.WIDE
 
-    /** History's labels in order (⋯ › History on a phone, the inspector's History tab on wide), each with whether its row
+    /** History's labels in order (the Project menu's on a phone, the inspector's History tab on wide), each with whether its row
      *  shows the Senko mark; the sheet closes. */
     private fun history(): List<Pair<String, Boolean>> {
         if (wide) node("videos.inspector.tab.history").performClick()
         else {
-            assertTrue("⋯ enabled", poll(15.0) { enabled("videos.more") })
-            node("videos.more").performClick()
-            assertTrue("History in ⋯", poll(5.0) { exists("videos.menu.history") == 1 })
+            assertTrue("idle", poll(15.0) { !main { model.busy || model.askHolding } })
+            node("videos.editor.title").performClick()
+            assertTrue("History in the menu", poll(5.0) { exists("videos.menu.history") == 1 })
             node("videos.menu.history").performClick()
         }
         assertTrue("History's base row", poll(5.0) { exists("videos.history.row.0") == 1 })
@@ -343,7 +343,7 @@ class VideosAskFlowTest {
         val context = main { model.askPanel.host?.state?.contextLine?.value }.orEmpty()
         assertTrue("the project and the playhead: $context", context.startsWith("Transport fixture · Whole sequence · "))
         assertTrue("the editor's bar stays above the sheet", bounds("videos.editor.done").bottom <= bounds("videos.ask.panel").top + 1)
-        if (!wide) assertTrue("the sheet hangs over the tool strip", bounds("videos.ask.panel").bottom >= bounds("videos.toolStrip").bottom - 2)
+        if (!wide) assertTrue("the sheet hangs over the tool strip", bounds("videos.ask.panel").bottom >= bounds("videos.tools").bottom - 2)
         hideKeyboard(); shot("p4-ask-panel-compact")
         askAndWait("Add a fade")
         assertTrue("the fade is on the timeline: ${transitions()}", poll(10.0) { transitions() == 1 })
@@ -376,7 +376,7 @@ class VideosAskFlowTest {
 
     /** The selected clip's Ask Senko: the context bar's last chip (it scrolls into view), or in wide and landscape, which
      *  have no context bar, the Clip list's row (`videos.clip.askSenko`, the same clip scope: wide's Properties, landscape's
-     *  Clip sheet from the rail). Returns its tag. */
+     *  Clip panel from the rail). Returns its tag. */
     private fun clipAskSenko(): String {
         val landscapeMode = main { model.layoutMode } == VideosLayoutMode.LANDSCAPE
         if (!wide && !landscapeMode) {
@@ -464,22 +464,20 @@ class VideosAskFlowTest {
         assertTrue("the fade was saved", poll(10.0) { transitions() == 1 })
     }
 
-    /** Back while Senko works: the panel closes and the message stops first (what it did is one step); Back is never
-     *  swallowed while Ask holds the editor, and the next Back leaves the project. */
-    @Test fun backMidRunStopsAskAndClosesThePanel() {
+    /** Back while Senko works minimizes the panel, and the message goes on; Back is never swallowed while Ask holds the
+     *  editor: the next one stops the message and leaves the project. */
+    @Test fun backMidRunMinimizesAskThenLeaves() {
         launch(turns = { listOf(fade(), wait) })
         openFromHeader()
-        val before = past
         send("Add a fade")
         assertTrue("Senko's fade landed and holds the editor", poll(30.0) { main { model.askHolding } && transitions() == 1 })
         hideKeyboard()
         back()
         assertTrue("Back closed the panel", poll(5.0) { exists("videos.ask.panel") == 0 })
-        assertTrue("it lets go of the editor", waitFor(30.0) { !model.askHolding && !model.busy && !answering })
-        assertTrue("the editor stays", main { model.open })
-        assertEquals("one Senko step", before + VideosAsk.EDIT_LABEL, past)
+        assertTrue("the editor stays, and the message goes on", main { model.open && model.askHolding })
         back()
         assertTrue("the next Back leaves the project", waitFor(20.0) { !model.open })
+        assertFalse("nothing holds the editor", main { model.askHolding })
         assertNull(main { model.error })
     }
 
@@ -680,15 +678,15 @@ class VideosAskFlowTest {
         val config = instrumentation.targetContext.resources.configuration
         assumeTrue("a tablet-sized window (wm size reset)", config.screenWidthDp >= 700 && config.screenHeightDp >= 480 && hinge() == null)
         launch()
-        val before = dp("videos.editor.bar")
+        val before = dp("videos.editor")
         openFromHeader()
-        val panel = dp("videos.ask.panel"); val bar = dp("videos.editor.bar")
+        val panel = dp("videos.ask.panel"); val bar = dp("videos.editor")
         assertTrue("a column on the end edge: $panel of $before", panel.right >= before.right - 1 && panel.width <= 421f)
         assertTrue("the editor moved over: $bar $panel", bar.right <= panel.left + 1)
         assertEquals("no sheet grabber", 0, exists("videos.ask.grabber"))
         shot("p4-ask-side-column")
         node("videos.ask.minimize").performClick()
-        assertTrue("the editor takes its room back", poll(5.0) { exists("videos.ask.panel") == 0 && dp("videos.editor.bar").right >= before.right - 1 })
+        assertTrue("the editor takes its room back", poll(5.0) { exists("videos.ask.panel") == 0 && dp("videos.editor").right >= before.right - 1 })
     }
 
     /** The window's separating vertical hinge (window px), if any: the Fold in book posture (`adb emu posture 2`). */
@@ -703,14 +701,14 @@ class VideosAskFlowTest {
     }
 
     /** Beyond a vertical hinge (book posture) the panel takes the pane after it, and the editor keeps the reading-start
-     *  pane: the bar ends at the hinge. Skipped without one. */
+     *  pane: the editor ends at the hinge. Skipped without one. */
     @Test fun beyondAVerticalHingeThePanelTakesTheOtherPane() {
         val fold = hinge()
         assumeTrue("a vertical hinge (adb emu posture 2)", fold != null)
         launch()
         openFromHeader()
         val left = fold!!.left / density; val right = fold.right / density
-        val panel = dp("videos.ask.panel"); val bar = dp("videos.editor.bar")
+        val panel = dp("videos.ask.panel"); val bar = dp("videos.editor")
         assertTrue("the panel beyond the hinge: $panel, hinge $left–$right", panel.left >= right - 1)
         assertTrue("the editor in the reading-start pane: $bar, hinge $left", bar.right <= left + 1)
         assertEquals("no sheet grabber", 0, exists("videos.ask.grabber"))

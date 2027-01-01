@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
@@ -17,15 +17,18 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.usesenko.app.R
 import com.usesenko.app.ui.theme.SenkoTheme
-import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performImeAction
+import java.io.File
+import kotlin.math.abs
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -39,9 +42,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import com.usesenko.app.R
-import java.io.File
-import kotlin.math.abs
 
 /**
  * The tool forms in the control language through the real VideosScreen on a fixture (1280×720 at 24 fps, a matte under a
@@ -99,17 +99,19 @@ class VideoFormsTest {
     /** Clip › [row]: the Clip panel, then one of its rows (by its string resource, so the tours run in any language). */
     private fun clipRow(row: Int) {
         val text = app.getString(row)
-        compose.onNodeWithTag("videos.tool.clip").performClick(); idle()
+        // A form that closed went back to the Clip panel: it is already up.
+        if (!exists("videos.clip.header")) { compose.onNodeWithTag("videos.tool.clip").performClick(); idle() }
         compose.onNode(hasText(text), useUnmergedTree = true).performScrollTo().performClick(); idle()
-        assertTrue("$text opened", exists("videos.panel"))
+        assertTrue("$text opened", exists("videos.form"))
     }
-    private fun close() { compose.onNodeWithTag("videos.panel.close").performClick(); idle() }
+    /** The panel's Cancel (a form) or Close. */
+    private fun close() { compose.onNodeWithTag(listOf("studio.panel.cancel", "studio.panel.close").first(::exists)).performClick(); idle() }
 
     @Test fun eyedropperPicksFromThePreviewAndCancels() {
         run("effects.apply", JSONObject().put("clips", JSONArray().put(clip)).put("effect", "tint"))
         clipRow(R.string.videos_form_effect_controls)
         val row = "videos.form.effects.setParam.black"
-        compose.onNodeWithTag("videos.panel.apply").assertIsNotEnabled()
+        compose.onNodeWithTag("studio.panel.apply").assertIsNotEnabled()
         // Cancel: armed, then Cancel on the monitor's prompt picks nothing.
         compose.onNodeWithTag("$row.eyedropper").performScrollTo().performClick(); idle()
         assertEquals(row, main { model.samplingId })
@@ -117,7 +119,7 @@ class VideoFormsTest {
         compose.onNodeWithTag("videos.preview.sampling.cancel").performClick(); idle()
         assertNull(main { model.samplingId })
         assertFalse(exists("videos.preview.sampling"))
-        compose.onNodeWithTag("videos.panel.apply").assertIsNotEnabled()
+        compose.onNodeWithTag("studio.panel.apply").assertIsNotEnabled()
         // Pick: a tap on the picture (left of the title) takes the paused still's color there.
         compose.onNodeWithTag("$row.eyedropper").performScrollTo().performClick(); idle()
         val monitor = compose.onNodeWithTag("videos.preview.sampling", useUnmergedTree = true).fetchSemanticsNode().size
@@ -130,8 +132,8 @@ class VideoFormsTest {
         compose.onNodeWithTag("videos.preview.sampling", useUnmergedTree = true).performTouchInput { click(tap) }
         idle()
         assertNull("a pick disarms", main { model.samplingId })
-        compose.onNodeWithTag("videos.panel.apply").assertIsEnabled().performClick(); idle()
-        assertFalse("Apply closes the form", exists("videos.panel"))
+        compose.onNodeWithTag("studio.panel.apply").assertIsEnabled().performClick(); idle()
+        assertFalse("Apply closes the form", exists("videos.form"))
         val black = main { model.selected!!.optJSONArray("effects").objects().first { it.optString("effect") == "tint" }.optJSONObject("params")!!.optJSONObject("black")!!.opt("value") }
         val rgba = black as JSONArray
         for ((index, shift) in listOf(16, 8, 0).withIndex()) {
@@ -169,7 +171,7 @@ class VideoFormsTest {
         assertEquals("one Undo restores all three", before, listOf("black", "white", "amount").map { tint(it) })
     }
 
-    /** Through the form: Brightness and Contrast typed in Effect controls, then Apply (`videos.panel.apply`): one History
+    /** Through the form: Brightness and Contrast typed in Effect controls, then Apply (`studio.panel.apply`): one History
      *  step "Edit Brightness & Contrast", and one Undo puts both back. */
     @Test fun effectFormApplyIsOneUndoStep() {
         run("effects.apply", JSONObject().put("clips", JSONArray().put(clip)).put("effect", "brightness_contrast"))
@@ -184,8 +186,8 @@ class VideoFormsTest {
             val field = compose.onNodeWithTag("videos.form.effects.setParam.$param.value", useUnmergedTree = true).performScrollTo()
             field.performClick(); field.performTextReplacement(typed); field.performImeAction(); compose.waitForIdle()
         }
-        compose.onNodeWithTag("videos.panel.apply").assertIsEnabled().performClick(); idle()
-        assertFalse("Apply closes the form", exists("videos.panel"))
+        compose.onNodeWithTag("studio.panel.apply").assertIsEnabled().performClick(); idle()
+        assertFalse("Apply closes the form", exists("videos.form"))
         assertEquals("one step", start + 1, past().length())
         assertEquals("Edit Brightness & Contrast", past().optString(start))
         assertEquals(20.0, value("brightness")!!.toDouble(), 0.001)
@@ -226,7 +228,7 @@ class VideoFormsTest {
         compose.onNodeWithTag("videos.transport.play", useUnmergedTree = true).performClick(); idle()
         assertNull("the tap ended sampling", main { model.samplingId })
         assertFalse("and did not start playback", main { model.isPlaying })
-        assertTrue("the form stays open", exists("videos.panel"))
+        assertTrue("the form stays open", exists("videos.form"))
     }
 
     /** Wide windows (an unfolded Fold): the form is a column beside the workspace; while sampling, the monitor and its
@@ -237,7 +239,7 @@ class VideoFormsTest {
         run("effects.apply", JSONObject().put("clips", JSONArray().put(clip)).put("effect", "tint"))
         clipRow(R.string.videos_form_effect_controls)
         compose.onNodeWithTag("videos.form.effects.setParam.black.eyedropper").performScrollTo().performClick(); idle()
-        val panel = compose.onNodeWithTag("videos.panel", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val panel = compose.onNodeWithTag("videos.form", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val monitor = compose.onNodeWithTag("videos.monitor", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val cancel = compose.onNodeWithTag("videos.preview.sampling.cancel", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("monitor $monitor beside panel $panel", monitor.right <= panel.left + 0.5f)
@@ -245,7 +247,7 @@ class VideoFormsTest {
         compose.onNodeWithTag("videos.preview.sampling.cancel").assertIsDisplayed()
         compose.onNodeWithTag("videos.preview.sampling", useUnmergedTree = true).performTouchInput { click(center) }; idle()
         assertNull("the centre picks", main { model.samplingId })
-        compose.onNodeWithTag("videos.panel.apply").assertIsEnabled()
+        compose.onNodeWithTag("studio.panel.apply").assertIsEnabled()
     }
 
     @Test fun surroundTapKeepsTheEyedropperArmed() {
@@ -300,7 +302,6 @@ class VideoFormsTest {
         main { model.titles.end() }; close(); main { model.undo() }; idle()
         run("timeline.select", JSONObject().put("clips", JSONArray().put(clip)))
         compose.onNodeWithTag("videos.tool.clip").performClick(); idle(); shot("form-clip")
-        compose.onNodeWithTag("videos.panel.close").performClick(); idle()
         clipRow(R.string.videos_form_effect_controls); shot("form-effects.setParam")
         compose.onNodeWithTag("videos.form.effects.setParam.black.eyedropper").performScrollTo().performClick(); idle(); shot("form-effects-eyedropper")
         val monitor = compose.onNodeWithTag("videos.preview.sampling", useUnmergedTree = true).fetchSemanticsNode().size
@@ -314,7 +315,7 @@ class VideoFormsTest {
         clipRow(R.string.videos_label_move); shot("form-timeline.move"); close()
         compose.onNodeWithTag("videos.tool.audio").performClick(); idle(); shot("form-mixer.setStrip"); close()
         compose.onNodeWithTag("videos.tool.tools").performClick(); idle(); shot("form-tools")
-        compose.onNodeWithTag("videos.tools.done").performClick(); idle()
+        close()
         main { model.close() }; assertTrue(waitFor(10.0) { !model.open && !model.busy }); compose.waitForIdle()
         compose.onNodeWithTag("videos.add").performClick(); idle()
         compose.onNodeWithTag("videos.add.new").performClick(); idle(); shot("form-new")

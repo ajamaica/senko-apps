@@ -1,11 +1,7 @@
 package com.usesenko.app.videos
 
-import com.usesenko.app.ui.theme.SenkoIconSize
-import com.usesenko.app.ui.theme.SenkoOpacity
-import com.usesenko.app.ui.theme.SenkoBorder
-import com.usesenko.app.ui.theme.SenkoSpace
-import com.usesenko.app.ui.theme.SenkoRadius
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -19,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.RotateLeft
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
@@ -50,8 +45,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
-import org.json.JSONObject
+import com.usesenko.app.ui.theme.SenkoBorder
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoOpacity
+import com.usesenko.app.ui.theme.SenkoRadius
+import com.usesenko.app.ui.theme.SenkoSpace
 import kotlin.math.roundToLong
+import org.json.JSONObject
 
 /**
  * A transition type's icon: one per FilmCraft catalog id (`Video Transitions` folders), different from every other id in
@@ -190,7 +190,7 @@ internal fun VideoTransitionPanel(model: VideosModel, dismiss: () -> Unit) {
         }
         frames = (current.optLong("duration") / tpf).toDouble()
     }
-    VideoFormScaffold(VideoTransitionStyle.fallback, stringResource(R.string.videos_timeline_transition), "", VideoTransitionStyle.fallback, false, null, dismiss) {
+    VideoFormScaffold(model) {
         if (target == null || current == null) return@VideoFormScaffold
         val id = current.optLong("id")
         val top = timeline.maxFrames(target)

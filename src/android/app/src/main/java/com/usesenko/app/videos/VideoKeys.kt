@@ -26,11 +26,11 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import com.usesenko.app.R
 import com.usesenko.app.office.core.OfficeShortcuts.Modifier as KeyModifier
 import com.usesenko.app.office.editor.OfficeKeys
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -222,11 +222,11 @@ interface VideoKeysHost {
     val recording: Boolean
     /** A clip action's commands are on their way (the timeline's `pending`). */
     val clipActionPending: Boolean
-    /** A command form, the Title or Transition panel, or Editing tools are open (VideosModel.formOpen). */
+    /** A command form, the Title or Transition panel, Editing tools or the Clip panel are open. */
     val formOpen: Boolean
     /** A title is being typed (inline or in the Title panel): every key is the field's. */
     val titleTyping: Boolean
-    /** The snapshot's `canUndo` / `canRedo` (the header also needs the editor idle). */
+    /** The bar's Undo and Redo can run ([VideosModel.canUndo]). */
     val canUndo: Boolean
     val canRedo: Boolean
     /** The selected clip's id, null when none. */
@@ -256,10 +256,10 @@ internal fun VideosModel.videoKeysHost(): VideoKeysHost = object : VideoKeysHost
     override val busy get() = model.busy
     override val recording get() = model.recordingSince != null
     override val clipActionPending get() = model.timeline.pending
-    override val formOpen get() = model.formOpen
+    override val formOpen get() = model.formOpen || model.panel != null
     override val titleTyping get() = model.titles.editing != null
-    override val canUndo get() = model.snapshot.optBoolean("canUndo")
-    override val canRedo get() = model.snapshot.optBoolean("canRedo")
+    override val canUndo get() = model.canUndo
+    override val canRedo get() = model.canRedo
     override val selectedClip get() = model.selected?.optLong("clip")
     override val isPlaying get() = model.isPlaying
     override val frame get() = model.frame

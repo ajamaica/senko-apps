@@ -5,13 +5,11 @@ import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.SystemClock
-import android.util.Log
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,45 +19,42 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.dp
-import com.usesenko.app.R
-import com.usesenko.app.ui.editor.EditorHeaderItem
-import com.usesenko.app.ui.editor.EditorHeaderRules
-import org.json.JSONArray
-import org.json.JSONObject
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.ui.theme.SenkoTheme
+import java.io.File
+import kotlin.math.abs
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,8 +65,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import kotlin.math.abs
 
 /**
  * The editor's transport and ready band through the real VideosScreen on a "Transport fixture"
@@ -249,7 +242,7 @@ class VideosTransportTest {
         compose.waitForIdle()
         val bar = bounds("videos.viewer.bar")
         assertEquals("the bar is 48 dp", 48f, bar.height, 0.6f)
-        assertEquals("joined to the picture", bounds("videos.monitor").bottom, bar.top, 0.6f)
+        assertEquals("joined to the picture, a hairline between", bounds("videos.monitor").bottom, bar.top, 1f)
         assertEquals("00:00:12", text("videos.timecode"))
         assertTrue("the length shows in a $bar bar (timecode ${bounds("videos.timecode")})", exists("videos.timecode.length"))
         assertEquals("00:06:00", text("videos.timecode.length"))
@@ -262,15 +255,15 @@ class VideosTransportTest {
         assertTrue("the length ends in the bar's 12 dp padding", bounds("videos.timecode.length").right <= bar.right - 12f + 0.6f)
         assertFalse("no timecode in the timeline's header", compose.onAllNodes(hasTestTag("videos.timecode") and hasAnyAncestor(hasTestTag("videos.timeline.panel")), useUnmergedTree = true)
             .fetchSemanticsNodes().isNotEmpty())
-        // A 324 dp editor (a 300 dp bar): the length goes, the transport stays centred.
-        main { width = 324 }
+        // The bar is as wide as the editor. 300 dp: the length goes, the transport stays centred.
+        main { width = 300 }
         compose.waitForIdle()
         assertFalse("no length in a 300 bar", exists("videos.timecode.length"))
         bounds("videos.viewer.bar").let { b -> assertEquals("Play still centred", (b.left + b.right) / 2, bounds("videos.transport.play").let { (it.left + it.right) / 2 }, 1f) }
-        // A 273 dp editor: a 249 dp bar, the narrowest a real arrangement makes (VideosChromeTest
+        // 249 dp, the narrowest a real arrangement makes (VideosChromeTest
         // .viewerBarPlayheadRoomAtTheNarrowestArrangement): the playhead's timecode stays whole, the transport moved only
         // as far as it needs.
-        main { width = 273 }
+        main { width = 249 }
         compose.waitForIdle()
         val narrowBar = bounds("videos.viewer.bar")
         assertEquals(249f, narrowBar.width, 0.6f)
@@ -279,8 +272,8 @@ class VideosTransportTest {
         compose.onNodeWithTag("videos.timecode", useUnmergedTree = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layout) }
         assertFalse("the playhead's timecode is whole", layout.single().didOverflowWidth)
         assertEquals("00:00:12", text("videos.timecode"))
-        // A 260 dp editor: the length goes, the playhead's timecode and the buttons stay.
-        main { width = 260 }
+        // 236 dp: the length goes, the playhead's timecode and the buttons stay.
+        main { width = 236 }
         compose.waitForIdle()
         assertFalse("the length drops first", exists("videos.timecode.length"))
         assertTrue(exists("videos.timecode"))
@@ -331,94 +324,70 @@ class VideosTransportTest {
         Rect(r.left / density, r.top / density, r.right / density, r.bottom / density)
     }
     private fun text(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
-    private fun stringOf(language: String, id: Int): String =
-        app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(language)) }).getString(id)
-    private fun cases(name: String): List<JSONObject> = instrumentation.context.assets.open("videos-ui/$name").use { stream ->
-        JSONArray(stream.readBytes().toString(Charsets.UTF_8)).let { array -> (0 until array.length()).map { array.getJSONObject(it) } }
-    }
-
-    /**
-     * Done, Undo, Redo, Share and ⋯ with the title row; then every Android case of header-cases.json measured here: the
-     * localized "Done" in the bar's font must agree with the table's labelWidth, the rule with the measured width must give
-     * the table's expectations, and the bar drawn at that width must show exactly that (FITREPORT in logcat).
-     */
-    @Test fun headerShowsDoneShareAndMore() {
-        for (tag in listOf("videos.editor.done", "videos.undo", "videos.redo", "videos.ask", "videos.share", "videos.more", "videos.editor.title", "videos.editor.saveState",
-            "videos.editor.detail", "videos.monitor", "videos.tools")) assertTrue(tag, exists(tag))
-        assertFalse("Export moved into Share", exists("videos.export"))
-        assertEquals("Saved", text("videos.editor.saveState"))
-        assertEquals("0:06 · 1280 × 720 · 24 fps", text("videos.editor.detail"))
-        // Share: every format and the project bundle; a format then offers Share or Save to Files.
-        compose.onNodeWithTag("videos.share").performClick(); compose.waitForIdle()
+    /** The shell's bar (Close, the name and its state, Undo, Redo, Ask Senko) and the Project menu: every export, which then
+     *  offers Share or Save, Project settings, History and Delete. */
+    @Test fun barAndProjectMenu() {
+        for (tag in listOf("videos.editor.done", "videos.editor.title", "videos.undo", "videos.redo", "videos.ask", "videos.monitor", "videos.tools")) assertTrue(tag, exists(tag))
+        assertTrue(title(), title().contains("Saved"))
+        openMenu()
+        for (tag in listOf("videos.menu.settings", "videos.menu.history", "videos.projectMenu.copy", "videos.projectMenu.info", "videos.projectMenu.delete")) assertTrue(tag, exists(tag))
+        compose.onNodeWithTag("videos.projectMenu.export").performClick(); compose.waitForIdle()
         for (format in VideoShareFormat.entries) compose.onNodeWithTag(format.tag, useUnmergedTree = true).assertIsEnabled()
         compose.onNodeWithTag("videos.share.gif").performClick(); compose.waitForIdle()
-        assertTrue(exists("videos.share.send")); assertTrue(exists("videos.share.save"))
+        assertTrue(waitUntil(5.0) { exists("videos.share.send") && exists("videos.share.save") })
         back(); compose.waitForIdle()
         assertFalse("choosing nothing exports nothing", main { model.busy || model.progress != null })
-        // ⋯: Rename, Project settings, Audio mixer, Editing tools, Delete; Redo only when it folds.
-        compose.onNodeWithTag("videos.more").performClick(); compose.waitForIdle()
-        for (tag in listOf("videos.menu.rename", "videos.menu.settings", "videos.menu.mixer", "videos.menu.tools", "videos.menu.deleteVideo")) assertTrue(tag, exists(tag))
-        assertFalse(exists("videos.menu.redo"))
-        back(); compose.waitForIdle()
-
-        val report = StringBuilder()
-        val cases = cases("header-cases.json").filter { it.getString("platform") == "android" }
-        assertTrue(cases.size >= 10)
-        for (c in cases) {
-            val name = c.getString("name")
-            val lang = if (c.getString("doneLabel") == "Done") "en" else "de"
-            assertEquals(name, c.getString("doneLabel"), stringOf(lang, R.string.editor_done))
-            val measured = main { measurer.measure(c.getString("doneLabel"), doneStyle).size.width / density }
-            assertEquals("$name: measured $measured", c.getDouble("labelWidth").toFloat(), measured, 1f)
-            val w = c.getInt("width")
-            val items = EditorHeaderRules.items(VideosChrome.headerItems, w)
-            val expectItems = (0 until c.getJSONArray("expectItems").length()).map { EditorHeaderItem.valueOf(c.getJSONArray("expectItems").getString(it).uppercase()) }
-            assertEquals(name, expectItems, items)
-            val labelled = EditorHeaderRules.doneShowsLabel(w, measured, VideosChrome.headerItems.size)
-            assertEquals("$name (measured $measured)", c.getBoolean("expectDoneLabel"), labelled)
-            // The bar drawn at that width and language.
-            main { language = lang; width = w }
-            compose.waitForIdle()
-            val tags = items.map { when (it) { EditorHeaderItem.UNDO -> "videos.undo"; EditorHeaderItem.REDO -> "videos.redo"; EditorHeaderItem.ASK -> "videos.ask"; EditorHeaderItem.SHARE -> "videos.share"; else -> "videos.more" } }
-            assertEquals(name, EditorHeaderItem.REDO in expectItems, exists("videos.redo"))
-            val frames = tags.map { bounds(it) }
-            frames.forEachIndexed { i, f ->
-                assertEquals("${tags[i]} is a 48dp target ($name)", 48f, f.width, 0.6f)
-                if (i > 0) assertEquals("${tags[i]} follows ${tags[i - 1]} ($name)", frames[i - 1].right, f.left, 0.6f)
-            }
-            val area = bounds("videos.editor.bar")
-            assertTrue("the buttons end inside the margin ($name)", frames.last().right <= area.right + 0.6f)
-            // The kit's capsule holds them, its inset at each end (the rules count it).
-            val capsule = bounds("videos.editor.capsule")
-            assertEquals("capsule start inset ($name)", EditorHeaderRules.CAPSULE_INSET_DP.toFloat(), frames.first().left - capsule.left, 0.6f)
-            assertEquals("capsule end inset ($name)", EditorHeaderRules.CAPSULE_INSET_DP.toFloat(), capsule.right - frames.last().right, 0.6f)
-            val done = bounds("videos.editor.done")
-            // The bar draws the suite's circle X whatever the label rule says: one 48dp target, described "Close".
-            assertEquals("close X ($name)", 48f, done.width, 0.6f)
-            compose.onNodeWithTag("videos.editor.done").assertContentDescriptionContains(stringOf(lang, R.string.common_close))
-            assertTrue("the X ends before the buttons ($name)", frames.first().left - done.right >= EditorHeaderRules.GAP_DP - 0.6f)
-            report.append("$name: label=${"%.1f".format(measured)} labelled=$labelled items=$items done=${done.width} spare=${"%.1f".format(frames.first().left - done.right)}\n")
-        }
-        Log.i("FITREPORT", report.toString())
     }
 
-    /** Rename from the title row: playback keeps going and no still renders; the same name and a blank one change nothing;
+    /** The menu's Copy: a second project with its own name; the editor stays in the first and says so. */
+    @Test fun copyStaysInTheOriginal() {
+        fun folders() = File(app.filesDir, "Videos").listFiles().orEmpty().map { it.name }.toSet()
+        val before = folders()
+        openMenu()
+        compose.onNodeWithTag("videos.projectMenu.copy").performClick()
+        assertTrue("a copy: ${model.error}", waitUntil(30.0) { !main { model.busy } && (folders() - before).singleOrNull()?.startsWith(".") == false })
+        val name = (folders() - before).single()
+        val copy = File(File(app.filesDir, "Videos"), name)
+        try {
+            assertEquals("Transport fixture", main { model.projectTitle })
+            assertEquals(root.name, main { model.projectID.toString() })
+            assertNull(main { model.error })
+            // The library lists it, by its own name.
+            main { model.close() }
+            assertTrue("in the library", waitFor(30.0) { !model.open && !model.busy && model.projects.any { it.root.name == name } })
+            val listed = main { model.projects.single { it.root.name == name }.name }
+            assertTrue(listed, listed.startsWith("Transport fixture") && listed != "Transport fixture")
+        } finally { copy.deleteRecursively() }
+    }
+
+    /** What the title button reads: the name and its state. */
+    private fun title() = compose.onNodeWithTag("videos.editor.title").fetchSemanticsNode().config.let { config ->
+        (config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+            listOfNotNull(config.getOrNull(SemanticsProperties.StateDescription))).joinToString()
+    }
+    private fun openMenu() {
+        compose.onNodeWithTag("videos.editor.title").performClick()
+        assertTrue("the Project menu", waitUntil(5.0) { exists("videos.projectMenu.name") })
+    }
+
+    /** Rename in the Project menu: playback keeps going and no still renders; the same name and a blank one change nothing;
      *  a rename while the model is busy is queued, not dropped. Never asserts revision + 1. */
     @Test fun renameKeepsPlaying() {
-        play.performClick()
-        assertTrue("value ${value(play)}", waitUntil(10.0) { value(play) == "Playing" })
+        // The name is typed before it plays: the fixture is 6 seconds long, and the menu takes some of them on a slow device.
+        openMenu()
+        val name = compose.onNodeWithTag("videos.projectMenu.name")
+        name.performTextReplacement("Transport fixture 2")
+        main { model.togglePlay() }
+        assertTrue("it plays under the open menu", waitFor(10.0) { model.isPlaying })
         val revision = main { model.snapshot.optString("revision") }
         val stills = main { model.previewLog.count { it.second == null } }
-        compose.onNodeWithTag("videos.editor.title").performClick(); compose.waitForIdle()
-        compose.onNodeWithTag("videos.rename.field").performTextReplacement("Transport fixture 2")
-        compose.onNodeWithTag("videos.rename.confirm").performClick()
+        name.performImeAction()
         assertTrue(waitFor(10.0) { model.projectTitle == "Transport fixture 2" && !model.busy })
-        assertTrue("still playing after the rename", main { model.isPlaying })
+        assertTrue("still playing after the rename (frame ${model.frame})", main { model.isPlaying })
         assertEquals("no still rendered", stills, main { model.previewLog.count { it.second == null } })
         assertNotEquals(revision, main { model.snapshot.optString("revision") })
         compose.waitForIdle()
-        assertTrue(compose.onNodeWithTag("videos.editor.title", useUnmergedTree = true).fetchSemanticsNode().config
-            .getOrNull(SemanticsProperties.ContentDescription).orEmpty().contains("Transport fixture 2"))
+        assertTrue(title(), title().contains("Transport fixture 2"))
         main { model.pausePlayback() }
         assertTrue(waitFor(10.0) { !model.busy })
         // Same name, blank: nothing changes, nothing is called.
@@ -447,8 +416,8 @@ class VideosTransportTest {
         main { model.dismissSenkoUpdate() }
         compose.waitForIdle()
         assertEquals("the banner pushes nothing", panel.top, bounds("videos.timeline.panel").top, 0.5f)
-        // The monitor's 16:9 frame fits the 336 dp column (no letterbox bars from the full width).
-        assertTrue(bounds("videos.monitor").height <= 336f * 9 / 16 + 0.6f)
+        // The monitor is a 16:9 frame of the phone's width, edge to edge: no letterbox bars.
+        assertEquals(360f * 9 / 16, bounds("videos.monitor").height, 1f)
     }
 
     /** "Editing…" only while the project changes (M2): a frame step keeps "Saved". */
@@ -458,11 +427,11 @@ class VideosTransportTest {
         main { model.run("file.newColorMatte", JSONObject().put("color", "#AF451F").put("seconds", 1)); assertTrue("an edit is", model.saveState.first) }
         assertTrue(waitFor(10.0) { !model.busy })
         compose.waitForIdle()
-        assertEquals("Saved", text("videos.editor.saveState"))
+        assertTrue(title(), title().contains("Saved"))
     }
 
     /** Tool icons are ink; ember only for the selected tool (over its 12 % ember fill). */
-    @Test fun toolStripInkWithEmberSelection() {
+    @Test fun toolStripInkWithARaisedSelection() {
         compose.waitForIdle()
         fun count(tag: String, color: Color): Int {
             val image = compose.onNodeWithTag(tag, useUnmergedTree = true).captureToImage()
@@ -478,23 +447,13 @@ class VideosTransportTest {
         compose.onNodeWithTag("videos.tool.media").performClick()
         assertTrue(waitUntil(5.0) { exists("videos.panel.header") })
         compose.waitForIdle()
-        assertTrue("the selected tool is ember", count("videos.tool.media", scheme.primary) > 10)
-        assertEquals("the selected tool has no ink", 0, count("videos.tool.media", scheme.onSurface))
+        assertTrue("the selected tool is on the raised tile", count("videos.tool.media", scheme.surfaceContainerHigh) > 100)
+        assertTrue("in ink", count("videos.tool.media", scheme.onSurface) > 10)
+        assertEquals("with no ember", 0, count("videos.tool.media", scheme.primary))
+        assertTrue("other tools have no tile (only the glyphs' soft edges)", count("videos.tool.audio", scheme.surfaceContainerHigh) < 100)
         assertTrue("other tools stay ink", count("videos.tool.audio", scheme.onSurface) > 10)
         compose.onNodeWithTag("videos.panel.close").performClick()
         assertTrue(waitUntil(5.0) { !exists("videos.panel.header") })
-    }
-
-    /** The Effects tool shows a filter, never a sparkle (Senko's mark is for Senko's own features). */
-    @Test fun effectsIconIsNotSparkle() {
-        val icons = compose.onAllNodes(SemanticsMatcher.keyIsDefined(VideoToolIconKey), useUnmergedTree = true).fetchSemanticsNodes().map { it.config[VideoToolIconKey] }
-        assertEquals(6, icons.size)
-        assertTrue(icons.toString(), icons.none { "AutoAwesome" in it })
-        // The Style stacked tool carries the key on its own tagged node (it was a child of the tagged button before).
-        val effects = compose.onNode(SemanticsMatcher.keyIsDefined(VideoToolIconKey) and hasTestTag("videos.tool.effects"), useUnmergedTree = true)
-            .fetchSemanticsNode().config[VideoToolIconKey]
-        assertEquals("Outlined.Tonality", effects)
-        assertEquals("Effects does not look like Media", 6, icons.toSet().size)
     }
 
     /** "Updated by Senko": picture-neutral moves keep it (it steps aside while a selected clip's preview handles show, and
@@ -612,10 +571,10 @@ class VideosTransportTest {
         assertNull(main { model.error })
     }
 
-    /** ⋯ › Delete Video… › Delete: the folder goes first, then the editor closes to the library. */
-    @Test fun deleteOpenProjectFromMore() {
-        compose.onNodeWithTag("videos.more").performClick(); compose.waitForIdle()
-        compose.onNodeWithTag("videos.menu.deleteVideo").performClick(); compose.waitForIdle()
+    /** The Project menu's Delete › Delete: the folder goes first, then the editor closes to the library. */
+    @Test fun deleteOpenProjectFromTheMenu() {
+        openMenu()
+        compose.onNodeWithTag("videos.projectMenu.delete").performClick(); compose.waitForIdle()
         compose.onNodeWithTag("videos.delete.confirm").performClick()
         assertTrue(waitFor(10.0) { !model.open && !model.busy })
         assertFalse("the folder is gone", root.exists())
@@ -626,8 +585,8 @@ class VideosTransportTest {
     }
 
     /**
-     * Screenshots for review (run with -Pandroid.testInstrumentationRunnerArguments.videosShots=1): header, title row, Share,
-     * ⋯ and the banner, in English and German, saved to /data/local/tmp/videos-v2-*.png.
+     * Screenshots for review (run with -Pandroid.testInstrumentationRunnerArguments.videosShots=1): bar, Project menu,
+     * its exports and the banner, in English and German, saved to /data/local/tmp/videos-v2-*.png.
      */
     @Test fun chromeTour() {
         org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("videosShots") == "1")
@@ -637,17 +596,13 @@ class VideosTransportTest {
             main { language = lang; model.showSenkoUpdate() }
             compose.waitForIdle(); Thread.sleep(800)
             shot("$prefix-$lang-editor")
-            compose.onNodeWithTag("videos.share").performClick(); compose.waitForIdle(); Thread.sleep(500)
-            shot("$prefix-$lang-share")
+            openMenu(); Thread.sleep(500)
+            shot("$prefix-$lang-menu")
+            compose.onNodeWithTag("videos.projectMenu.export").performClick(); compose.waitForIdle(); Thread.sleep(500)
+            shot("$prefix-$lang-exports")
             compose.onNodeWithTag("videos.share.h264").performClick(); compose.waitForIdle(); Thread.sleep(500)
-            shot("$prefix-$lang-share-action")
+            shot("$prefix-$lang-export")
             back(); compose.waitForIdle()
-            compose.onNodeWithTag("videos.more").performClick(); compose.waitForIdle(); Thread.sleep(500)
-            shot("$prefix-$lang-more")
-            back(); compose.waitForIdle()
-            compose.onNodeWithTag("videos.editor.title").performClick(); compose.waitForIdle(); Thread.sleep(800)
-            shot("$prefix-$lang-rename")
-            compose.onNodeWithTag("videos.rename.cancel").performClick(); compose.waitForIdle()
             // The strip's far end (it scrolls when a label would not fit whole).
             if (runCatching { compose.onNodeWithTag("videos.tool.tools").performScrollTo() }.isSuccess) {
                 compose.waitForIdle(); Thread.sleep(500)

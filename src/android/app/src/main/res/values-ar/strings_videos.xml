@@ -23,8 +23,6 @@
     <string name="videos_just_now">الآن</string>
     <string name="videos_undo">تراجع</string>
     <string name="videos_redo">إعادة</string>
-    <string name="videos_share">مشاركة</string>
-    <string name="videos_video_actions">إجراءات الفيديو</string>
     <string name="videos_share_video">مشاركة الفيديو</string>
     <string name="videos_share_send">مشاركة</string>
     <string name="videos_save_to_files">الحفظ في الملفات</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">أضف مقطعًا لتصدير فيديو</string>
     <string name="videos_share_no_app">لا يوجد تطبيق يمكنه مشاركة هذا الملف.</string>
     <string name="videos_menu_settings">إعدادات المشروع…</string>
-    <string name="videos_menu_mixer">خالط الصوت</string>
     <string name="videos_menu_tools">أدوات التعديل</string>
     <string name="videos_menu_relink">إعادة ربط الوسائط (%1$d)</string>
-    <string name="videos_menu_delete">حذف الفيديو…</string>
-    <string name="videos_rename_title">إعادة تسمية الفيديو</string>
-    <string name="videos_rename_field">الاسم</string>
     <string name="videos_delete_title">حذف الفيديو؟</string>
     <string name="videos_delete_message">سيتم حذف «%1$s» والوسائط المستوردة الخاصة به. لا يمكن التراجع عن ذلك.</string>
     <string name="videos_delete">حذف</string>
@@ -1454,7 +1448,6 @@
     <string name="videos_fx_path_points">نقاط المسار</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">العودة إلى أدوات التعديل</string>
     <string name="videos_tools_playback">التشغيل</string>
     <string name="videos_tools_gpu">العرض المسرّع</string>
     <string name="videos_tools_color_delivery">اللون والتسليم</string>
@@ -1585,6 +1578,7 @@
     <string name="videos_err_hdr_space">اختر مساحة عمل HDR قبل تصدير HDR.</string>
     <string name="videos_err_gpu">العرض المسرّع غير متاح على هذا الجهاز.</string>
     <string name="videos_err_engine">تعذّر على محرك الفيديو إكمال هذه العملية.</string>
+    <string name="videos_still_working">لا يزال قسم الفيديو يعمل. حاول مجددًا بعد لحظات.</string>
     <string name="videos_err_update">تعذّر تحديث هذا الفيديو.</string>
     <string name="videos_err_engine_missing">محرك الفيديو غير موجود في هذا الإصدار: %1$s</string>
     <string name="videos_err_close_first">أغلق هذا المشروع قبل حذفه.</string>

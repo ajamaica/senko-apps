@@ -23,8 +23,6 @@
     <string name="videos_just_now">ngayon lang</string>
     <string name="videos_undo">I-undo</string>
     <string name="videos_redo">Ulitin</string>
-    <string name="videos_share">Ibahagi</string>
-    <string name="videos_video_actions">Mga aksyon sa video</string>
     <string name="videos_share_video">Ibahagi ang video</string>
     <string name="videos_share_send">Ibahagi</string>
     <string name="videos_save_to_files">I-save sa Files</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Magdagdag ng clip para mag-export ng video</string>
     <string name="videos_share_no_app">Walang app na makakapagbahagi ng file na ito.</string>
     <string name="videos_menu_settings">Mga setting ng proyekto…</string>
-    <string name="videos_menu_mixer">Audio mixer</string>
     <string name="videos_menu_tools">Mga tool sa pag-edit</string>
     <string name="videos_menu_relink">I-relink ang media (%1$d)</string>
-    <string name="videos_menu_delete">Burahin ang video…</string>
-    <string name="videos_rename_title">Palitan ang pangalan ng video</string>
-    <string name="videos_rename_field">Pangalan</string>
     <string name="videos_delete_title">Burahin ang video?</string>
     <string name="videos_delete_message">Mabubura ang “%1$s” at ang na-import nitong media. Hindi na ito maa-undo.</string>
     <string name="videos_delete">Burahin</string>
@@ -1450,7 +1444,6 @@
     <string name="videos_fx_path_points">Mga point ng path</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Bumalik sa Mga tool sa pag-edit</string>
     <string name="videos_tools_playback">Playback</string>
     <string name="videos_tools_gpu">Pinabilis na pag-render</string>
     <string name="videos_tools_color_delivery">Kulay at delivery</string>
@@ -1577,6 +1570,7 @@
     <string name="videos_err_hdr_space">Pumili ng HDR na working space bago mag-export ng HDR.</string>
     <string name="videos_err_gpu">Hindi available ang pinabilis na pag-render sa device na ito.</string>
     <string name="videos_err_engine">Hindi nakumpleto ng video engine ang operasyong ito.</string>
+    <string name="videos_still_working">Gumagana pa ang Mga video. Subukan ulit mamaya.</string>
     <string name="videos_err_update">Hindi ma-update ang video na ito.</string>
     <string name="videos_err_engine_missing">Wala ang video engine sa build na ito: %1$s</string>
     <string name="videos_err_close_first">Isara ang proyektong ito bago ito burahin.</string>

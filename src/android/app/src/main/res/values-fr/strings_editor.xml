@@ -6,7 +6,6 @@
     <string name="editor_editing">Modification…</string>
     <string name="editor_not_saved">Non enregistré</string>
     <string name="editor_rename">Renommer</string>
-    <string name="editor_rename_menu">Renommer…</string>
     <string name="editor_close_panel">Fermer le panneau</string>
     <string name="editor_eyedropper">Pipette</string>
     <string name="editor_color_custom">Personnalisé…</string>

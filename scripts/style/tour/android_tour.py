@@ -2348,7 +2348,7 @@ def sec_editor_panel(w):
                                              if w.d.device == "phone" else ("t=History", "wait:1", "is:r=images.panel.history")),
       "wait:1.5", "is:History|History opened no history list")
     S("editor-color-picker", "populated", *VID, *VIDEO_MEDIA[w.d.device], "Color clip", "wait:1.5",
-      "is:r=videos.panel|the colour clip's form did not open", "~Custom…", "wait:1.5",
+      "is:r=videos.form|the colour clip's form did not open", "~Custom…", "wait:1.5",
       "is:Hue|Custom… opened no colour dialog")  # the dialog is its own window, untagged
     # SenkoMenuButton (was EditorMenuButton): the Video tools' menus are built on it; Images' + Add opens the same menu
     S("editor-menu-button", "populated", *IMG, "r=images.layers.add" if w.d.device == "tablet" else "r=images.bar.add", "wait:1",
@@ -2444,7 +2444,7 @@ def sec_videos(w):
     w.try_go(*VID)
     if w.locate("r~videos.timeline.clip.", timeout=2, scroll=False, index=1) is None:  # fewer than two clips
         for _ in range(2):
-            w.try_go(*VID, *M, "Color clip", "wait:1.5", "is:r=videos.panel", "r=videos.panel.apply", "wait:2")
+            w.try_go(*VID, *M, "Color clip", "wait:1.5", "is:r=videos.form", "r=studio.panel.apply", "wait:2")
     CLIP = ("r~videos.timeline.clip.", "is:r~videos.timeline.clip.|the timeline has no clip")
     S("videos-editor", "populated", *VID, "is:r~videos.timeline.clip.")
     S("videos-editor", "selected", *VID, *CLIP, "wait:1")
@@ -2452,32 +2452,32 @@ def sec_videos(w):
     S("videos-clip-menu", "selected", *VID, *CLIP, "wait:1", "is:r=videos.context|selecting the clip raised no context bar")
     S("videos-transition", "populated", *VID, "r~videos.timeline.addTransition.", "wait:1.5",
       "is:r=videos.panel.transition|the cut between the clips offered no transition")
-    S("videos-command-form", "populated", *VID, *M, "Color clip", "wait:1.5", "is:r=videos.panel")
-    S("videos-command-form", "keyboard", *VID, *M, "Color clip", "wait:1.5", "is:r=videos.panel", "field:0",
+    S("videos-command-form", "populated", *VID, *M, "Color clip", "wait:1.5", "is:r=videos.form")
+    S("videos-command-form", "keyboard", *VID, *M, "Color clip", "wait:1.5", "is:r=videos.form", "field:0",
       "wait:1")
     S("videos-title", "populated", *VID, *M, "Title", "wait:1.5", "is:r=videos.panel.title")
     S("videos-title", "keyboard", *VID, *M, "Title", "wait:1.5", "is:r=videos.panel.title", "field:0", "wait:1")
     if w.d.device == "phone":
         S("videos-panel-sheet", "populated", *VID, *M)
-    S("videos-more-menu", "populated", *VID, "d=Video actions", "wait:1")
-    TOOLS = VID + ("Tools", "wait:1.5", "is:Editing tools|Tools opened no Editing tools sheet")
+    MENU = ("r=videos.editor.title", "wait:1.5", "is:r=videos.projectMenu|the title opened no Project menu")
+    S("videos-more-menu", "populated", *VID, *MENU)
+    TOOLS = VID + ("Tools", "wait:1.5", "is:Editing tools|Tools opened no Editing tools panel")
     S("videos-tools", "populated", *TOOLS)
     S("videos-advanced", "populated", *TOOLS, "Export a timeline", "wait:1",
       "is:FCPXML|Export a timeline opened no format menu")
     S("videos-control-menus", "populated", *TOOLS, "Color scopes", "wait:1.5",
       "Scope", "wait:1", "is:~Waveform|the Scope row opened no menu")
-    S("videos-history", "populated", *VID, *(("d=Video actions", "wait:1.5", "t=History") if w.d.device == "phone"
+    S("videos-history", "populated", *VID, *((*MENU, "r=videos.menu.history") if w.d.device == "phone"
                                              else ("r=videos.inspector.tab.history",)), "wait:1.5",
       "is:Opened|History opened no history list")
-    S("videos-rename", "populated", *VID, "d=Video actions", "wait:1", "Rename…", "wait:1", "esc")
-    S("videos-rename", "keyboard", *VID, "d=Video actions", "wait:1", "Rename…", "wait:1.5")
-    S("videos-editor", "error", *VID, "lock:w:files/Videos", "d=Video actions", "wait:1", "Rename…", "wait:1.5",
-      "field:0", "type:2", "esc", "t=Rename", "wait:2", "is:~could not be updated|the rename into a write-locked library "
-      "showed no alert", renav=True)
+    S("videos-rename", "populated", *VID, *MENU, "is:r=videos.projectMenu.name")
+    S("videos-rename", "keyboard", *VID, *MENU, "r=videos.projectMenu.name", "wait:1")
+    S("videos-editor", "error", *VID, "lock:w:files/Videos", *MENU, "r=videos.projectMenu.name", "wait:1", "type:2", "key:66",
+      "wait:2", "is:~could not be updated|the rename into a write-locked library showed no alert", renav=True)
     S("videos-library", "error", *VIDEOS, "lock:w:files/Videos", "d=More actions", "wait:1", "~Duplicate", "wait:2",
       "is:~could not be updated|a duplicate into a write-locked library showed no alert", renav=True)
     S("videos-delete", "populated", *VIDEOS, "d=More actions", "Delete", "wait:1")
-    S("videos-share-menu", "populated", *VID, "Share")
+    S("videos-share-menu", "populated", *VID, *MENU, "r=videos.projectMenu.export", "wait:1", "is:ProRes|Export opened no formats")
 
 
 B2 = ("r=sheets.cell.B2", "wait:1")

@@ -23,8 +23,6 @@
     <string name="videos_just_now">baru saja</string>
     <string name="videos_undo">Urungkan</string>
     <string name="videos_redo">Ulangi</string>
-    <string name="videos_share">Bagikan</string>
-    <string name="videos_video_actions">Tindakan video</string>
     <string name="videos_share_video">Bagikan video</string>
     <string name="videos_share_send">Bagikan</string>
     <string name="videos_save_to_files">Simpan ke File</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Tambahkan klip untuk mengekspor video</string>
     <string name="videos_share_no_app">Tidak ada aplikasi yang dapat membagikan file ini.</string>
     <string name="videos_menu_settings">Pengaturan proyek…</string>
-    <string name="videos_menu_mixer">Mixer audio</string>
     <string name="videos_menu_tools">Alat pengeditan</string>
     <string name="videos_menu_relink">Tautkan ulang media (%1$d)</string>
-    <string name="videos_menu_delete">Hapus video…</string>
-    <string name="videos_rename_title">Ganti nama video</string>
-    <string name="videos_rename_field">Nama</string>
     <string name="videos_delete_title">Hapus video?</string>
     <string name="videos_delete_message">“%1$s” dan media yang diimpornya akan dihapus. Tindakan ini tidak dapat diurungkan.</string>
     <string name="videos_delete">Hapus</string>
@@ -1449,7 +1443,6 @@
     <string name="videos_fx_path_points">Titik jalur</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Kembali ke alat pengeditan</string>
     <string name="videos_tools_playback">Pemutaran</string>
     <string name="videos_tools_gpu">Render dipercepat</string>
     <string name="videos_tools_color_delivery">Warna dan pengiriman</string>
@@ -1575,6 +1568,7 @@
     <string name="videos_err_hdr_space">Pilih ruang kerja HDR sebelum mengekspor HDR.</string>
     <string name="videos_err_gpu">Render dipercepat tidak tersedia di perangkat ini.</string>
     <string name="videos_err_engine">Mesin video tidak dapat menyelesaikan operasi ini.</string>
+    <string name="videos_still_working">Video masih bekerja. Coba lagi sebentar lagi.</string>
     <string name="videos_err_update">Video ini tidak dapat diperbarui.</string>
     <string name="videos_err_engine_missing">Mesin video tidak ada di build ini: %1$s</string>
     <string name="videos_err_close_first">Tutup proyek ini sebelum menghapusnya.</string>

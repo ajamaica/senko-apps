@@ -9,5 +9,5 @@ src/android/app/src/main/java/com/usesenko/app/decks/DeckScreen.kt DeckScreen  #
 src/android/app/src/main/java/com/usesenko/app/office/shell/OfficeAskPlace.kt rememberOfficeAskPlace  # hinge placement: the editor gives up the physical pane beyond the hinge (EditorChatPanel's BeyondHinge, the reading end) while Ask Senko's panel is there
 src/android/app/src/main/java/com/usesenko/app/ui/browser/BrowserPanel.kt BrowserSheet  # hinge placement: the browser takes the pane after the hinge in reading order (EditorChatPanelPlacement)
 src/android/app/src/main/java/com/usesenko/app/images/ui/ImagesScreen.kt ImagesScreen  # hinge placement: the editor keeps the reading-start pane, Ask Senko's panel the one beyond the hinge
-src/android/app/src/main/java/com/usesenko/app/videos/VideosScreen.kt VideosScreen  # hinge placement: the editor keeps the reading-start pane, Ask Senko's panel the one beyond the hinge
+src/android/app/src/main/java/com/usesenko/app/videos/VideosEditor.kt VideosEditor  # hinge placement: the editor keeps the reading-start pane, Ask Senko's panel the one beyond the hinge
 src/android/app/src/main/java/com/usesenko/app/publish/PublishPreviewMenu.kt ofOwnersText  # owner text reads in its own direction (Content) but aligns to the app's reading start, a physical side

@@ -1,21 +1,11 @@
 package com.usesenko.app.videos
 
-import com.usesenko.app.ui.components.SenkoActionButton
-import com.usesenko.app.ui.components.SenkoActionKind
-import com.usesenko.app.ui.components.SenkoActionSize
-import com.usesenko.app.ui.components.SenkoFootnote
-import com.usesenko.app.ui.components.SenkoIconButton
-import com.usesenko.app.ui.components.SenkoSectionEmpty
-import com.usesenko.app.ui.components.SenkoSheetHeader
-import com.usesenko.app.ui.theme.SenkoSpace
-import com.usesenko.app.ui.editor.EditorGlyphs
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.*
@@ -27,55 +17,48 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.BuildConfig
 import com.usesenko.app.R
+import com.usesenko.app.ui.components.SenkoFootnote
 import com.usesenko.app.ui.components.SenkoMenuButton
-import com.usesenko.app.ui.editor.EditorTextAction
-import com.usesenko.app.ui.editor.EditorTip
-import org.json.JSONObject
 import com.usesenko.app.ui.components.SenkoMenuItem
+import com.usesenko.app.ui.components.SenkoSectionEmpty
+import com.usesenko.app.ui.editor.EditorGlyphs
+import com.usesenko.app.ui.editor.EditorTextAction
+import com.usesenko.app.ui.theme.SenkoSpace
+import org.json.JSONObject
 
 // Editing tools: playback, color and delivery, missing media, the inspect-and-edit pages and timeline interchange, in
 // the forms' control language (menus, toggles, sliders, timecode fields; every button with its icon). iOS twin:
 // src/ios/Videos/UI/VideoAdvancedTools.swift.
 
+/** Editing tools' pages: name, line under it in the list, icon. */
+internal val videoToolsPages: Map<String, Triple<Int, Int, ImageVector>> = linkedMapOf(
+    "scopes" to Triple(R.string.videos_tools_scopes, R.string.videos_tools_scopes_detail, Icons.Outlined.BarChart),
+    "keyframes" to Triple(R.string.videos_tools_keyframes, R.string.videos_tools_keyframes_detail, EditorGlyphs.Keyframe),
+    "multicam" to Triple(R.string.videos_tools_multicam, R.string.videos_tools_multicam_detail, Icons.Outlined.VideoCameraBack),
+    "tracking" to Triple(R.string.videos_tools_tracking, R.string.videos_tools_tracking_detail, Icons.Outlined.CenterFocusStrong),
+    "speech" to Triple(R.string.videos_tools_speech, R.string.videos_tools_speech_detail, Icons.Outlined.Mic),
+    "all" to Triple(R.string.videos_all_commands, R.string.videos_tools_all_detail, Icons.AutoMirrored.Outlined.ListAlt))
+
 /**
- * Editing tools: the list, or one of its pages in place ([VideosModel.toolsPage], kept on the model so a layout change keeps
- * it): a sheet on phones, the inspector's Properties in wide. Pages: `videos.tools.page.<scopes|keyframes|multicam|tracking|
- * speech|allCommands>`; a page's header has Back (`videos.tools.back`); Done (`videos.tools.done`) closes the tools.
- * [allCommands]: All editing commands' page (search and list).
+ * Editing tools' content: the list, or one of its pages in place ([VideosModel.toolsPage], kept on the model so a layout
+ * change keeps it), under the shell's panel header, which has the page's name and Back. Pages: `videos.tools.page.<scopes|
+ * keyframes|multicam|tracking|speech|allCommands>`. [allCommands]: All editing commands' page (search and list).
  */
 @Composable
-internal fun VideoAdvancedTools(model: VideosModel, done: () -> Unit, importTimeline: () -> Unit, relink: (Long, Boolean) -> Unit,
-                                modifier: Modifier = Modifier, allCommands: @Composable (Modifier) -> Unit) {
+internal fun VideoAdvancedTools(model: VideosModel, importTimeline: () -> Unit, relink: (Long, Boolean) -> Unit, modifier: Modifier = Modifier,
+                                allCommands: @Composable (Modifier) -> Unit) {
     val page = model.toolsPage
     val locked = model.busy || model.recordingSince != null
-    // Same header as every other Videos sheet; pushed pages get a back arrow.
-    val pages = linkedMapOf(
-        "scopes" to Triple(R.string.videos_tools_scopes, R.string.videos_tools_scopes_detail, Icons.Outlined.BarChart),
-        "keyframes" to Triple(R.string.videos_tools_keyframes, R.string.videos_tools_keyframes_detail, EditorGlyphs.Keyframe),
-        "multicam" to Triple(R.string.videos_tools_multicam, R.string.videos_tools_multicam_detail, Icons.Outlined.VideoCameraBack),
-        "tracking" to Triple(R.string.videos_tools_tracking, R.string.videos_tools_tracking_detail, Icons.Outlined.CenterFocusStrong),
-        "speech" to Triple(R.string.videos_tools_speech, R.string.videos_tools_speech_detail, Icons.Outlined.Mic),
-        "all" to Triple(R.string.videos_all_commands, R.string.videos_tools_all_detail, Icons.AutoMirrored.Outlined.ListAlt))
-    Column(modifier) {
-        SenkoSheetHeader(title = { Text(stringResource(pages[page]?.first ?: R.string.videos_menu_tools)) },
-            leading = {
-                val back = stringResource(R.string.videos_tools_back)
-                if (page.isNotEmpty()) EditorTip(back) { tip ->
-                    SenkoIconButton(Icons.AutoMirrored.Outlined.ArrowBack, back, { model.toolsPage = "" }, selected = null, modifier = tip.testTag("videos.tools.back"))
-                }
-            },
-            trailing = {
-                SenkoActionButton(stringResource(R.string.editor_done), Icons.Outlined.Check, done, SenkoActionKind.Primary, SenkoActionSize.Compact,
-                    // The capsule's edge on the sheet's 16 dp content inset (the header itself pads 8).
-                    modifier = Modifier.padding(end = SenkoSpace.s8).testTag("videos.tools.done"))
-            })
-        if (page == "all") { allCommands(Modifier.weight(1f, fill = false)); return@Column }
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (page == "all") return allCommands(modifier)
+    // Each page starts at its own top.
+    key(page) {
+        Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = SenkoSpace.s16, vertical = SenkoSpace.s8), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s12)) {
             when (page) {
                 "scopes" -> ScopePanel(model)
                 "keyframes" -> KeyframePanel(model)
@@ -109,7 +92,7 @@ internal fun VideoAdvancedTools(model: VideosModel, done: () -> Unit, importTime
                         model.missingMedia.forEach { media -> EditorTextAction(stringResource(R.string.videos_tools_relink, media.optString("name")), Icons.Outlined.Link, { relink(media.getLong("item"), force) }, enabled = !locked) }
                     }
                     VideoFormSection(header = stringResource(R.string.videos_tools_inspect)) {
-                        pages.forEach { (name, row) -> val (title, detail, icon) = row
+                        videoToolsPages.forEach { (name, row) -> val (title, detail, icon) = row
                             ListItem(headlineContent = { Text(stringResource(title)) }, supportingContent = { Text(stringResource(detail)) },
                                 leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface) },
                                 trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },

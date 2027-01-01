@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
@@ -60,13 +61,14 @@ import com.usesenko.app.ui.theme.SenkoType
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** One tool or mode of a [SenkoToolStrip]. [tag] is its test tag. */
+/** One tool or mode of a [SenkoToolStrip]. [tag] is its test tag; [hint] is what TalkBack adds (why the tool is off). */
 class SenkoToolStripItem(
     val tag: String,
     val label: String,
     val icon: ImageVector,
     val selected: Boolean = false,
     val enabled: Boolean = true,
+    val hint: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -186,6 +188,7 @@ private fun Tile(item: SenkoToolStripItem, axis: SenkoToolStripAxis) = EditorTip
             .clickable(enabled = item.enabled, onClick = item.onClick).hand()
             .semantics(mergeDescendants = true) {
                 contentDescription = item.label; role = Role.Tab; selected = item.selected
+                item.hint?.let { stateDescription = it }
                 if (!item.enabled) disabled()
             }.testTag(item.tag),
         horizontalAlignment = Alignment.CenterHorizontally,

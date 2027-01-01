@@ -23,8 +23,6 @@
     <string name="videos_just_now">proprio ora</string>
     <string name="videos_undo">Annulla</string>
     <string name="videos_redo">Ripeti</string>
-    <string name="videos_share">Condividi</string>
-    <string name="videos_video_actions">Azioni video</string>
     <string name="videos_share_video">Condividi video</string>
     <string name="videos_share_send">Condividi</string>
     <string name="videos_save_to_files">Salva in File</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Aggiungi una clip per esportare un video</string>
     <string name="videos_share_no_app">Nessuna app può condividere questo file.</string>
     <string name="videos_menu_settings">Impostazioni progetto…</string>
-    <string name="videos_menu_mixer">Mixer audio</string>
     <string name="videos_menu_tools">Strumenti di modifica</string>
     <string name="videos_menu_relink">Ricollega media (%1$d)</string>
-    <string name="videos_menu_delete">Elimina video…</string>
-    <string name="videos_rename_title">Rinomina video</string>
-    <string name="videos_rename_field">Nome</string>
     <string name="videos_delete_title">Eliminare il video?</string>
     <string name="videos_delete_message">«%1$s» e i suoi contenuti importati verranno eliminati. L’operazione non può essere annullata.</string>
     <string name="videos_delete">Elimina</string>
@@ -1451,7 +1445,6 @@
     <string name="videos_fx_path_points">Punti del tracciato</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Torna agli strumenti di modifica</string>
     <string name="videos_tools_playback">Riproduzione</string>
     <string name="videos_tools_gpu">Rendering accelerato</string>
     <string name="videos_tools_color_delivery">Colore e consegna</string>
@@ -1579,6 +1572,7 @@
     <string name="videos_err_hdr_space">Scegli uno spazio di lavoro HDR prima di esportare in HDR.</string>
     <string name="videos_err_gpu">Il rendering accelerato non è disponibile su questo dispositivo.</string>
     <string name="videos_err_engine">Il motore video non è riuscito a completare questa operazione.</string>
+    <string name="videos_still_working">Video sta ancora lavorando. Riprova tra un momento.</string>
     <string name="videos_err_update">Impossibile aggiornare questo video.</string>
     <string name="videos_err_engine_missing">Il motore video manca in questa build: %1$s</string>
     <string name="videos_err_close_first">Chiudi questo progetto prima di eliminarlo.</string>

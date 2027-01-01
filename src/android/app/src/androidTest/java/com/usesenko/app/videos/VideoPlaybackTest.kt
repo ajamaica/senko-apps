@@ -6,13 +6,31 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.SystemClock
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.usesenko.app.ui.theme.SenkoTheme
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -23,26 +41,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
-import com.usesenko.app.ui.theme.SenkoTheme
 import org.junit.Test
 import org.junit.runner.RunWith
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.launch
-import java.io.File
-import java.util.UUID
 
 /**
  * The Senko preview player through VideosModel and the production JNI: a 4 s color matte under a
@@ -217,7 +217,8 @@ class VideoPlaybackTest {
         assertTrue("latency $latency frames", latency in 0..FPS / 2)
         assertTrue("audible clock advanced $audibleAdvanced frames in 1 s", audibleAdvanced >= FPS * 0.6)
         assertEquals("clock advanced $advanced frames, expected $expected", expected, advanced, expected * 0.25)
-        assertEquals("the ruler follows the playback clock", main { model.playback.clockFrame.value }, main { model.frame })
+        // One read: a frame may pass between two.
+        main { assertEquals("the ruler follows the playback clock", model.playback.clockFrame.value, model.frame) }
         // The ready run starts at the engine's clock, which leads the audible frame by the latency.
         main { model.playback.readyRange.value?.let { assertTrue("ready $it", it.first <= model.playback.clockFrame.value + model.playback.latencyFrames + 1) } }
     }

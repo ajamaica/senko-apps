@@ -6,7 +6,6 @@
     <string name="editor_editing">編集中…</string>
     <string name="editor_not_saved">未保存</string>
     <string name="editor_rename">名前を変更</string>
-    <string name="editor_rename_menu">名前を変更…</string>
     <string name="editor_close_panel">パネルを閉じる</string>
     <string name="editor_eyedropper">スポイト</string>
     <string name="editor_color_custom">ユーザー定義…</string>

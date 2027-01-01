@@ -6,7 +6,6 @@
     <string name="editor_editing">편집 중…</string>
     <string name="editor_not_saved">저장 안 됨</string>
     <string name="editor_rename">이름 변경</string>
-    <string name="editor_rename_menu">이름 변경…</string>
     <string name="editor_close_panel">패널 닫기</string>
     <string name="editor_eyedropper">스포이트</string>
     <string name="editor_color_custom">사용자 지정…</string>

@@ -6,7 +6,6 @@
     <string name="editor_editing">Wird bearbeitet …</string>
     <string name="editor_not_saved">Nicht gesichert</string>
     <string name="editor_rename">Umbenennen</string>
-    <string name="editor_rename_menu">Umbenennen …</string>
     <string name="editor_close_panel">Bereich schließen</string>
     <string name="editor_eyedropper">Pipette</string>
     <string name="editor_color_custom">Benutzerdefiniert …</string>

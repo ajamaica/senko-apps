@@ -23,8 +23,6 @@
     <string name="videos_just_now">刚刚</string>
     <string name="videos_undo">撤销</string>
     <string name="videos_redo">重做</string>
-    <string name="videos_share">分享</string>
-    <string name="videos_video_actions">视频操作</string>
     <string name="videos_share_video">分享视频</string>
     <string name="videos_share_send">分享</string>
     <string name="videos_save_to_files">保存到文件</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">添加剪辑以导出视频</string>
     <string name="videos_share_no_app">没有可分享此文件的应用。</string>
     <string name="videos_menu_settings">项目设置…</string>
-    <string name="videos_menu_mixer">音频调音台</string>
     <string name="videos_menu_tools">编辑工具</string>
     <string name="videos_menu_relink">重新链接媒体（%1$d）</string>
-    <string name="videos_menu_delete">删除视频…</string>
-    <string name="videos_rename_title">重命名视频</string>
-    <string name="videos_rename_field">名称</string>
     <string name="videos_delete_title">删除视频？</string>
     <string name="videos_delete_message">“%1$s”及其导入的媒体将被删除。此操作无法撤销。</string>
     <string name="videos_delete">删除</string>
@@ -1449,7 +1443,6 @@
     <string name="videos_fx_path_points">路径点</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">返回编辑工具</string>
     <string name="videos_tools_playback">播放</string>
     <string name="videos_tools_gpu">加速渲染</string>
     <string name="videos_tools_color_delivery">颜色与交付</string>
@@ -1575,6 +1568,7 @@
     <string name="videos_err_hdr_space">导出 HDR 前请选择 HDR 工作色彩空间。</string>
     <string name="videos_err_gpu">此设备不支持加速渲染。</string>
     <string name="videos_err_engine">视频引擎无法完成此操作。</string>
+    <string name="videos_still_working">视频仍在处理中。请稍后再试。</string>
     <string name="videos_err_update">无法更新此视频。</string>
     <string name="videos_err_engine_missing">此版本缺少视频引擎：%1$s</string>
     <string name="videos_err_close_first">请先关闭此项目，再将其删除。</string>

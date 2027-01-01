@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -17,13 +18,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipe
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.ui.theme.SenkoTheme
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -34,7 +35,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * V3 timeline (Task 11) through the real VideosScreen on the "Transport fixture" (1280×720 at 24 fps, a 6 s matte on V1
@@ -229,7 +229,7 @@ class VideoTimelineDeviceTest {
         val tpf = main { model.ticksPerFrame }
         val initial = first.getLong("duration") / tpf
         // The chip: close the panel, then tap it.
-        node("videos.panel.close").performClick()
+        node("studio.panel.close").performClick()
         assertTrue(poll(5.0) { exists("videos.panel.transition") == 0 && exists("videos.timeline.transition.${first.getLong("id")}") == 1 })
         shot("v3-transition-chip")
         node("videos.timeline.transition.${first.getLong("id")}").performClick()
@@ -590,12 +590,9 @@ class VideoTimelineDeviceTest {
         val menu = compose.onAllNodes(hasTestTag("videos.menu"), useUnmergedTree = true).fetchSemanticsNodes().single()
         val top = menu.positionOnScreen.y
         val bottom = top + menu.size.height
-        // The branch is the screen's, not the test's choice: downward when the menu fits below the press, else upward.
-        val screen = instrumentation.targetContext.resources.displayMetrics.heightPixels
-        val downward = pressY + menu.size.height <= screen
-        val edge = if (downward) top else bottom
-        assertTrue("the menu (${top / dp}–${bottom / dp} dp, ${if (downward) "down" else "up"}) opens within 24 dp of the press ${pressY / dp} dp",
-            kotlin.math.abs(edge - pressY) <= 24 * dp)
+        // Which way it opens is the room's to say (SenkoMenuPlacement.InsideMargin); either way an edge is at the finger.
+        val away = minOf(kotlin.math.abs(top - pressY), kotlin.math.abs(bottom - pressY))
+        assertTrue("the menu (${top / dp}–${bottom / dp} dp) opens within 24 dp of the press ${pressY / dp} dp", away <= 24 * dp)
         shot("v4-menu-at-press")
     }
 

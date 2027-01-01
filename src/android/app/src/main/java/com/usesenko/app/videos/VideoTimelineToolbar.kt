@@ -1,11 +1,5 @@
 package com.usesenko.app.videos
 
-import com.usesenko.app.ui.components.SenkoIconTone
-import com.usesenko.app.ui.components.SenkoSliderRow
-import com.usesenko.app.ui.components.SenkoIconButton
-import com.usesenko.app.ui.components.SenkoActionSize
-import com.usesenko.app.ui.components.SenkoActionKind
-import com.usesenko.app.ui.components.SenkoActionButton
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,12 +36,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.BuildConfig
 import com.usesenko.app.R
+import com.usesenko.app.ui.components.SenkoActionButton
+import com.usesenko.app.ui.components.SenkoActionKind
+import com.usesenko.app.ui.components.SenkoActionSize
+import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.components.SenkoIconTone
+import com.usesenko.app.ui.components.SenkoSliderRow
 import com.usesenko.app.ui.editor.EditorTip
-import org.json.JSONObject
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import org.json.JSONObject
 
 /**
  * The timeline toolbar's pure rules: where the clip actions go and when they are live, "+ Media"'s look, when adding media
@@ -69,9 +69,6 @@ internal object VideoTimelineToolbarRules {
     val clipActions: List<VideoContextAction> = listOf(VideoContextAction.Split, VideoContextAction.Duplicate, VideoContextAction.Delete)
     /** The toolbar carries [clipActions] in [mode]: wide always (its context bar is gone), landscape behind its flag. */
     fun clipActions(mode: VideosLayoutMode): Boolean = mode == VideosLayoutMode.WIDE || (mode == VideosLayoutMode.LANDSCAPE && LANDSCAPE_CLIP_ACTIONS)
-    /** The context bar sits at the timeline panel's top: landscape while its toolbar does not take the clip actions (never,
-     *  since [LANDSCAPE_CLIP_ACTIONS]). Phones and tabletop keep it above the tool strip; wide has none. */
-    fun contextBarInPanel(mode: VideosLayoutMode): Boolean = mode == VideosLayoutMode.LANDSCAPE && !LANDSCAPE_CLIP_ACTIONS
     /** The clip actions are live with a clip selected, nothing locking the clips (a form, Ask Senko holding the editor) and
      *  no work running; each still asks the model whether it applies now (Split needs the playhead inside the clip). */
     fun clipActionsEnabled(selected: Boolean, locked: Boolean, busy: Boolean): Boolean = selected && !locked && !busy

@@ -23,8 +23,6 @@
     <string name="videos_just_now">à l\'instant</string>
     <string name="videos_undo">Annuler</string>
     <string name="videos_redo">Rétablir</string>
-    <string name="videos_share">Partager</string>
-    <string name="videos_video_actions">Actions de la vidéo</string>
     <string name="videos_share_video">Partager la vidéo</string>
     <string name="videos_share_send">Partager</string>
     <string name="videos_save_to_files">Enregistrer dans Fichiers</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Ajoutez un clip pour exporter une vidéo</string>
     <string name="videos_share_no_app">Aucune app ne peut partager ce fichier.</string>
     <string name="videos_menu_settings">Réglages du projet…</string>
-    <string name="videos_menu_mixer">Mixeur audio</string>
     <string name="videos_menu_tools">Outils de montage</string>
     <string name="videos_menu_relink">Relier les médias (%1$d)</string>
-    <string name="videos_menu_delete">Supprimer la vidéo…</string>
-    <string name="videos_rename_title">Renommer la vidéo</string>
-    <string name="videos_rename_field">Nom</string>
     <string name="videos_delete_title">Supprimer la vidéo ?</string>
     <string name="videos_delete_message">« %1$s » et ses médias importés seront supprimés. Cette action est irréversible.</string>
     <string name="videos_delete">Supprimer</string>
@@ -1451,7 +1445,6 @@
     <string name="videos_fx_path_points">Points du tracé</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Retour aux outils de montage</string>
     <string name="videos_tools_playback">Lecture</string>
     <string name="videos_tools_gpu">Rendu accéléré</string>
     <string name="videos_tools_color_delivery">Couleur et livraison</string>
@@ -1579,6 +1572,7 @@
     <string name="videos_err_hdr_space">Choisissez un espace de travail HDR avant d’exporter en HDR.</string>
     <string name="videos_err_gpu">Le rendu accéléré n’est pas disponible sur cet appareil.</string>
     <string name="videos_err_engine">Le moteur vidéo n’a pas pu terminer cette opération.</string>
+    <string name="videos_still_working">Vidéos est encore occupé. Réessayez dans un instant.</string>
     <string name="videos_err_update">Impossible de mettre à jour cette vidéo.</string>
     <string name="videos_err_engine_missing">Le moteur vidéo est absent de cette version : %1$s</string>
     <string name="videos_err_close_first">Fermez ce projet avant de le supprimer.</string>

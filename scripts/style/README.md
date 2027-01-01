@@ -245,10 +245,10 @@ Rules:
   `CodeRunTabView.swift`. Add a file there when one is split off an editor; a test checks that the listed ones exist.
   The shell (`src/ios/SenkoShell/Studio/`) draws an editor's bars and tools. The libraries and other files are not read;
   a sheet's bar in a listed file keeps its buttons with a marker. Not seen, as above: chrome behind a helper in another
-  file. Android: `SenkoNavigationBar(`, `SenkoEditorTitleButton(`, `SenkoToolStrip(`, `EditorHeaderCapsule(`, a Material
+  file. Android: `SenkoNavigationBar(`, `SenkoEditorTitleButton(`, `SenkoToolStrip(`, a Material
   `TopAppBar(` (and its variants) or `BottomAppBar(` in the editors that are on the shell, listed in
-  `STUDIO_EDITORS_ANDROID`: Photos' `ImagesEditor.kt`, `ImagesShell.kt` and `ImagesWideChrome.kt`. Videos and Code join
-  the list when they move.
+  `STUDIO_EDITORS_ANDROID`: Photos' `ImagesEditor.kt`, `ImagesShell.kt` and `ImagesWideChrome.kt`; Videos'
+  `VideosEditor.kt` and `VideosShell.kt`. Code joins the list when it moves.
 - `circle-press`: iOS, a `Button` whose label holds a `SenkoCircleLabel(` and whose own modifiers (read across lines
   and through `#if`) include `.buttonStyle(.plain)` or `PlainButtonStyle()`: use `.buttonStyle(.senkoCircle)`, which
   presses, or `SenkoCircleButton`. A `Menu` or `NavigationLink` label is not a button's. A marker on the style's line

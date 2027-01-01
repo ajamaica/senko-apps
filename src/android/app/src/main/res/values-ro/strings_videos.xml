@@ -23,8 +23,6 @@
     <string name="videos_just_now">chiar acum</string>
     <string name="videos_undo">Anulează</string>
     <string name="videos_redo">Refă</string>
-    <string name="videos_share">Partajează</string>
-    <string name="videos_video_actions">Acțiuni video</string>
     <string name="videos_share_video">Partajează videoclipul</string>
     <string name="videos_share_send">Partajează</string>
     <string name="videos_save_to_files">Salvează în Fișiere</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Adaugă un clip pentru a exporta un videoclip</string>
     <string name="videos_share_no_app">Nicio aplicație nu poate partaja acest fișier.</string>
     <string name="videos_menu_settings">Setări proiect…</string>
-    <string name="videos_menu_mixer">Mixer audio</string>
     <string name="videos_menu_tools">Instrumente de editare</string>
     <string name="videos_menu_relink">Reconectează media (%1$d)</string>
-    <string name="videos_menu_delete">Șterge videoclipul…</string>
-    <string name="videos_rename_title">Redenumește videoclipul</string>
-    <string name="videos_rename_field">Nume</string>
     <string name="videos_delete_title">Ștergi videoclipul?</string>
     <string name="videos_delete_message">„%1$s” și fișierele media importate vor fi șterse. Acțiunea nu poate fi anulată.</string>
     <string name="videos_delete">Șterge</string>
@@ -1451,7 +1445,6 @@
     <string name="videos_fx_path_points">Puncte traseu</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Înapoi la instrumentele de editare</string>
     <string name="videos_tools_playback">Redare</string>
     <string name="videos_tools_gpu">Randare accelerată</string>
     <string name="videos_tools_color_delivery">Culoare și livrare</string>
@@ -1579,6 +1572,7 @@
     <string name="videos_err_hdr_space">Alege un spațiu de lucru HDR înainte de a exporta HDR.</string>
     <string name="videos_err_gpu">Randarea accelerată nu este disponibilă pe acest dispozitiv.</string>
     <string name="videos_err_engine">Motorul video nu a putut finaliza această operațiune.</string>
+    <string name="videos_still_working">Videoclipuri încă lucrează. Încearcă din nou peste câteva momente.</string>
     <string name="videos_err_update">Acest videoclip nu a putut fi actualizat.</string>
     <string name="videos_err_engine_missing">Motorul video lipsește din această versiune: %1$s</string>
     <string name="videos_err_close_first">Închide acest proiect înainte de a-l șterge.</string>

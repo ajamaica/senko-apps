@@ -6,7 +6,6 @@
     <string name="editor_editing">Редактирование…</string>
     <string name="editor_not_saved">Не сохранено</string>
     <string name="editor_rename">Переименовать</string>
-    <string name="editor_rename_menu">Переименовать…</string>
     <string name="editor_close_panel">Закрыть панель</string>
     <string name="editor_eyedropper">Пипетка</string>
     <string name="editor_color_custom">Пользовательский…</string>

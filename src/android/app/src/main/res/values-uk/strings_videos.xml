@@ -23,8 +23,6 @@
     <string name="videos_just_now">щойно</string>
     <string name="videos_undo">Відмінити</string>
     <string name="videos_redo">Повторити</string>
-    <string name="videos_share">Поділитися</string>
-    <string name="videos_video_actions">Дії з відео</string>
     <string name="videos_share_video">Поділитися відео</string>
     <string name="videos_share_send">Поділитися</string>
     <string name="videos_save_to_files">Зберегти у Файли</string>
@@ -38,12 +36,8 @@
     <string name="videos_share_empty">Додайте кліп, щоб експортувати відео</string>
     <string name="videos_share_no_app">Немає застосунку, який може поділитися цим файлом.</string>
     <string name="videos_menu_settings">Налаштування проєкту…</string>
-    <string name="videos_menu_mixer">Аудіомікшер</string>
     <string name="videos_menu_tools">Інструменти монтажу</string>
     <string name="videos_menu_relink">Перепідв’язати медіафайли (%1$d)</string>
-    <string name="videos_menu_delete">Видалити відео…</string>
-    <string name="videos_rename_title">Перейменувати відео</string>
-    <string name="videos_rename_field">Назва</string>
     <string name="videos_delete_title">Видалити відео?</string>
     <string name="videos_delete_message">«%1$s» та імпортовані медіафайли буде видалено. Цю дію не можна відмінити.</string>
     <string name="videos_delete">Видалити</string>
@@ -1452,7 +1446,6 @@
     <string name="videos_fx_path_points">Точки контуру</string>
     <string name="videos_form_axis_x">%1$s X</string>
     <string name="videos_form_axis_y">%1$s Y</string>
-    <string name="videos_tools_back">Назад до інструментів монтажу</string>
     <string name="videos_tools_playback">Відтворення</string>
     <string name="videos_tools_gpu">Прискорений рендеринг</string>
     <string name="videos_tools_color_delivery">Колір і вивід</string>
@@ -1581,6 +1574,7 @@
     <string name="videos_err_hdr_space">Перед експортом HDR виберіть робочий простір HDR.</string>
     <string name="videos_err_gpu">Прискорений рендеринг недоступний на цьому пристрої.</string>
     <string name="videos_err_engine">Відеорушію не вдалося завершити цю операцію.</string>
+    <string name="videos_still_working">Відео ще працює. Спробуйте знову за мить.</string>
     <string name="videos_err_update">Не вдалося оновити це відео.</string>
     <string name="videos_err_engine_missing">У цій збірці немає відеорушія: %1$s</string>
     <string name="videos_err_close_first">Закрийте цей проєкт, перш ніж видаляти його.</string>

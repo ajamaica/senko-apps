@@ -77,8 +77,8 @@ Rules:
                .sideRailActions(, ToolbarItem(, ToolbarItemGroup( (or either with a `{`), SenkoModeControl( or
                SenkoToolStrip(. The studio app shell draws an editor's bars and tools; the bar of a sheet the editor
                opens takes a marker. Android, the editors that are on the shell (the files in STUDIO_EDITORS_ANDROID): a
-               line with SenkoNavigationBar(, SenkoEditorTitleButton(, SenkoToolStrip(, EditorHeaderCapsule( or a
-               Material TopAppBar( or BottomAppBar(.
+               line with SenkoNavigationBar(, SenkoEditorTitleButton(, SenkoToolStrip( or a Material
+               TopAppBar( or BottomAppBar(.
   bad-marker   an exception marker whose class is not one of EXCEPTION_CLASSES (the spec's table), whose reason is
                empty, or that does not parse; a Style composition marker that is not directly above a declaration,
                whose declaration's body uses no Senko Style component (a name starting with Senko/senko declared in a
@@ -193,7 +193,8 @@ STUDIO_EDITORS = ("src/ios/Images/UI/ImagesEditorView.swift", "src/ios/Images/UI
                   "src/ios/Code/UI/CodePhoneTabs.swift", "src/ios/Code/UI/CodeWidePanes.swift",
                   "src/ios/Code/Git/CodeGitTabView.swift", "src/ios/Code/Run/CodeRunTabView.swift")
 # The same on Android, an app at a time as it moves onto the shell.
-STUDIO_EDITORS_ANDROID = tuple(ANDROID_APP + path for path in ("images/ui/ImagesEditor.kt", "images/ui/ImagesShell.kt", "images/ui/ImagesWideChrome.kt"))
+STUDIO_EDITORS_ANDROID = tuple(ANDROID_APP + path for path in ("images/ui/ImagesEditor.kt", "images/ui/ImagesShell.kt", "images/ui/ImagesWideChrome.kt",
+                                                               "videos/VideosEditor.kt", "videos/VideosShell.kt"))
 # Editor chrome only an app shell draws (docs/design/senko-style.md, "Office app shell" and "Studio app shell"):
 # (rule, the editors' files, what is not an editor among them, the chrome, the reason).
 SHELL_CHROME = (
@@ -207,7 +208,7 @@ SHELL_CHROME = (
      re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\s*[({]|\bSenkoModeControl\(|\bSenkoToolStrip\("),
      "the studio app shell draws an editor's bars and tools"),
     ("studio-shell", STUDIO_EDITORS_ANDROID, (),
-     re.compile(r"\b(?:SenkoNavigationBar|SenkoEditorTitleButton|SenkoToolStrip|EditorHeaderCapsule|\w*TopAppBar|BottomAppBar)\("),
+     re.compile(r"\b(?:SenkoNavigationBar|SenkoEditorTitleButton|SenkoToolStrip|\w*TopAppBar|BottomAppBar)\("),
      "the studio app shell draws an editor's bars and tools"),
 )
 _KT_RAW = (r"Button|OutlinedButton|TextButton|FilledTonalButton|ElevatedButton|(?:Filled|Outlined|FilledTonal)?IconButton|"
