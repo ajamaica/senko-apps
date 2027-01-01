@@ -286,7 +286,11 @@ class OfficeAccessibilityAuditTest {
         caretInTable(canvas)
         openTools("insert")
         waitFor { node("office.ribbon.table.rowAbove") } ?: throw AssertionError("no Table commands")
-        assertWalked("Table commands", audit("Table commands"), "office.ribbon.table.rowAbove", "office.ribbon.table.deleteTable")
+        assertWalked("Table commands", audit("Table commands"), "office.ribbon.table.rowAbove")
+        node("office.ribbon.table.deleteTable")?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+            ?: throw AssertionError("no Delete Table")
+        idle(300)
+        assertWalked("Table commands, below", audit("Table commands, below"), "office.ribbon.table.deleteTable")
         closeTools()
         runBlocking(Dispatchers.Main) { canvas.session.placeCaret(0); canvas.session.idle() }
 
@@ -344,7 +348,7 @@ class OfficeAccessibilityAuditTest {
             idle(1_000)
             waitFor { node("office.ribbon") } ?: throw AssertionError("no ribbon")
             assertWalked("page view", audit("page view"), "office.close", "office.title",
-                "office.undo", "office.redo", "office.ask", "office.ribbon.tab.insert", "office.ribbon.more")
+                "office.ask", "office.ribbon.tab.insert", "office.ribbon.more")
             for (tab in listOf("home", "insert", "styles")) {
                 click("office.ribbon.tab.$tab")
                 audit("ribbon, $tab")

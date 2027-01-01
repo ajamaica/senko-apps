@@ -190,6 +190,7 @@ class DocsAskFlowTest {
         val arguments = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
         check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)) { "the field refused the text" }
         waitFor { chat?.inputText?.value?.takeIf { it == text } } ?: throw AssertionError("the text never reached the chat")
+        waitFor { node("docs.ask.send")?.takeIf { it.isEnabled } } ?: throw AssertionError("Send never came on")
         click("docs.ask.send")
     }
 

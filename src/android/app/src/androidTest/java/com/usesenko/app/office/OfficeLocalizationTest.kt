@@ -390,7 +390,10 @@ class OfficeLocalizationTest {
         runBlocking(Dispatchers.Main) {
             canvas.session.select(cell, cell)
             canvas.session.idle()
+            // The keyboard row shows while the page is typed in.
+            canvas.focusAndShowKeyboard()
         }
+        waitFor { node("office.editor.keyboardButtons") }
         idle(300)
     }
 

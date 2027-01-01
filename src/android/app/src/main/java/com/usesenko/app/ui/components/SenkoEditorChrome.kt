@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -413,7 +412,8 @@ fun SenkoPanelTabs(
     val outline = colors.outline
     Row(
         modifier.testTag(groupTag).height(SenkoControl.hitArea).clip(CircleShape).border(SenkoBorder.regular, outline, CircleShape)
-            .selectableGroup().semantics { collectionInfo = CollectionInfo(rowCount = 1, columnCount = tabs.size) },
+            // Not selectableGroup: it numbers the tabs by where they show, and gets them wrong when the row scrolls.
+            .semantics { collectionInfo = CollectionInfo(rowCount = 1, columnCount = tabs.size) },
     ) {
         tabs.forEachIndexed { index, (label, tag) ->
             if (index > 0) Box(Modifier.width(SenkoBorder.regular).fillMaxHeight().background(outline))

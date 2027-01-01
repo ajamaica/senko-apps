@@ -759,7 +759,7 @@ class OfficeEditorModel(
     val acceptsInput: Boolean get() = !isClosed && !askHolding && wordcraft?.isOpen == true
 
     /** The user's edits go through: the document isn't deleted and Ask Senko doesn't hold it. */
-    private val editable: Boolean get() = !deleted && !askHolding
+    val editable: Boolean get() = !deleted && !askHolding
 
     /** "Updated by Senko" shows for an agent write the editor didn't ask for, never while Ask Senko holds the document. */
     val showsAgentBanner: Boolean get() = agentUpdate != null && !askHolding
