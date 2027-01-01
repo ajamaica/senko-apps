@@ -37,6 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -77,7 +80,10 @@ import java.text.NumberFormat
 internal fun ShellMenuView(document: ShellDocument, menu: ShellMenu, ids: ShellIds, state: ShellMenuState, popover: Boolean) {
     val close = { state.close(document, menu) }
     if (popover) SenkoMenu(true, close, Modifier.testTag(ids.menu).semantics { testTagsAsResourceId = true }, width = ShellMetrics.menuWidth) {
-        Column(Modifier.padding(horizontal = SenkoSpace.s16, vertical = SenkoSpace.s12), Arrangement.spacedBy(SenkoSpace.s12)) {
+        // Opened by a key or TalkBack the focus starts on the menu: in the Name field it would raise the keyboard over the rows.
+        val start = remember { FocusRequester() }
+        LaunchedEffect(start) { start.requestFocus() }
+        Column(Modifier.focusRequester(start).focusTarget().padding(horizontal = SenkoSpace.s16, vertical = SenkoSpace.s12), Arrangement.spacedBy(SenkoSpace.s12)) {
             MenuSections(document, menu, ids, state)
         }
     } else SenkoSheetScaffold(stringResource(document.app.menuNoun), "${ids.menu}.close", close, fitsContent = true) {

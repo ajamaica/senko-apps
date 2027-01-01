@@ -215,6 +215,7 @@
     <string name="office_error_export_failed">Hindi ma-export: %1$s</string>
     <string name="office_error_save_first_rename">I-save o ayusin ang mga pagbabago bago palitan ang pangalan.</string>
     <string name="office_error_save_first_share">I-save o ayusin ang mga pagbabago bago magbahagi.</string>
+    <string name="office_error_save_first_copy">I-save o ayusin ang mga pagbabago bago kopyahin.</string>
     <string name="office_error_rename_failed">Hindi mapalitan ang pangalan ng dokumento.</string>
     <string name="office_error_save_version_failed">Hindi ma-save ang iyong bersyon. Subukang muli.</string>
     <string name="office_error_delete_failed">Hindi mabura ang dokumento.</string>

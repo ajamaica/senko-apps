@@ -230,6 +230,67 @@ fun click(tag: String) {
     idle(300)
 }
 
+/** Puts the keyboard away when it is up. */
+fun putKeyboardAway() {
+    val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    fun up() = automation.windows.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+    node("office.close")   // Asks for every window, the keyboard's too.
+    if (!up()) return
+    automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+    waitFor { true.takeIf { !up() } } ?: throw AssertionError("the keyboard stayed")
+    idle(300)
+}
+
+/** Opens the tool panel on the dock's [group] (format, insert, styles, review), or moves the open one to it. */
+fun openTools(group: String) {
+    if (node("office.panel") == null) {
+        // The dock is away while the page is typed in.
+        putKeyboardAway()
+        click("office.dock.$group")
+        waitFor { node("office.panel") } ?: throw AssertionError("no tool panel")
+        idle(400)
+    } else click("office.panel.$group")
+}
+
+fun closeTools() {
+    if (node("office.panel") != null) click("office.panel.close")
+    waitFor { true.takeIf { node("office.panel") == null } } ?: throw AssertionError("the tool panel stayed")
+}
+
+/** Opens the Document menu and clicks its row or tile [id] (`office.menu.find`). */
+fun clickInDocumentMenu(id: String) {
+    click("office.title")
+    reach(id, inside = "office.menu") ?: throw AssertionError("no $id in the Document menu")
+    click(id)
+}
+
+/**
+ * The node tagged [tag], brought whole into view: what is scrolled away has no node, so the list in (or around) the node
+ * tagged [inside] is scrolled down and then back up until it has one. Null when it never does.
+ */
+fun reach(tag: String, inside: String): AccessibilityNodeInfo? {
+    fun below(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isScrollable && node.className?.endsWith("HorizontalScrollView") != true) return node
+        for (i in 0 until node.childCount) node.getChild(i)?.let { child -> below(child)?.let { return it } }
+        return null
+    }
+    fun list(): AccessibilityNodeInfo? {
+        val start = node(inside) ?: return null
+        return below(start) ?: generateSequence(start.parent) { it.parent }.firstOrNull { it.isScrollable }
+    }
+    waitFor { node(inside) } ?: return null
+    for (action in listOf(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+        for (page in 0 until 12) {
+            if (node(tag) != null || list()?.performAction(action) != true) break
+            idle(250)
+        }
+    }
+    // A menu or panel that has only just opened gets its rows a moment after itself.
+    waitFor(2_000) { node(tag) }?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+    idle(200)
+    return node(tag)
+}
+
 /** The display's density now (`wm density` changes it), in pixels per dp. */
 fun screenDensity(): Double {
     val numbers = Regex("""(\d+)""").findAll(shell("wm density")).map { it.value.toInt() }.toList()
@@ -283,17 +344,16 @@ class OpenedEditor(val scenario: androidx.test.core.app.ActivityScenario<OfficeE
 
 /**
  * Opens the editor screen on [file] and waits until WordCraft shows it. [landscapeSection] passes the DEBUG
- * `officeTestLandscapeSection` extra (the body's page becomes a landscape Letter page); [hardwareKeyboard] the DEBUG
- * `officeHardwareKeyboard` extra ("on" / "off"). [configure] adds other extras.
+ * `officeTestLandscapeSection` extra (the body's page becomes a landscape Letter page). [configure] adds other
+ * extras.
  */
 fun openEditorScreen(
-    file: File, landscapeSection: Boolean = false, hardwareKeyboard: String? = null,
+    file: File, landscapeSection: Boolean = false,
     configure: (android.content.Intent) -> Unit = {},
 ): OpenedEditor {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val intent = OfficeEditorActivity.intent(instrumentation.targetContext, file)
     if (landscapeSection) intent.putExtra(OfficeEditorActivity.EXTRA_TEST_LANDSCAPE_SECTION, true)
-    if (hardwareKeyboard != null) intent.putExtra(OfficeEditorActivity.EXTRA_HARDWARE_KEYBOARD, hardwareKeyboard)
     configure(intent)
     val scenario = androidx.test.core.app.ActivityScenario.launch<OfficeEditorActivity>(intent)
     val canvas = waitFor(15_000) {

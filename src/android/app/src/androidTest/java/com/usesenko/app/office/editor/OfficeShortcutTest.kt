@@ -55,7 +55,7 @@ class OfficeShortcutTest {
 
     /** The editor on [file], once its window has the input focus (a key sent before then goes to the window that had it). */
     private fun open(file: File = fixtureFile(), configure: (android.content.Intent) -> Unit = {}): OpenedEditor =
-        openEditorScreen(file, hardwareKeyboard = "on", configure = configure).also { editor ->
+        openEditorScreen(file, configure = configure).also { editor ->
             opened += editor
             waitFor { onMain { editor.activity.hasWindowFocus() }.takeIf { it } } ?: throw AssertionError("the editor's window never got the focus")
             idle(300)

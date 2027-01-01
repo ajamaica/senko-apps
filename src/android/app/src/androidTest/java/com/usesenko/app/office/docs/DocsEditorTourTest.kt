@@ -119,14 +119,13 @@ class DocsEditorTourTest {
         idle(session)
         onMain { connection.commitText("\nA new sentence typed on WordCraft.", 1) }
         idle(session)
-        if (node("office.editor.format") != null) {
-            click("office.editor.format")
+        if (node("office.ribbon") == null) {
+            com.usesenko.app.office.editor.openTools("styles")
             idle(800)
-            node("office.format.tab.styles")?.let { click("office.format.tab.styles") }
             node("office.format.style.Heading1")?.let { click("office.format.style.Heading1") }
             idle(session)
             shot("5-format-sheet")
-            node("office.format.close")?.let { click("office.format.close") }
+            com.usesenko.app.office.editor.closeTools()
         }
         onMain { session.selectWord(0, 150f, 184f) }
         idle(session)

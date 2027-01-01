@@ -210,6 +210,7 @@
     <string name="office_error_export_failed">无法导出：%1$s</string>
     <string name="office_error_save_first_rename">请先保存或解决更改，再重命名。</string>
     <string name="office_error_save_first_share">请先保存或解决更改，再分享。</string>
+    <string name="office_error_save_first_copy">请先保存或解决更改，再复制。</string>
     <string name="office_error_rename_failed">无法重命名文档。</string>
     <string name="office_error_save_version_failed">无法保存你的版本。请重试。</string>
     <string name="office_error_delete_failed">无法删除文档。</string>

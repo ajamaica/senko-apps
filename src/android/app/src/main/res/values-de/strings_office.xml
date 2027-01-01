@@ -215,6 +215,7 @@
     <string name="office_error_export_failed">Export nicht möglich: %1$s</string>
     <string name="office_error_save_first_rename">Sichere die Änderungen oder kläre sie, bevor du umbenennst.</string>
     <string name="office_error_save_first_share">Sichere die Änderungen oder kläre sie, bevor du teilst.</string>
+    <string name="office_error_save_first_copy">Sichere die Änderungen oder kläre sie, bevor du kopierst.</string>
     <string name="office_error_rename_failed">Das Dokument konnte nicht umbenannt werden.</string>
     <string name="office_error_save_version_failed">Deine Version konnte nicht gesichert werden. Versuche es erneut.</string>
     <string name="office_error_delete_failed">Das Dokument konnte nicht gelöscht werden.</string>

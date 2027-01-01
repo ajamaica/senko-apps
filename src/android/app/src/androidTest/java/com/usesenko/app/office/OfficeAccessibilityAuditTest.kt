@@ -24,8 +24,12 @@ import com.usesenko.app.office.editor.OfficeTestAssets
 import com.usesenko.app.office.editor.findCanvas
 import com.usesenko.app.office.editor.selectPictureByTapping
 import com.usesenko.app.office.editor.click
+import com.usesenko.app.office.editor.clickInDocumentMenu
+import com.usesenko.app.office.editor.closeTools
 import com.usesenko.app.office.editor.idle
 import com.usesenko.app.office.editor.node
+import com.usesenko.app.office.editor.openTools
+import com.usesenko.app.office.editor.reach
 import com.usesenko.app.office.editor.resetWindow
 import com.usesenko.app.office.editor.showDocsTab
 import com.usesenko.app.office.editor.screenDensity
@@ -222,11 +226,12 @@ class OfficeAccessibilityAuditTest {
             checked++
             if (node.isEnabled) node.viewIdResourceName?.let(checkedIds::add)
             val describe = { "[$state] id=${node.viewIdResourceName} class=${node.className} bounds=$bounds text='${node.text}' desc='${node.contentDescription}'" }
-            if (label(node).isBlank()) problems += "no label: ${describe()}"
             // Cut sideways by a horizontal scroller, or at the top or bottom by a vertical one: that axis only, and
             // only at an edge with content hidden past it (a fully shown first or last child is still checked).
             val cutWidth = scrollers.any { it.horizontal && it.cuts(bounds) }
             val cutHeight = scrollers.any { !it.horizontal && it.cuts(bounds) }
+            // A cut control's words may be past the edge too: it is heard once it scrolls into view.
+            if (!cutWidth && !cutHeight && label(node).isBlank()) problems += "no label: ${describe()}"
             if ((!cutWidth && bounds.width() < minimum) || (!cutHeight && bounds.height() < minimum)) problems += "under 48 dp: ${describe()}"
         }
         val inner = if (node.isScrollable) scrollers + scroller(node, bounds) else scrollers
@@ -260,31 +265,33 @@ class OfficeAccessibilityAuditTest {
         runBlocking(Dispatchers.Main) { canvas.session.tap(0, 560f, 760f); canvas.session.idle() }
         idle(300)
 
-        // 3. The format sheet on each tab.
-        click("office.editor.format")
-        waitFor { node("office.format.sheet") } ?: throw AssertionError("no format sheet")
-        for (tab in listOf("home", "insert", "styles")) {
-            click("office.format.tab.$tab")
-            audit("format sheet, $tab")
+        // 3. The tool panel on each group, and the Document menu.
+        for (group in listOf("format", "insert", "styles", "review")) {
+            openTools(group)
+            audit("tool panel, $group")
         }
+        closeTools()
+        click("office.title")
+        waitFor { node("office.menu") } ?: throw AssertionError("no Document menu")
+        assertWalked("Document menu", audit("Document menu"), "office.menu.share", "office.menu.export", "office.menu.print", "office.menu.copy")
         back()
 
         // 6. The find bar.
-        click("office.editor.find")
+        clickInDocumentMenu("office.menu.find")
         waitFor { node("office.find.field") } ?: throw AssertionError("no find bar")
         audit("find bar")
         click("office.find.toggleReplace")
         audit("find and replace")
         click("office.find.done")
 
-        // 5. The caret in a table: the Insert tab's Table commands.
+        // 5. The caret in a table: Insert's Table commands.
         caretInTable(canvas)
-        click("office.editor.format")
-        waitFor { node("office.format.sheet") } ?: throw AssertionError("no format sheet")
-        click("office.format.tab.insert")
+        openTools("insert")
         waitFor { node("office.ribbon.table.rowAbove") } ?: throw AssertionError("no Table commands")
-        assertWalked("Table commands", audit("Table commands"), "office.ribbon.table.rowAbove", "office.ribbon.table.deleteTable")
-        back()
+        assertWalked("Table commands", audit("Table commands"), "office.ribbon.table.rowAbove")
+        reach("office.ribbon.table.deleteTable", inside = "office.docs.panel") ?: throw AssertionError("no Delete Table")
+        assertWalked("Table commands, below", audit("Table commands, below"), "office.ribbon.table.deleteTable")
+        closeTools()
         runBlocking(Dispatchers.Main) { canvas.session.placeCaret(0); canvas.session.idle() }
 
         // 4. The side panel, on the unfolded size.
@@ -292,20 +299,18 @@ class OfficeAccessibilityAuditTest {
             shell("wm size 2208x1840")
             shell("wm density 420")
             idle(1_000)
-            click("office.editor.format")
-            waitFor { node("office.format.panel") } ?: throw AssertionError("no side panel")
-            for (tab in listOf("home", "insert", "styles")) {
-                click("office.format.tab.$tab")
-                audit("side panel, $tab")
+            for (group in listOf("format", "insert", "styles", "review")) {
+                openTools(group)
+                audit("side panel, $group")
             }
-            back()
+            closeTools()
         } finally {
             resetWindow()
             idle(1_000)
         }
 
-        // 7. Ask Senko's panel, from the keyboard bar (DEBUG docsAskFake: a script, no model call): open, typed, answering.
-        askPanelAudit("office.editor.draft", "Ask Senko")
+        // 7. Ask Senko's panel, from the bar (DEBUG docsAskFake: a script, no model call): open, typed, answering.
+        askPanelAudit("office.ask", "Ask Senko")
 
         // 1. Documents, with a document in the list.
         realDocuments += OfficeEnvironment.store(instrumentation.targetContext)
@@ -342,8 +347,8 @@ class OfficeAccessibilityAuditTest {
             shell("wm density 420")
             idle(1_000)
             waitFor { node("office.ribbon") } ?: throw AssertionError("no ribbon")
-            assertWalked("page view", audit("page view"), "office.editor.done", "office.editor.find",
-                "office.editor.topDraft", "office.editor.share", "office.editor.more", "office.ribbon.tab.insert", "office.ribbon.more")
+            assertWalked("page view", audit("page view"), "office.close", "office.title",
+                "office.ask", "office.ribbon.tab.insert", "office.ribbon.more")
             for (tab in listOf("home", "insert", "styles")) {
                 click("office.ribbon.tab.$tab")
                 audit("ribbon, $tab")
@@ -365,13 +370,13 @@ class OfficeAccessibilityAuditTest {
             screenshot("$shots-table")
             runBlocking(Dispatchers.Main) { canvas.session.placeCaret(0); canvas.session.idle() }
 
-            click("office.editor.find")
+            clickInDocumentMenu("office.menu.find")
             waitFor { node("office.find.field") } ?: throw AssertionError("no find bar")
             audit("page view, find bar")
             click("office.find.done")
 
-            // Ask Senko's panel in the page view, from the top bar: the side column, typed, answering.
-            askPanelAudit("office.editor.topDraft", "page view, Ask Senko")
+            // Ask Senko's panel in the page view, from the ribbon: the side column, typed, answering.
+            askPanelAudit("office.ask", "page view, Ask Senko")
             screenshot("t7-android-${language ?: "en"}-page-ask")
         } finally {
             resetWindow()

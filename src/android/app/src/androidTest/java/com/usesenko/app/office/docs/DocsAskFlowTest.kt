@@ -26,6 +26,8 @@ import com.usesenko.app.office.editor.findCanvas
 import com.usesenko.app.office.editor.idle
 import com.usesenko.app.office.editor.node
 import com.usesenko.app.office.editor.onMain
+import com.usesenko.app.office.editor.openTools
+import com.usesenko.app.office.editor.putKeyboardAway
 import com.usesenko.app.office.editor.requireEnglishStrings
 import com.usesenko.app.office.editor.resetWindow
 import com.usesenko.app.office.editor.selectInBlock
@@ -56,8 +58,8 @@ import java.io.File
 /**
  * Ask Senko in the Docs editor on WordCraft and the shared chat panel (phase 5 Task 6; spec §4, §4.8), with the panel's
  * chat answering from a script (ScriptedEditorChatProvider; the DEBUG `docsAskFake` extra runs the built-in one; no model
- * call). The top bar, the keyboard bar and the format sheet open `docs.ask.panel` at half (the last two with the
- * selection on the chip); a send edits the page while the panel collapses, with no "Updated by Senko" banner; while Senko
+ * call). The bar's Ask Senko opens `docs.ask.panel` at half, with the selection on the chip when there is
+ * one; a send edits the page while the panel collapses, with no "Updated by Senko" banner; while Senko
  * holds the document typing and the editor's Undo wait; the panel's Undo takes the message back; Done and the app going
  * to the background mid-message stop it, and the file keeps Senko's edits; reopened, the panel shows the earlier messages;
  * a chat-list row opens the document with the panel; a fold in book posture puts the panel beyond the hinge. iOS twin:
@@ -188,6 +190,7 @@ class DocsAskFlowTest {
         val arguments = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
         check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)) { "the field refused the text" }
         waitFor { chat?.inputText?.value?.takeIf { it == text } } ?: throw AssertionError("the text never reached the chat")
+        waitFor { node("docs.ask.send")?.takeIf { it.isEnabled } } ?: throw AssertionError("Send never came on")
         click("docs.ask.send")
     }
 
@@ -202,7 +205,7 @@ class DocsAskFlowTest {
     }
 
     private fun holdTheDocument() {
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         send("Change the first line and add a second")
         waitFor(30_000) { true.takeIf { model.askHolding && answering && text().contains("Second by Senko") } }
@@ -215,36 +218,33 @@ class DocsAskFlowTest {
     }
 
     /**
-     * Step 1: the top bar opens the panel at half with no chip; the keyboard bar's and the format sheet's Ask Senko put the
-     * selection on the chip ("Selection · 1 word"). Each is labelled Ask Senko.
+     * The bar's Ask Senko opens the panel at half; with text selected the chip has it ("Selection · 1 word"). An open tool
+     * panel gives way to it.
      */
-    @Test fun theThreeEntriesOpenThePanel() {
+    @Test fun theBarOpensThePanelWithTheSelection() {
         phone()
         launch(document("Ask entries.docx"))
         rewriteScript()
-        assertEquals(context.getString(R.string.office_ask), node("office.editor.topDraft")?.contentDescription?.toString())
-        click("office.editor.topDraft")
+        assertEquals(context.getString(R.string.office_ask), node("office.ask")?.contentDescription?.toString())
+        click("office.ask")
         waitForChat()
         assertEquals("the panel opens at half", context.getString(R.string.editor_chat_half), detent())
-        assertNull("the top bar opens it with no chip", node("docs.ask.chip"))
+        assertNull("nothing selected: no chip", node("docs.ask.chip"))
         closePanel()
 
         selectFirstLine()
-        assertEquals(context.getString(R.string.office_ask), node("office.editor.draft")?.contentDescription?.toString())
-        click("office.editor.draft")
+        click("office.ask")
         waitForChat()
-        assertNotNull("the keyboard bar puts the selection on the chip", waitFor { node("docs.ask.chip") })
+        assertNotNull("the selection is on the chip", waitFor { node("docs.ask.chip") })
         assertEquals("Selection · 1 word", waitFor { panel.host?.state?.chip?.value?.label })
         closePanel()
 
         selectFirstLine()
-        click("office.editor.format")
-        val entry = waitFor { node("office.format.draft") } ?: throw AssertionError("no Ask Senko in the format sheet")
-        assertEquals(context.getString(R.string.office_ask), entry.contentDescription?.toString())
-        click("office.format.draft")
+        openTools("format")
+        click("office.ask")
         waitForChat()
-        assertNull("the format sheet stepped aside", node("office.format.sheet"))
-        assertNotNull("the format sheet puts the selection on the chip", waitFor { node("docs.ask.chip") })
+        assertNotNull("the tool panel gave way", waitFor { true.takeIf { node("office.panel") == null } })
+        assertNotNull("the selection is on the chip again", waitFor { node("docs.ask.chip") })
         assertEquals("the chat screen's active chat is untouched", savedActive, ChatViewModelStore.activeSessionId)
     }
 
@@ -258,7 +258,7 @@ class DocsAskFlowTest {
         launch(file)
         rewriteScript()
         val before = text()
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         askAndWait("Make the first line shorter")
         assertTrue("the page shows Senko's edit: ${text()}", text().contains("Rewritten by Senko"))
@@ -274,7 +274,7 @@ class DocsAskFlowTest {
         askAndWait("What did you change?")
         closePanel()
         assertFalse(panel.isOpen)
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         click(waitFor(10_000) { "docs.ask.earlier".takeIf { node(it) != null } } ?: throw AssertionError("no Earlier pill"))
         assertNotNull("the reopened panel shows the earlier messages", waitFor(15_000) {
@@ -297,8 +297,8 @@ class DocsAskFlowTest {
         onMain { canvas.onCreateInputConnection(EditorInfo())?.commitText("Z", 1) }
         idle(400)
         assertEquals("nothing typed landed", held, text())
-        assertFalse("the editor's Undo waits", node("office.editor.undo")!!.isEnabled)
-        assertTrue("Done stays", node("office.editor.done")!!.isEnabled)
+        assertFalse("the editor's Undo waits", node("office.undo")!!.isEnabled)
+        assertTrue("Close stays", node("office.close")!!.isEnabled)
         assertNotNull("Stop is on screen", node("docs.ask.stop"))
         click("docs.ask.stop")
         waitFor(20_000) { true.takeIf { !model.askHolding && !answering } } ?: throw AssertionError("Stop never let go")
@@ -312,9 +312,9 @@ class DocsAskFlowTest {
         launch(file)
         holdScript()
         holdTheDocument()
-        click("office.editor.done")
+        click("office.close")
         waitFor(20_000) { true.takeIf { scenario!!.state == Lifecycle.State.DESTROYED } } ?: throw AssertionError("the editor never closed")
-        assertNull("no couldn't-save prompt", node("office.editor.title"))
+        assertNull("no couldn't-save prompt", node("office.title"))
         scenario = null
         idle(1500)
         val saved = runBlocking { onDisk(file) }
@@ -342,7 +342,7 @@ class DocsAskFlowTest {
         }
         val host = panel.host
         assertNotNull("the host stays for the reopened panel", host)
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         assertTrue("the reopened panel offers the message's Undo", panel.host === host && host!!.canUndo)
     }
@@ -362,7 +362,7 @@ class DocsAskFlowTest {
         phone()
         launch(document("Ask back.docx"))
         rewriteScript()
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         pressBack()
         waitFor(5_000) { true.takeIf { node("docs.ask.panel") == null } } ?: throw AssertionError("Back left the panel")
@@ -377,53 +377,65 @@ class DocsAskFlowTest {
         assertTrue("Back minimized the panel", panel.isMinimized)
         assertTrue("the message goes on, Senko holding the document", answering && model.askHolding)
         assertEquals("the top bar's Ask Senko says Senko is working", context.getString(R.string.browser_ask_working),
-            waitFor(5_000) { node("office.editor.topDraft")?.stateDescription?.toString()?.takeIf { it.isNotEmpty() } })
+            waitFor(5_000) { node("office.ask")?.stateDescription?.toString()?.takeIf { it.isNotEmpty() } })
         idle(1_000)
         assertFalse("no keyboard while Senko holds the document", imeVisible())
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         assertFalse(panel.isMinimized)
         click(waitFor(5_000) { "docs.ask.stop".takeIf { node(it) != null } } ?: throw AssertionError("no Stop on the brought-back panel"))
         waitFor(20_000) { true.takeIf { !model.askHolding && !answering } } ?: throw AssertionError("Stop never let go")
     }
 
-    /** R7 fix 6: while a message runs Aa is shown disabled (it used to do nothing silently); after Stop it works again. */
-    @Test fun formatWaitsWhileAMessageRuns() {
+    /**
+     * The dock is away while Ask Senko is open. With the panel minimized and Senko holding the document it is back: Format
+     * and Review open to look at, their controls off; Insert and Styles wait; after Stop all of them work.
+     */
+    @Test fun theToolsWaitWhileSenkoHoldsTheDocument() {
         phone()
         launch(document("Ask format.docx"))
         holdScript()
         holdTheDocument()
-        assertFalse("Aa is disabled while Senko edits", node("office.editor.format")!!.isEnabled)
-        click("docs.ask.stop")
+        assertNull("no dock beside Ask Senko", node("office.dock.format"))
+        closePanel()
+        assertNotNull("the dock is back", waitFor(5_000) { node("office.dock.format") })
+        assertFalse("Insert waits", node("office.dock.insert")!!.isEnabled)
+        assertFalse("Styles waits", node("office.dock.styles")!!.isEnabled)
+        openTools("format")
+        assertFalse("Bold waits", node("office.format.bold")!!.isEnabled)
+        click("office.ask")
+        click(waitFor(5_000) { "docs.ask.stop".takeIf { node(it) != null } } ?: throw AssertionError("no Stop"))
         waitFor(20_000) { true.takeIf { !model.askHolding && !answering } } ?: throw AssertionError("Stop never let go")
-        assertNotNull("Aa is back", waitFor(5_000) { node("office.editor.format")?.takeIf { it.isEnabled } })
+        closePanel()
+        putKeyboardAway()
+        assertNotNull("Insert is back", waitFor(5_000) { node("office.dock.insert")?.takeIf { it.isEnabled } })
     }
 
     /**
-     * R7 fix 4 and 5: a phone's top bar folds Share into ⋯ (iOS compactBar), so it keeps five trailing icons; a wide window
-     * keeps Share in the bar. Ask Senko's button is a 48 dp target.
+     * Share and the formats are in the Document menu, a sheet on a phone and a popover on a wide window. Ask Senko's button
+     * is a 48 dp target.
      */
-    @Test fun aPhoneFoldsShareIntoMore() {
+    @Test fun theDocumentMenuSharesAndExports() {
         phone()
         launch(document("Ask share.docx"))
-        assertNull("no Share in a phone's bar", node("office.editor.share"))
-        val ask = boundsDp(node("office.editor.topDraft")!!)
+        val ask = boundsDp(node("office.ask")!!)
         assertTrue("Ask Senko is 48 dp: $ask", ask.width() >= 47.5f && ask.height() >= 47.5f)
-        click("office.editor.more")
-        click(waitFor { "office.editor.share".takeIf { node(it) != null } } ?: throw AssertionError("no Share in ⋯"))
-        assertNotNull("⋯ › Share lists the formats", waitFor { node("office.editor.share.pdf") })
-        assertNotNull(node("office.editor.share.word"))
-        assertNotNull(node("office.editor.share.markdown"))
-        click("office.editor.share.up")
-        assertNotNull("back to ⋯", waitFor { node("office.editor.rename") })
-        // The system Back goes to the menu's own window (the screen's Back would be Done).
+        click("office.title")
+        assertNotNull("Share", waitFor { node("office.menu.share") })
+        click("office.menu.export")
+        assertNotNull("Export lists the formats", waitFor { node("docs.menu.exportPDF") })
+        assertNotNull(node("docs.menu.exportMarkdown"))
+        // The system Back goes to each menu's own window (the screen's Back would close the editor).
         shell("input keyevent 4")
-        waitFor { true.takeIf { node("office.editor.rename") == null } } ?: throw AssertionError("⋯ stayed")
+        waitFor { true.takeIf { node("docs.menu.exportPDF") == null } } ?: throw AssertionError("Export stayed")
+        shell("input keyevent 4")
+        waitFor { true.takeIf { node("office.menu.share") == null } } ?: throw AssertionError("the menu stayed")
 
         shell("wm size 2560x1600")
         shell("wm density 320")
         idle(1500)
-        assertNotNull("a wide window keeps Share in the bar", waitFor { node("office.editor.share") })
+        click("office.title")
+        assertNotNull("a wide window has the same menu", waitFor { node("office.menu.share") })
     }
 
     /** R7 fix 3: the bold-text setting (fontWeightAdjustment) never re-creates the editor while Senko may hold the document. */
@@ -443,7 +455,7 @@ class DocsAskFlowTest {
         idle(1500)
         launch(document("Ask short.docx"))
         rewriteScript()
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         click("docs.ask.field")
         waitFor(5_000) { true.takeIf { imeVisible() } } ?: throw AssertionError("no keyboard")
@@ -468,7 +480,7 @@ class DocsAskFlowTest {
         launch(document("Ask reveal.docx", long))
         script(ScriptedEditorTurns.Turn("", append("Senko's closing line")), ScriptedEditorTurns.Turn("Added a closing line."))
         val before = onMain { canvas.scrollY }
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         askAndWait("Add a closing line")
         assertEquals(context.getString(R.string.editor_chat_collapsed), detent())
@@ -477,20 +489,22 @@ class DocsAskFlowTest {
         assertTrue("the page scrolled down to the edit: $before → $after", after > before + 200)
     }
 
-    /** Fix round 1: Aa is disabled while a message streams before Senko's first change (no hold yet), not only while held. */
-    @Test fun formatWaitsWhileAMessageStreamsBeforeAnyChange() {
+    /** A message that has changed nothing yet holds nothing: with the panel minimized the tools still work. */
+    @Test fun theToolsWorkWhileAMessageStreamsBeforeAnyChange() {
         phone()
         launch(document("Ask format stream.docx"))
         script(ScriptedEditorTurns.Turn("Thinking about it", waitForever = true))
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         send("Think first")
         waitFor(15_000) { true.takeIf { answering && !model.askHolding } } ?: throw AssertionError("the message never streamed")
-        assertNotNull("Aa is disabled while the message streams", waitFor(5_000) { node("office.editor.format")?.takeIf { !it.isEnabled } })
-        assertFalse("Senko holds nothing yet", model.askHolding)
-        click("docs.ask.stop")
+        closePanel()
+        putKeyboardAway()
+        assertNotNull("Insert works", waitFor(5_000) { node("office.dock.insert")?.takeIf { it.isEnabled } })
+        assertTrue("the message goes on, holding nothing", answering && !model.askHolding)
+        click("office.ask")
+        click(waitFor(5_000) { "docs.ask.stop".takeIf { node(it) != null } } ?: throw AssertionError("no Stop"))
         waitFor(20_000) { true.takeIf { !answering } } ?: throw AssertionError("Stop never ended the message")
-        assertNotNull("Aa is back", waitFor(5_000) { node("office.editor.format")?.takeIf { it.isEnabled } })
     }
 
     /**
@@ -512,17 +526,17 @@ class DocsAskFlowTest {
             it.orientation == androidx.window.layout.FoldingFeature.Orientation.VERTICAL && it.isSeparating
         }
         assumeTrue("a fold in book posture", hinge != null)
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         idle(600)
-        val bar = maxOf(bounds("office.editor.done").bottom, node("office.ribbon")?.let { n -> Rect().also(n::getBoundsInScreen).bottom } ?: 0)
+        val bar = maxOf(bounds("office.close").bottom, node("office.ribbon")?.let { n -> Rect().also(n::getBoundsInScreen).bottom } ?: 0)
         click("docs.ask.field")
         waitFor(5_000) { true.takeIf { imeVisible() } } ?: throw AssertionError("no keyboard")
         idle(800)
         val panel = bounds("docs.ask.panel")
         android.util.Log.i("DocsAskFlow", "short fold typing: bar bottom $bar, panel $panel")
         assertTrue("the panel stays under the bar: $panel, bar bottom $bar", panel.top >= bar - 1)
-        assertNotNull("the bar's Ask Senko stays reachable", node("office.editor.topDraft"))
+        assertNotNull("the bar's Ask Senko stays reachable", node("office.ask"))
     }
 
     /** A chat-list row (EditorDocumentCatalog → OfficeEditorActivity's ask extra) opens the document with the panel at half. */
@@ -546,13 +560,13 @@ class DocsAskFlowTest {
         idle(1500)
         launch(document("Ask tablet.docx"))
         rewriteScript()
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         assertNull("a side column has no grabber", node("docs.ask.grabber"))
         val column = bounds("docs.ask.panel")
         val page = bounds("office.editor.page")
         assertTrue("beside the page on the trailing edge: $column $page", page.right <= column.left + 2)
-        assertNotNull("the bar stays reachable", node("office.editor.done"))
+        assertNotNull("the bar stays reachable", node("office.close"))
     }
 
     /**
@@ -573,7 +587,7 @@ class DocsAskFlowTest {
         assumeTrue("a fold in book posture", hinge != null)
         hinge!!
         val rtl = onActivity { it.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL }
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         idle(800)
         val column = bounds("docs.ask.panel")

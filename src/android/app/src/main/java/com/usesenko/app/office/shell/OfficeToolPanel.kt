@@ -9,9 +9,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
 /**
  * The Office app shell's tool panel (docs/design/senko-style.md, "Office app shell"): one panel for all of an editor's tool
  * groups. Its header changes the group without closing and has Close; the editor draws the open group under it.
- * iOS twin: Office/Shell/OfficeToolPanel.swift.
+ * [drag] sizes a sheet from its header. iOS twin: Office/Shell/OfficeToolPanel.swift.
  */
 @Composable
 internal fun OfficeToolPanel(
@@ -78,9 +78,10 @@ internal fun OfficeToolPanel(
     open: String,
     onOpen: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    drag: Modifier = Modifier,
     body: @Composable (String) -> Unit,
 ) = Column(modifier) {
-    Row(Modifier.fillMaxWidth().padding(start = SenkoSpace.s16, end = SenkoSpace.s8, bottom = SenkoSpace.s8),
+    Row(drag.fillMaxWidth().padding(start = SenkoSpace.s16, end = SenkoSpace.s8, bottom = SenkoSpace.s8),
         verticalAlignment = Alignment.CenterVertically) {
         GroupTabs(groups, open, { onOpen(it) }, Modifier.weight(1f))
         Spacer(Modifier.width(SenkoSpace.s8))
@@ -202,20 +203,20 @@ private fun PanelSheet(
         val toggle = { large = !large }
         val name = stringResource(R.string.images_shortcuts_tools)
         val state = stringResource(if (large) R.string.editor_chat_full else R.string.editor_chat_half)
-        Column(
-            Modifier.fillMaxWidth().pointerInput(Unit) {
-                // Up (negative) grows the sheet.
-                detectSettleDrags(Orientation.Vertical, onCancel = { letGo(0f) }, onRelease = { letGo(-it) }) { pull(-it) }
-            },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                Modifier.padding(vertical = SenkoSpace.s8).size(GrabberWidth, GrabberHeight).clip(CircleShape).background(colors.outline)
-                    .semantics { contentDescription = name; stateDescription = state }.senkoDisclosure(large, toggle)
-                    .clickable(interactionSource = null, indication = null, onClick = toggle).testTag("office.panel.grabber"),
-            )
+        val drag = Modifier.pointerInput(Unit) {
+            // Up (negative) grows the sheet.
+            detectSettleDrags(Orientation.Vertical, onCancel = { letGo(0f) }, onRelease = { letGo(-it) }) { pull(-it) }
         }
-        OfficeToolPanel(groups, open, onOpen, Modifier.weight(1f).fillMaxWidth().padding(bottom = foot), body)
+        // A handle, not a button (as Ask Senko's panel has it): TalkBack gets Expand and Collapse, a tap does the same.
+        Box(
+            drag.fillMaxWidth().height(GrabberRoom)
+                .pointerInput(Unit) { detectTapGestures { toggle() } }
+                .semantics { contentDescription = name; stateDescription = state }.senkoDisclosure(large, toggle).testTag("office.panel.grabber"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(GrabberWidth, GrabberHeight).clip(CircleShape).background(colors.outline))
+        }
+        OfficeToolPanel(groups, open, onOpen, Modifier.weight(1f).fillMaxWidth().padding(bottom = foot), drag, body)
     }
 }
 
@@ -226,11 +227,13 @@ internal fun OfficeSideTools(groups: List<OfficeToolGroup>, open: String, onOpen
     BackHandler { onOpen(null) }
     Row(Modifier.fillMaxHeight().width(OfficeShellMetrics.sidePanel + SenkoBorder.regular).testTag("office.panel")) {
         Box(Modifier.width(SenkoBorder.regular).fillMaxHeight().background(colors.outlineVariant))
-        OfficeToolPanel(groups, open, onOpen, Modifier.fillMaxHeight().weight(1f).background(colors.background).padding(top = SenkoSpace.s8), body)
+        OfficeToolPanel(groups, open, onOpen, Modifier.fillMaxHeight().weight(1f).background(colors.background).padding(top = SenkoSpace.s8), body = body)
     }
 }
 
 private val GrabberWidth = 32.dp
 private val GrabberHeight = 4.dp
+/** What the grabber takes of the panel: itself and `space.8` over and under it. */
+private val GrabberRoom = 20.dp
 /** A tab's side padding and a little air. */
 private val TabSides = 12.dp

@@ -10,7 +10,7 @@ object OfficeLayout {
     const val SIDE_PANEL_MIN_WIDTH = 700.0
     const val SIDE_PANEL_WIDTH = 320.0
 
-    /** The bars are compact when the room above the keyboard is under this. */
+    /** Slides' bars are compact when the room above the keyboard is under this. */
     const val COMPACT_MAX_SPACE = 420.0
     const val LIST_MAX_WIDTH = 720.0
     const val PAGE_INSET = 20.0
@@ -52,20 +52,13 @@ object OfficeLayout {
     data class Input(
         /** The editor window's full width, points or dp. */
         val width: Double,
-        /** The editor window's full height. */
-        val height: Double,
-        /** The system keyboard's height over the window, without the app's own bars; 0 when hidden. */
-        val keyboard: Double,
         /** The body's text width in twips ([DEFAULT_TEXT_WIDTH] in the editor). */
         val textWidthTwips: Int,
-        val editingCell: Boolean,
         val formatOpen: Boolean,
-        val saveError: Boolean,
         /** A wide window: [isWideWindow] (iOS: size classes both regular). */
         val wideClass: Boolean = false,
         /** The page the page view draws. */
         val page: Page = LETTER_PAGE,
-        val hardwareKeyboard: Boolean = false,
     )
 
     /**
@@ -80,44 +73,25 @@ object OfficeLayout {
     /** 6.5 in, the text width of [LETTER_PAGE], in twips. */
     const val DEFAULT_TEXT_WIDTH = 9360
 
-    enum class CellBar(val value: String) { NONE("none"), TOOLBAR("toolbar"), MENU("menu") }
-
     data class Chrome(
         /** The page view's width, its 20-point side insets included. */
         val pageColumnWidth: Double,
-        /** How Format presents (whether or not it is open). */
-        val formatAsSidePanel: Boolean,
-        val showsTitleRow: Boolean,
-        val cellBar: CellBar,
         val mode: Mode = Mode.PHONE,
         /** The page view's geometry; null in the phone layout. */
         val page: PageFrame? = null,
-        /** The keyboard bar (with its cell toolbar or Table menu); hidden in the page view while a hardware keyboard is attached. */
-        val showsKeyboardBar: Boolean = true,
     )
 
     fun chrome(input: Input): Chrome {
         val sidePanel = input.width >= SIDE_PANEL_MIN_WIDTH
         val available = input.width - if (sidePanel && input.formatOpen) SIDE_PANEL_WIDTH else 0.0
-        val compact = input.height - input.keyboard < COMPACT_MAX_SPACE
-        val cellBar = if (!input.editingCell) CellBar.NONE else if (compact) CellBar.MENU else CellBar.TOOLBAR
-        val chrome = Chrome(
-            pageColumnWidth = pageColumnWidth(available, input.textWidthTwips),
-            formatAsSidePanel = sidePanel,
-            showsTitleRow = !(compact && input.keyboard > 0) || input.saveError,
-            cellBar = cellBar,
-        )
+        val chrome = Chrome(pageColumnWidth = pageColumnWidth(available, input.textWidthTwips))
         val zoom = zoom(input.width, input.page)
         if (!input.wideClass || zoom < MIN_PAGE_ZOOM) return chrome
-        // The page view: no format sheet or side panel, the page spans the window.
-        val keyboardBar = !input.hardwareKeyboard
+        // The page view: no tool panel, the page spans the window.
         return chrome.copy(
             mode = Mode.PAGE,
             page = pageFrame(input.width, input.page, zoom),
-            formatAsSidePanel = false,
             pageColumnWidth = input.width,
-            showsKeyboardBar = keyboardBar,
-            cellBar = if (keyboardBar) cellBar else CellBar.NONE,
         )
     }
 

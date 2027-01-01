@@ -215,6 +215,7 @@
     <string name="office_error_export_failed">Kan niet exporteren: %1$s</string>
     <string name="office_error_save_first_rename">Bewaar of los de wijzigingen op voordat je de naam wijzigt.</string>
     <string name="office_error_save_first_share">Bewaar of los de wijzigingen op voordat je deelt.</string>
+    <string name="office_error_save_first_copy">Bewaar of los de wijzigingen op voordat je kopieert.</string>
     <string name="office_error_rename_failed">Kan de naam van het document niet wijzigen.</string>
     <string name="office_error_save_version_failed">Kan je versie niet bewaren. Probeer het opnieuw.</string>
     <string name="office_error_delete_failed">Kan het document niet verwijderen.</string>

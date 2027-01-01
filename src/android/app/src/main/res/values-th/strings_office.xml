@@ -210,6 +210,7 @@
     <string name="office_error_export_failed">ส่งออกไม่ได้: %1$s</string>
     <string name="office_error_save_first_rename">บันทึกหรือแก้ไขข้อขัดแย้งก่อนเปลี่ยนชื่อ</string>
     <string name="office_error_save_first_share">บันทึกหรือแก้ไขข้อขัดแย้งก่อนแชร์</string>
+    <string name="office_error_save_first_copy">บันทึกหรือแก้ไขข้อขัดแย้งก่อนคัดลอก</string>
     <string name="office_error_rename_failed">เปลี่ยนชื่อเอกสารไม่ได้</string>
     <string name="office_error_save_version_failed">บันทึกเวอร์ชันของคุณไม่ได้ ลองอีกครั้ง</string>
     <string name="office_error_delete_failed">ลบเอกสารไม่ได้</string>

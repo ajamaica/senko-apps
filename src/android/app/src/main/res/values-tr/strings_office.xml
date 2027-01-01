@@ -215,6 +215,7 @@
     <string name="office_error_export_failed">Dışa aktarılamadı: %1$s</string>
     <string name="office_error_save_first_rename">Yeniden adlandırmadan önce değişiklikleri kaydedin veya çözün.</string>
     <string name="office_error_save_first_share">Paylaşmadan önce değişiklikleri kaydedin veya çözün.</string>
+    <string name="office_error_save_first_copy">Kopyalamadan önce değişiklikleri kaydedin veya çözün.</string>
     <string name="office_error_rename_failed">Belge yeniden adlandırılamadı.</string>
     <string name="office_error_save_version_failed">Sürümünüz kaydedilemedi. Yeniden deneyin.</string>
     <string name="office_error_delete_failed">Belge silinemedi.</string>

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.BuildConfig
 import com.usesenko.app.R
+import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.components.SenkoMenu
 import com.usesenko.app.ui.components.SenkoMenuDivider
 import com.usesenko.app.ui.components.SenkoToolButton
@@ -87,8 +88,8 @@ private fun ribbonTab(tab: RibbonTab, context: Int): Pair<Int, String> = when (t
  */
 @Composable
 internal fun OfficeRibbon(model: OfficeEditorModel, tab: RibbonTab, onTab: (RibbonTab) -> Unit, modifier: Modifier = Modifier,
-    /** Its background: the chrome colour; transparent where the top chrome it sits in draws it, over the page. */
-    background: Color = OfficeChrome.bar,
+    /** At the tab row's end, on every tab (Ask Senko). */
+    trailing: @Composable () -> Unit = {},
 ) {
     val inCell = model.tableTabAvailable
     val context = model.contextTitle
@@ -100,7 +101,7 @@ internal fun OfficeRibbon(model: OfficeEditorModel, tab: RibbonTab, onTab: (Ribb
     val tabs = listOfNotNull(RibbonTab.HOME, RibbonTab.INSERT, RibbonTab.STYLES, RibbonTab.LAYOUT, RibbonTab.REVIEW, RibbonTab.VIEW,
         RibbonTab.TABLE.takeIf { inCell }, RibbonTab.CONTEXT.takeIf { context != 0 })
     val camera = rememberHasCamera()
-    Column(modifier.fillMaxWidth().background(background).testTag("office.ribbon")) {
+    Column(modifier.fillMaxWidth().background(OfficeChrome.bar).testTag("office.ribbon")) {
         // The tabs scroll when the window is too narrow for them all (a long language, the contextual tab). The chosen
         // one comes into view (the first at the start, the last at the end, the others between), and so does a tab
         // that has just appeared at the end (Table, the contextual tab).
@@ -113,8 +114,11 @@ internal fun OfficeRibbon(model: OfficeEditorModel, tab: RibbonTab, onTab: (Ribb
             if (tabScroll.maxValue <= 0 || tabs.size < 2) return@LaunchedEffect
             tabScroll.animateScrollTo(if (grew) tabScroll.maxValue else tabScroll.maxValue * chosen.coerceAtLeast(0) / (tabs.size - 1))
         }
-        Box(Modifier.horizontalScroll(tabScroll)) {
-            OfficeRibbonTabs(tabs.indexOf(shown), { onTab(tabs[it]) }, tabs.map { ribbonTab(it, context) })
+        Row(Modifier.fillMaxWidth().padding(end = SenkoSpace.s8), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).horizontalScroll(tabScroll)) {
+                OfficeRibbonTabs(tabs.indexOf(shown), { onTab(tabs[it]) }, tabs.map { ribbonTab(it, context) })
+            }
+            trailing()
         }
         RibbonRow(model, formatGroups(shown, model, camera), Modifier.fillMaxWidth().height(RIBBON_ROW_HEIGHT))
         HorizontalDivider(color = Rule)

@@ -1,7 +1,9 @@
 package com.usesenko.app.office.sheets
 
+import com.usesenko.app.office.shell.rememberOfficeAskPlace
 import androidx.compose.runtime.key
 import androidx.compose.ui.focus.onFocusChanged
+import com.usesenko.app.office.shell.OfficePrint
 import com.usesenko.app.office.shell.OfficeShell
 import com.usesenko.app.office.shell.OfficeShellRules
 import com.usesenko.app.office.shell.OfficeTools
@@ -86,16 +88,9 @@ import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
 import com.usesenko.app.office.sheets.ask.SheetsAskPanel
 import com.usesenko.app.office.sheets.ask.SheetsEditorHost
-import com.usesenko.app.ui.direction.startsOnRight
 import com.usesenko.app.ui.editor.panel.EditorChatPanel
 import com.usesenko.app.ui.editor.panel.askSenkoWorking
-import com.usesenko.app.ui.editor.panel.EditorChatPanelPlacement
-import com.usesenko.app.ui.editor.panel.rememberVerticalHinge
-import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -252,7 +247,7 @@ fun SheetsScreen(
                 return@launch
             }
             if (print) {
-                runCatching { SheetsExport.print(context, pdf, title) }
+                runCatching { OfficePrint.print(context, pdf, title) }
                     .onFailure { model.alert = SheetsModel.Alert(R.string.sheets_export_failed, it.message) }
             } else {
                 share(context, pdf, SheetsExport.PDF_MIME)
@@ -303,28 +298,7 @@ fun SheetsScreen(
         delay(NOTE_MS)
         if (model.senkoEdit?.id == noteId) model.senkoEdit = null
     }
-    val density = LocalDensity.current
-    // Where Ask Senko's panel sits: the phone's sheet over the editor below the bar; a side column on the trailing edge
-    // of a tablet-sized window, with the editor narrowed beside it; beyond a vertical hinge, the pane after it in
-    // reading order (EditorChatPanel's BeyondHinge), with the editor in the reading-start pane. The editor only gets
-    // narrower on the panel's side, so the grid keeps its place and its scroll; the bar stays reachable throughout.
-    val configuration = LocalConfiguration.current
-    val hinge = rememberVerticalHinge()
-    val rtl = LocalLayoutDirection.current.startsOnRight
-    val windowWidthPx = LocalView.current.rootView.width
-    val placement = EditorChatPanelPlacement.resolve(
-        configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(), hinge, windowWidthPx, rtl,
-    )
-    val beside = when {
-        !askShown -> Modifier
-        placement is EditorChatPanelPlacement.Side -> Modifier.padding(end = placement.widthDp.dp)
-        placement is EditorChatPanelPlacement.BeyondHinge && hinge != null -> {
-            // The hinge band too: on an occluding hinge the grid's edge must not sit under it.
-            val pane = with(density) { SheetsHingePadding.px(hinge, windowWidthPx, rtl).toDp() }
-            if (rtl) Modifier.absolutePadding(left = pane) else Modifier.absolutePadding(right = pane)
-        }
-        else -> Modifier
-    }
+    val ask = rememberOfficeAskPlace(askShown)
     val ready = model.phase == SheetsModel.Phase.Ready
     OfficeShell(
         form = form,
@@ -354,7 +328,7 @@ fun SheetsScreen(
         // Phones only: on wide the formula bar is a click away.
         action = if (wide) null else ShellAction(stringResource(R.string.sheets_tool_function), Icons.Outlined.Functions, model.editable) { model.beginEdit("=") },
         isEditingText = model.editing || findFocused,
-        beside = beside,
+        beside = ask.beside,
         ribbon = if (!ready || model.readOnly != null) null else {
             { SheetsRibbon(model, ribbonTab, { ribbonTab = it }, askWorking = askWorking) }
         },
@@ -374,7 +348,7 @@ fun SheetsScreen(
             }
         },
         // "Open AI Settings": the editor closes first (every change is saved), then Settings › Providers opens.
-        over = { if (askShown) SheetsAskPanelView(askPanel, hinge, onOpenSettings) },
+        over = { if (askShown) SheetsAskPanelView(askPanel, ask.hinge, onOpenSettings) },
     ) {
         when (val phase = model.phase) {
             SheetsModel.Phase.Loading -> SenkoSpinner(modifier = Modifier.align(Alignment.Center))
@@ -1154,11 +1128,4 @@ private fun SheetsAskPanelView(askPanel: SheetsAskPanel, verticalHinge: IntRange
         onClose = { askPanel.closed() }, verticalHinge = verticalHinge, onOpenSettings = openSettings,
         onMinimize = { askPanel.minimize() },
     )
-}
-
-/** How much of the window the editor gives up beside a vertical hinge while Ask Senko's panel is beyond it. */
-internal object SheetsHingePadding {
-    /** The pane beyond [hinge] (window px, inclusive) in reading order, and the hinge band itself. */
-    fun px(hinge: IntRange, windowWidthPx: Int, rtl: Boolean): Int =
-        (if (rtl) hinge.last + 1 else windowWidthPx - hinge.first).coerceAtLeast(0)
 }

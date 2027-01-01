@@ -134,17 +134,17 @@ class DocsAskScreenshotPass {
         shoot(run.name("editor"))
 
         if (!run.wide) {
-            val done = bounds("office.editor.done") ?: throw AssertionError("no Done")
-            click("office.editor.more")
-            waitFor { node("office.editor.rename") } ?: throw AssertionError("no ⋯ menu")
-            shoot(run.name("more"))
+            val close = bounds("office.close") ?: throw AssertionError("no Close")
+            click("office.title")
+            waitFor { node("office.menu") } ?: throw AssertionError("no Document menu")
+            shoot(run.name("menu"))
             // A tap outside, in the bar's middle (a key event would leave touch mode and ring the focused button).
             val width = onActivity { it.window.decorView.width }
-            shell("input tap ${width / 2} ${done.centerY()}")
-            waitFor { true.takeIf { node("office.editor.rename") == null } } ?: throw AssertionError("⋯ stayed")
+            shell("input tap ${width / 2} ${close.centerY()}")
+            waitFor { true.takeIf { node("office.menu") == null } } ?: throw AssertionError("the menu stayed")
         }
 
-        click("office.editor.topDraft")
+        click("office.ask")
         waitForChat()
         shoot(run.name(if (run.wide) "open" else "half"))
 
@@ -163,8 +163,8 @@ class DocsAskScreenshotPass {
         } ?: throw AssertionError("the message never finished")
         if (imeVisible()) hideKeyboard()
         android.util.Log.i("DocsP5", "${run.name(null)}: keyboard while typing $keyboard, panel ${bounds("docs.ask.panel")}, " +
-            "grabber ${bounds("docs.ask.grabber")}, page ${bounds("office.editor.page")}, done ${bounds("office.editor.done")}, " +
-            "ask ${bounds("office.editor.topDraft")}, more ${bounds("office.editor.more")}, share ${bounds("office.editor.share")}")
+            "grabber ${bounds("docs.ask.grabber")}, page ${bounds("office.editor.page")}, close ${bounds("office.close")}, " +
+            "ask ${bounds("office.ask")}")
         if (run.wide) {
             shoot(run.name("edited"))
             return
@@ -174,7 +174,7 @@ class DocsAskScreenshotPass {
         onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor(5_000) { true.takeIf { node("docs.ask.panel") == null } } ?: throw AssertionError("Back left the panel")
         val back = waitFor(5_000) { true.takeIf { imeVisible() } } == true
-        android.util.Log.i("DocsP5", "${run.name(null)}: keyboard after Back $back, ask ${bounds("office.editor.draft")}")
+        android.util.Log.i("DocsP5", "${run.name(null)}: keyboard after Back $back, ask ${bounds("office.ask")}")
         shoot(run.name("back"))
         hideKeyboard()
     }

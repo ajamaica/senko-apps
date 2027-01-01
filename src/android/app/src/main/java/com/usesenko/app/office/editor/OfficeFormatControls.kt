@@ -145,7 +145,7 @@ internal fun Modifier.hand(): Modifier = pointerHoverIcon(PointerIcon.Hand)
 
 /**
  * One control of the format sheet and the ribbon (design spec §4, `OfficeFormatControls`): the same
- * composable, tag, label, state and command in both, laid out by [OfficeFormatSheet] (a column) or
+ * composable, tag, label, state and command in both, laid out by [DocsPanel] (a column) or
  * [OfficeRibbon] (one row). iOS mirror: OfficeFormatControls.Item.
  */
 internal sealed interface FormatItem {
@@ -223,13 +223,14 @@ internal fun rememberHasCamera(): Boolean {
 /**
  * [item] as the sheet ([ribbon] false) or the ribbon draws it. In the ribbon the font field is 120 dp,
  * size is its menu alone, a swatch row is a swatch button with the row in a menu, Clear is an icon,
- * and the table picker opens in a menu under Insert › Table. [onDismiss]: Insert › Table in the sheet
- * closes the sheet once inserted (the side panel passes null and stays).
+ * and the table picker opens in a menu under Insert › Table.
  */
 @Composable
-internal fun FormatItemContent(item: FormatItem, model: OfficeEditorModel, ribbon: Boolean, modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = null) {
+internal fun FormatItemContent(item: FormatItem, model: OfficeEditorModel, ribbon: Boolean, modifier: Modifier = Modifier) {
     val format = model.format
     val traits = model.traits
+    // Off while Ask Senko holds the document: the panel stays open to look at.
+    val free = model.editable
     when (item) {
         // The ribbon's fields are at least 120 and 88 dp, and wider when their text needs it ("По умолчанию"):
         // never cut (Task 6, the same on iOS). A document's font name is data of any length: its field stops at
@@ -237,39 +238,39 @@ internal fun FormatItemContent(item: FormatItem, model: OfficeEditorModel, ribbo
         // label isn't weighted there.
         FormatItem.Font -> if (ribbon) FontMenu(model, modifier.widthIn(min = 120.dp), fitText = true) else FontMenu(model, modifier)
         FormatItem.Size -> if (ribbon) SizeField(model, modifier.widthIn(min = 88.dp), fitText = true) else SizeStepper(model)
-        FormatItem.Bold -> FormatButton(Icons.Outlined.FormatBold, R.string.office_bold, "office.format.bold", OfficeEditorModel.Trait.BOLD in traits) {
+        FormatItem.Bold -> FormatButton(Icons.Outlined.FormatBold, R.string.office_bold, "office.format.bold", OfficeEditorModel.Trait.BOLD in traits, enabled = free) {
             model.perform(OfficeCommand.BOLD)
         }
-        FormatItem.Italic -> FormatButton(Icons.Outlined.FormatItalic, R.string.office_italic, "office.format.italic", OfficeEditorModel.Trait.ITALIC in traits) {
+        FormatItem.Italic -> FormatButton(Icons.Outlined.FormatItalic, R.string.office_italic, "office.format.italic", OfficeEditorModel.Trait.ITALIC in traits, enabled = free) {
             model.perform(OfficeCommand.ITALIC)
         }
         FormatItem.Underline -> FormatButton(Icons.Outlined.FormatUnderlined, R.string.office_underline, "office.format.underline",
-            OfficeEditorModel.Trait.UNDERLINE in traits) { model.perform(OfficeCommand.UNDERLINE) }
+            OfficeEditorModel.Trait.UNDERLINE in traits, enabled = free) { model.perform(OfficeCommand.UNDERLINE) }
         FormatItem.Strike -> FormatButton(Icons.Outlined.FormatStrikethrough, R.string.office_strike, "office.format.strike",
-            OfficeEditorModel.Trait.STRIKE in traits) { model.perform(OfficeCommand.STRIKETHROUGH) }
+            OfficeEditorModel.Trait.STRIKE in traits, enabled = free) { model.perform(OfficeCommand.STRIKETHROUGH) }
         FormatItem.Superscript -> FormatButton(Icons.Outlined.Superscript, R.string.office_superscript, "office.format.superscript",
-            format.vertAlign == "superscript") { model.perform(OfficeCommand.SUPERSCRIPT) }
+            format.vertAlign == "superscript", enabled = free) { model.perform(OfficeCommand.SUPERSCRIPT) }
         FormatItem.Subscript -> FormatButton(Icons.Outlined.Subscript, R.string.office_subscript, "office.format.subscript",
-            format.vertAlign == "subscript") { model.perform(OfficeCommand.SUBSCRIPT) }
+            format.vertAlign == "subscript", enabled = free) { model.perform(OfficeCommand.SUBSCRIPT) }
         FormatItem.Highlight -> Swatches(ribbon, R.string.office_highlight, "office.format.highlight", Icons.Outlined.BorderColor,
-            OfficeFormatChoices.HIGHLIGHTS, format.highlight, { OfficeLooks.HIGHLIGHTS[it] }) { model.setHighlight(it) }
+            OfficeFormatChoices.HIGHLIGHTS, format.highlight, { OfficeLooks.HIGHLIGHTS[it] }, free) { model.setHighlight(it) }
         FormatItem.Color -> Swatches(ribbon, R.string.office_font_color, "office.format.color", Icons.Outlined.FormatColorText,
-            OfficeFormatChoices.COLORS, format.color, { OfficeLooks.color(it) }) { model.setColor(it) }
+            OfficeFormatChoices.COLORS, format.color, { OfficeLooks.color(it) }, free) { model.setColor(it) }
         FormatItem.Clear -> if (ribbon) {
-            FormatButton(Icons.Outlined.FormatClear, R.string.office_clear_formatting, "office.format.clear", null) { model.clearFormatting() }
+            FormatButton(Icons.Outlined.FormatClear, R.string.office_clear_formatting, "office.format.clear", null, enabled = free) { model.clearFormatting() }
         } else {
             ClearButton(model, modifier)
         }
         // An explicit "left", so it overrides a centered style such as Title.
         // direction: absolute ("Align left" is the paragraph's or cell's physical alignment; documents keep their own direction)
         FormatItem.AlignLeft -> FormatButton(Icons.Outlined.FormatAlignLeft, R.string.office_align_left, "office.format.left",
-            format.align in listOf(null, "left", "start")) { model.perform(OfficeCommand.ALIGN_LEFT) }
+            format.align in listOf(null, "left", "start"), enabled = free) { model.perform(OfficeCommand.ALIGN_LEFT) }
         FormatItem.AlignCenter -> FormatButton(Icons.Outlined.FormatAlignCenter, R.string.office_align_center, "office.format.center",
-            format.align == "center") { model.perform(OfficeCommand.ALIGN_CENTER) }
+            format.align == "center", enabled = free) { model.perform(OfficeCommand.ALIGN_CENTER) }
         FormatItem.AlignRight -> FormatButton(Icons.Outlined.FormatAlignRight, R.string.office_align_right, "office.format.right",
-            format.align in listOf("right", "end")) { model.perform(OfficeCommand.ALIGN_RIGHT) }
+            format.align in listOf("right", "end"), enabled = free) { model.perform(OfficeCommand.ALIGN_RIGHT) }
         FormatItem.Justify -> FormatButton(Icons.Outlined.FormatAlignJustify, R.string.office_align_justify, "office.format.justify",
-            format.align == "both") { model.perform(OfficeCommand.JUSTIFY) }
+            format.align == "both", enabled = free) { model.perform(OfficeCommand.JUSTIFY) }
         // SPEC.md "Table editing" 9: lists aren't edited in a table cell.
         FormatItem.Bullets -> FormatButton(Icons.AutoMirrored.Outlined.FormatListBulleted, R.string.office_bullets, "office.format.bullets",
             format.list == DocsListKind.BULLET, enabled = model.canPerform(OfficeCommand.BULLETS)) { model.perform(OfficeCommand.BULLETS) }
@@ -285,18 +286,18 @@ internal fun FormatItemContent(item: FormatItem, model: OfficeEditorModel, ribbo
             enabled = model.canPerform(OfficeCommand.INDENT)) {
             model.perform(OfficeCommand.INDENT)
         }
-        FormatItem.InsertTable -> InsertTable(model, ribbon, enabled = true, onDismiss)
-        FormatItem.Photo -> InsertButton(Icons.Outlined.PhotoLibrary, R.string.office_insert_photo, "office.insert.photo", ribbon = ribbon) {
+        FormatItem.InsertTable -> InsertTable(model, ribbon, enabled = free)
+        FormatItem.Photo -> InsertButton(Icons.Outlined.PhotoLibrary, R.string.office_insert_photo, "office.insert.photo", enabled = free, ribbon = ribbon) {
             model.pictureRequest = OfficeEditorModel.PictureRequest.Insert(OfficeEditorModel.PictureSource.PHOTOS)
         }
-        FormatItem.Camera -> InsertButton(Icons.Outlined.PhotoCamera, R.string.office_insert_camera, "office.insert.camera", ribbon = ribbon) {
+        FormatItem.Camera -> InsertButton(Icons.Outlined.PhotoCamera, R.string.office_insert_camera, "office.insert.camera", enabled = free, ribbon = ribbon) {
             model.pictureRequest = OfficeEditorModel.PictureRequest.Insert(OfficeEditorModel.PictureSource.CAMERA)
         }
-        FormatItem.Files -> InsertButton(Icons.Outlined.Folder, R.string.office_insert_files, "office.insert.files", ribbon = ribbon) {
+        FormatItem.Files -> InsertButton(Icons.Outlined.Folder, R.string.office_insert_files, "office.insert.files", enabled = free, ribbon = ribbon) {
             model.pictureRequest = OfficeEditorModel.PictureRequest.Insert(OfficeEditorModel.PictureSource.FILES)
         }
         FormatItem.PageBreak -> InsertButton(Icons.Outlined.InsertPageBreak, R.string.office_insert_page_break, "office.insert.pagebreak",
-            ribbon = ribbon) { model.insertPageBreak() }
+            enabled = free, ribbon = ribbon) { model.insertPageBreak() }
         is FormatItem.Style -> StyleItem(model, item.id, ribbon)
         is FormatItem.Tool -> DocsTools.tool(item.id, model.toolInput)?.let { OfficeToolCell(it, model, ribbon, modifier) }
         is FormatItem.Table -> TABLE_COMMANDS.first { it.command == item.command }.let { entry ->
@@ -346,7 +347,7 @@ internal fun Tabs(tab: Int, onTab: (Int) -> Unit, tabs: List<Pair<Int, String>>,
 
 // style: exception (Style composition: composes the model-free FontMenu; draws no control look of its own)
 @Composable internal fun FontMenu(model: OfficeEditorModel, modifier: Modifier, fitText: Boolean = false) =
-    FontMenu(model.format.font, { model.setFont(it) }, modifier, fitText)
+    FontMenu(model.format.font, { model.setFont(it) }, modifier, fitText, enabled = model.editable)
 
 /**
  * The font field and its list (Docs' fonts, Default first): [current] null is Default. Model-free, for any editor
@@ -383,7 +384,7 @@ internal fun Tabs(tab: Int, onTab: (Int) -> Unit, tabs: List<Pair<Int, String>>,
 
 /** − [size ▾] +: the field opens the size list (with Default); the stepper moves one listed size. */
 @Composable
-internal fun SizeStepper(model: OfficeEditorModel) = SizeStepper(model.displayedPoints, { model.setSize(it?.let { points -> points * 2 }) })
+internal fun SizeStepper(model: OfficeEditorModel) = SizeStepper(model.displayedPoints, { model.setSize(it?.let { points -> points * 2 }) }, enabled = model.editable)
 
 /**
  * − [size ▾] +, model-free: [points] null is mixed (no stepping); [onPick] gets a size in points, or null for
@@ -406,7 +407,7 @@ internal fun SizeStepper(points: Int?, onPick: (Int?) -> Unit, tag: String = "of
 /** [size ▾]: the size list, with Default. The ribbon shows it alone (Word's ribbon field), 88 dp: "28 pt" and its ▾. */
 // style: exception (Style composition: composes the model-free SizeField; draws no control look of its own)
 @Composable internal fun SizeField(model: OfficeEditorModel, modifier: Modifier = Modifier.width(RIBBON_SIZE_FIELD), fitText: Boolean = false) =
-    SizeField(model.displayedPoints, { model.setSize(it?.let { points -> points * 2 }) }, modifier, fitText)
+    SizeField(model.displayedPoints, { model.setSize(it?.let { points -> points * 2 }) }, modifier, fitText, enabled = model.editable)
 
 /** [size ▾], model-free: [onPick] gets a listed size in points, or null for Default; each item is "[tag].‹size›". */
 // style: exception (Style composition: composes SenkoMenuField and SenkoMenu; draws no control look of its own)
@@ -528,7 +529,7 @@ internal fun SwatchRow(
 @Composable private fun ClearButton(model: OfficeEditorModel, modifier: Modifier) {
     val clear = stringResource(R.string.office_clear_formatting)
     SenkoToolRow(Icons.Outlined.FormatClear, clear, { model.clearFormatting() },
-        modifier.testTag("office.format.clear"), minHeight = SenkoEditorMetrics.fieldHeight, onClickLabel = clear)
+        modifier.testTag("office.format.clear"), enabled = model.editable, minHeight = SenkoEditorMetrics.fieldHeight, onClickLabel = clear)
 }
 
 /**
@@ -542,35 +543,18 @@ internal fun SwatchRow(
 ) = SenkoToolButton(icon, stringResource(label), on, onClick, Modifier.testTag(tag), filled, enabled, selectedTrait)
 
 /**
- * Ask Senko (phase 5): the ember Senko mark, labelled "Ask Senko", that opens Ask Senko's chat panel, on the keyboard bar,
- * in the format sheet's header and in the top bar: the size of the icons beside it, in their [tint], greyed when [enabled]
- * is false. The ids ([tag]: `office.editor.draft`, `office.format.draft`, `office.editor.topDraft`) are Draft with Senko's,
- * which the UI tests key on.
- */
-// style: exception (Style composition: composes SenkoIconButton and SenkoMark with the working ring; draws no control look of its own)
-@Composable internal fun AskButton(enabled: Boolean, tag: String, tint: Color, working: Boolean = false, onClick: () -> Unit) {
-    SenkoIconButton(stringResource(R.string.office_ask), onClick, selected = null, enabled = enabled,
-        modifier = Modifier.hand().testTag(tag).askSenkoWorkingState(working)) {
-        // The panel minimized while Senko works: a ring turns around the mark (AskSenkoWorkingRing).
-        AskSenkoWorkingRing(working, color = Ember) { SenkoMark(SenkoIconSize.large, tint) }
-    }
-}
-
-/**
  * Insert › Table: in the sheet, the picker opens under the button; in the ribbon, in a menu anchored to
- * it. A cell holds paragraphs only (SPEC.md "Table editing" 1), so it is disabled in a cell. [onDismiss]:
- * the sheet closes to show the table (the side panel and the ribbon stay; iOS: insertTable).
+ * it. A cell holds paragraphs only (SPEC.md "Table editing" 1), so it is disabled in a cell.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun InsertTable(model: OfficeEditorModel, ribbon: Boolean, enabled: Boolean, onDismiss: (() -> Unit)?) {
+private fun InsertTable(model: OfficeEditorModel, ribbon: Boolean, enabled: Boolean) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var rows by rememberSaveable { mutableStateOf(3) }
     var columns by rememberSaveable { mutableStateOf(3) }
     fun insert() {
         choosing = false
         model.insertTable(rows, columns)
-        onDismiss?.invoke()
     }
     if (!ribbon) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -674,7 +658,7 @@ private fun StyleItem(model: OfficeEditorModel, id: String?, ribbon: Boolean) {
     val on = current == id
     SenkoToolRow(
         null, styleName(id, name), { applyStyle(model, id) }, Modifier.testTag("office.format.style.${id ?: "Normal"}"),
-        compact = ribbon, selected = on, highlight = ribbon && on,
+        enabled = model.editable, compact = ribbon, selected = on, highlight = ribbon && on,
         trailing = if (on && !ribbon) ({ Icon(Icons.Outlined.Check, null, tint = Ember) }) else null,
     ) {
         Text(

@@ -162,7 +162,10 @@ class DocsCanvasView(context: Context, val session: DocsCanvasSession) : View(co
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        // The keyboard takes the view's foot: a caret that showed stays in view.
+        val caretShown = placed && caretShows()
         relayout()
+        if (caretShown) revealCaret()
     }
 
     /** The viewport the view's size, the bars' insets and the page column give now. */

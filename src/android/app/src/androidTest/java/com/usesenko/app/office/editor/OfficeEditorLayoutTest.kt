@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.usesenko.app.office.docs.editor.DocsPos
 import com.usesenko.app.office.OfficeEnvironment
 import com.usesenko.app.office.core.DocumentSession
 import com.usesenko.app.office.core.DocumentStore
@@ -37,7 +38,6 @@ import kotlin.math.abs
 @RunWith(AndroidJUnit4::class)
 class OfficeEditorLayoutTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private lateinit var root: File
     private lateinit var store: DocumentStore
     private var opened: OpenedEditor? = null
     /** Files a test put in the app's real Documents folder, removed afterwards. */
@@ -47,18 +47,16 @@ class OfficeEditorLayoutTest {
         resetWindow()
         showDocsTab()
         OfficeChromeProbe.last = null
-        root = File(instrumentation.targetContext.cacheDir, "office-editor-layout-test").apply { deleteRecursively() }
-        store = DocumentStore(root)
+        // The editor saves through the app's own store, which takes only files in its folder.
+        store = OfficeEnvironment.store(instrumentation.targetContext)
     }
 
     @After fun tearDown() {
         resetWindow()
         opened?.close()
         opened = null
-        val real = OfficeEnvironment.store(instrumentation.targetContext)
-        realDocuments.forEach { runCatching { real.delete(it) } }
+        realDocuments.forEach { runCatching { store.delete(it) } }
         realDocuments.clear()
-        root.deleteRecursively()
     }
 
     // Helpers
@@ -80,22 +78,23 @@ class OfficeEditorLayoutTest {
     }
 
     private fun resize(size: String, density: Int) {
-        shell("wm size $size")
+        // The density first: a wide size at the device's own density can be the page view for a moment.
         shell("wm density $density")
+        shell("wm size $size")
         idle(1_000)
     }
 
     private fun activity(): Activity = opened!!.activity
 
     /** Opens the editor screen on [file] and waits until WordCraft shows it. */
-    private fun openEditor(file: File, landscape: Boolean = false, hardwareKeyboard: String? = null): OpenedEditor {
+    private fun openEditor(file: File, landscape: Boolean = false): OpenedEditor {
         opened?.close()
         // Phase 6: on a landscape Letter page the unfolded Fold (841 dp) is under the page view's 0.75 zoom, so it keeps
         // the phone layout and its side panel (plan ruling 19).
-        return openEditorScreen(file, landscapeSection = landscape, hardwareKeyboard = hardwareKeyboard).also { opened = it }
+        return openEditorScreen(file, landscapeSection = landscape).also { opened = it }
     }
 
-    private fun blank(): File = store.create("Layout", OfficeTestAssets.file("templates/blank.docx").readBytes())
+    private fun blank(): File = store.create("Layout", OfficeTestAssets.file("templates/blank.docx").readBytes()).also { realDocuments += it }
 
     /** The body as WordCraft's Markdown, after its queued edits. */
     private fun shown(editor: OpenedEditor): String = runBlocking(Dispatchers.Main) { editor.model.shownMarkdown() }
@@ -112,54 +111,48 @@ class OfficeEditorLayoutTest {
 
     // Tests
 
-    @Test fun wideWindowMovesTheOpenFormatSheetToThePanel() {
+    @Test fun wideWindowMovesTheOpenSheetToTheSide() {
         openEditor(blank(), landscape = true)
-        click("office.editor.format")
-        assertNotNull("the sheet opens on a phone", waitFor { node("office.format.sheet") })
-        // The open tab goes with it (review Minor 3).
-        click("office.format.tab.insert")
+        openTools("format")
+        assertNotNull("the sheet opens on a phone", waitFor { node("office.panel.grabber") })
+        // The open group goes with it (review Minor 3).
+        openTools("insert")
         assertNotNull(waitFor { node("office.insert.pagebreak") })
         resized("2208x1840", 420) {
-            val panel = waitFor { node("office.format.panel") } ?: throw AssertionError("the panel takes the sheet's place")
-            assertNull("never both", node("office.format.sheet"))
-            assertNotNull("the panel opens on the same tab", waitFor { node("office.insert.pagebreak") })
+            waitFor { true.takeIf { node("office.panel.grabber") == null } } ?: throw AssertionError("still a sheet")
+            val panel = waitFor { node("office.panel") } ?: throw AssertionError("the panel takes the sheet's place")
+            assertNotNull("the panel opens on the same group", waitFor { node("office.insert.pagebreak") })
             assertNull(node("office.format.bold"))
             val chrome = OfficeChromeProbe.last!!
-            assertTrue(chrome.formatAsSidePanel)
-            // Edge to edge: the canvas spans the editor's column beside the panel; the pages fit to the page column in it.
+            // The canvas spans the editor's column beside the panel; the pages fit to the page column in it.
             val canvas = opened!!.canvas
             assertEquals(main { canvas.width / canvas.resources.displayMetrics.density }.toDouble(), widthDp(node("office.editor.page")!!), 2.0)
             assertEquals(minOf(chrome.pageColumnWidth, 671.8), main { canvas.fitWidth / canvas.resources.displayMetrics.density }.toDouble(), 2.0)
-            assertEquals(320.0, widthDp(panel), 2.0)
+            assertEquals(321.0, widthDp(panel), 2.0)
             // Folding again gives the sheet back, still open.
             resetWindow()
-            assertNotNull("back to the sheet", waitFor { node("office.format.sheet") })
-            assertNull("never both", node("office.format.panel"))
+            assertNotNull("back to the sheet", waitFor { node("office.panel.grabber") })
             assertNotNull("still on Insert", waitFor { node("office.insert.pagebreak") })
-            // A new opening starts on Home (review M9): the tab is kept only while Format stays open.
+            // Back closes it, and the dock opens its own group.
             instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-            assertNotNull(waitFor { if (node("office.format.sheet") == null) true else null })
-            click("office.editor.format")
-            assertNotNull("Home again", waitFor { node("office.format.bold") })
+            assertNotNull(waitFor { if (node("office.panel") == null) true else null })
+            openTools("format")
+            assertNotNull("Format again", waitFor { node("office.format.bold") })
         }
     }
 
     /**
-     * Final review M2(a), as iOS: Insert › Table in the side panel inserts the table and
-     * leaves the panel open (the panel sits beside the page, so it hides nothing); in the
-     * sheet it still closes the sheet.
+     * As iOS: Insert › Table in the side panel inserts the table and leaves the panel open.
      */
     @Test fun insertTableKeepsTheSidePanelOpen() {
         val editor = openEditor(blank(), landscape = true)
         resized("2208x1840", 420) {
-            click("office.editor.format")
-            waitFor { node("office.format.panel") } ?: throw AssertionError("no side panel")
-            click("office.format.tab.insert")
+            openTools("insert")
             click("office.insert.table")
             click("office.insert.table.insert")
             waitFor { if (main { editor.model.tableTabAvailable }) true else null } ?: throw AssertionError("no table")
             idle(500)
-            assertNotNull("the panel stays open", node("office.format.panel"))
+            assertNotNull("the panel stays open", node("office.panel"))
         }
     }
 
@@ -170,7 +163,7 @@ class OfficeEditorLayoutTest {
         val caret = main { editor.canvas.session.focus }
         assertTrue("the caret is in the table", caret.path.size > 1)
         resized("2208x1840", 420) {
-            assertTrue(OfficeChromeProbe.last!!.formatAsSidePanel)
+            assertEquals(OfficeLayout.Mode.PHONE, OfficeChromeProbe.last!!.mode)
             assertEquals(caret, main { editor.canvas.session.focus })
             assertTrue(shown(editor).contains("Kept"))
         }
@@ -209,9 +202,9 @@ class OfficeEditorLayoutTest {
             val chrome = chromeAt(OfficeLayout.Mode.PAGE)
             assertEquals(0.95, chrome.page!!.zoom, 1e-9)
             assertNotNull("the ribbon", waitFor { node("office.ribbon") })
-            assertNull("no Format button in the page view", node("office.editor.format"))
-            assertNotNull("Redo in the top bar", node("office.editor.redo"))
-            assertNotNull("Ask Senko in the top bar", node("office.editor.topDraft"))
+            assertNull("no dock in the page view", node("office.dock.format"))
+            assertNotNull("Redo in the top bar", node("office.redo"))
+            assertNotNull("Ask Senko in the ribbon", node("office.ask"))
         }
     }
 
@@ -239,7 +232,7 @@ class OfficeEditorLayoutTest {
             idle()
             assertEquals(OfficeLayout.Mode.PHONE, chromeAt(OfficeLayout.Mode.PHONE).mode)
             assertNull(node("office.ribbon"))
-            assertNotNull(node("office.editor.format"))
+            assertNotNull(node("office.toolBar"))
         }
     }
 
@@ -253,19 +246,36 @@ class OfficeEditorLayoutTest {
         }
     }
 
-    @Test fun theHardwareKeyboardHidesTheKeyboardRow() {
-        for ((keyboard, shown) in listOf("on" to false, "off" to true)) {
-            val editor = openEditor(blank(), hardwareKeyboard = keyboard)
-            resized("2208x1840", 420) {
-                main { editor.canvas.requestFocus() }
-                val chrome = chromeAt(OfficeLayout.Mode.PAGE)
-                assertEquals(keyboard, shown, chrome.showsKeyboardBar)
-                idle(300)
-                assertEquals(keyboard, shown, node("office.editor.keyboardButtons") != null)
-            }
-            opened?.close()
-            opened = null
+    @Test fun theRibbonHasTheKeyboardRowsToolsInThePageView() {
+        val editor = openEditor(blank())
+        main { editor.canvas.focusAndShowKeyboard() }
+        assertNotNull("the phone layout's row", waitFor { node("office.editor.keyboardButtons") })
+        resized("2208x1840", 420) {
+            chromeAt(OfficeLayout.Mode.PAGE)
+            main { editor.canvas.focusAndShowKeyboard() }
+            waitFor { true.takeIf { node("office.editor.keyboardButtons") == null } } ?: throw AssertionError("the row stayed with the ribbon")
+            assertNotNull(node("office.ribbon"))
         }
+    }
+
+    /** The keyboard takes the page's foot: a caret that was there stays in view. */
+    @Test fun theCaretStaysInViewWhenThePageGetsShorter() {
+        val editor = openEditor(store.create("Long", OfficeTestAssets.docx((1..40).joinToString("\n\n") { "Line $it" })).also { realDocuments += it })
+        fun caretY(): Float = main {
+            val caret = editor.canvas.session.focusCaret!!
+            editor.canvas.viewPoint(caret.x, caret.top + caret.height / 2, caret.page).second
+        }
+        val height = main { editor.canvas.height }
+        val low = (39 downTo 0).first { line ->
+            val at = DocsPos(listOf(line), 0)
+            kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main) { editor.canvas.session.select(at, at); editor.canvas.session.idle() }
+            caretY() in 0f..height * 0.9f
+        }
+        assertTrue("line $low is in the page's lower half", caretY() > height / 2)
+        main { editor.canvas.focusAndShowKeyboard() }
+        waitFor { true.takeIf { main { editor.canvas.height } < height } } ?: throw AssertionError("the keyboard took no room")
+        idle(600)
+        assertTrue("the caret at ${caretY()} of ${main { editor.canvas.height }}", caretY() in 0f..main { editor.canvas.height }.toFloat())
     }
 
     /** Review Focus 1, Android: a cell with typed text, Format open, crossing from the phone layout into the page view. */
@@ -276,8 +286,7 @@ class OfficeEditorLayoutTest {
             assertEquals(OfficeLayout.Mode.PHONE, chromeAt(OfficeLayout.Mode.PHONE).mode)
             assertEquals("the seed's page", 15840L, main { editor.model.page.width })
             insertTableAndType(editor, "Kept")
-            click("office.editor.format")
-            click("office.format.tab.styles")
+            openTools("styles")
             // Saved first, so a restyle that dirtied the session would show.
             waitFor(10_000) { main { editor.model.state.takeIf { it == DocumentSession.SaveState.Saved } } }
                 ?: throw AssertionError("never saved")
@@ -289,8 +298,7 @@ class OfficeEditorLayoutTest {
             val chrome = chromeAt(OfficeLayout.Mode.PAGE)
             assertEquals(0.87, chrome.page!!.zoom, 1e-9)
             assertNotNull("the ribbon", waitFor { node("office.ribbon") })
-            assertNull("no sheet", node("office.format.sheet"))
-            assertNull("no panel", node("office.format.panel"))
+            assertNull("no panel", node("office.panel"))
             assertTrue("the ribbon shows the tab Format showed", node("office.ribbon.tab.styles")!!.isSelected)
             waitFor { main { editor.model.pageZoom.takeIf { it == 0.87f } } } ?: throw AssertionError("zoom not applied")
             main {
@@ -334,7 +342,7 @@ class OfficeEditorLayoutTest {
                 assertEquals(caret, editor.canvas.session.focus)
             }
             assertTrue(shown(editor).contains("Kept here"))
-            assertNull("no sheet", node("office.format.sheet"))
+            assertNull("no panel", node("office.panel"))
             assertNotNull("the ribbon", waitFor { node("office.ribbon") })
             val target = main { editor.model.session.target }
             assertTrue(main { editor.model.close() })

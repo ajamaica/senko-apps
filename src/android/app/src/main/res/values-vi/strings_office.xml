@@ -210,6 +210,7 @@
     <string name="office_error_export_failed">Không thể xuất: %1$s</string>
     <string name="office_error_save_first_rename">Hãy lưu hoặc giải quyết các thay đổi trước khi đổi tên.</string>
     <string name="office_error_save_first_share">Hãy lưu hoặc giải quyết các thay đổi trước khi chia sẻ.</string>
+    <string name="office_error_save_first_copy">Hãy lưu hoặc giải quyết các thay đổi trước khi sao chép.</string>
     <string name="office_error_rename_failed">Không thể đổi tên tài liệu.</string>
     <string name="office_error_save_version_failed">Không thể lưu phiên bản của bạn. Hãy thử lại.</string>
     <string name="office_error_delete_failed">Không thể xóa tài liệu.</string>

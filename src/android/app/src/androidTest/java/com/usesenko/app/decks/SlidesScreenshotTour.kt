@@ -243,7 +243,7 @@ class SlidesScreenshotTour {
             val doc = File(holder, "Document.docx").apply { writeBytes(OfficeTestAssets.file("templates/blank.docx").readBytes()) }
             val docs = ActivityScenario.launch<Activity>(OfficeEditorActivity.intent(context, doc))
             try {
-                waitFor(20_000) { node("office.editor.done") } ?: throw AssertionError("no Docs editor")
+                waitFor(20_000) { node("office.close") } ?: throw AssertionError("no Docs editor")
                 idle(1_200)
                 shoot("$stem-docs-editor")
             } finally { docs.close(); idle(800) }

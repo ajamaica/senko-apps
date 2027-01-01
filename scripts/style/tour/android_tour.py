@@ -1960,7 +1960,7 @@ def sec_docs(w):
     wide = w.d.device == "tablet"
     BLANK = NEW + ("New Document", "Blank", "wait:3", "is:r=office.editor.page|New Document › Blank did not open")
     DOC = NEW + ("New Document", "Report", "wait:3", "is:r=office.editor.page|New Document › Report did not open")
-    MOREDOC = DOC + ("d=More#0",)
+    MENU = DOC + ("r=office.title", "wait:1", "is:r=office.menu|the title opened no Document menu")
     PAGE = "r=office.editor.page"
     S("docs-editor", "empty", *BLANK)
     S("docs-editor", "populated", *DOC)
@@ -1968,10 +1968,10 @@ def sec_docs(w):
     S("docs-editor", "selected", *DOC, f"lpin:{PAGE}@0.3,0.15", "wait:1")
     S("docs-editor", "error", *DOC, f"lock:w:{SH}", f"tapin:{PAGE}@0.5,0.3", "wait:1", "type:Note", "wait:6", "esc",
       "wait:1", "is:~Couldn|an edit saved into the write-locked Documents folder showed no alert", renav=True)
-    # phones: Aa opens the format sheet (tabs Home / Insert / Styles); the wide layout has the ribbon instead
-    FMT = ("d=Format", "wait:1.5", "is:r=office.format.sheet|Format opened no format sheet")
+    # phones: the dock opens the tool panel (Format / Insert / Styles / Review); the wide layout has the ribbon instead
+    FMT = ("esc", "r=office.dock.format", "wait:1.5", "is:r=office.panel|Format opened no tool panel")
     INSERT = (("r=office.ribbon.tab.insert", "wait:1") if wide else
-              FMT + ("r=office.format.tab.insert", "wait:1"))
+              FMT + ("r=office.panel.insert", "wait:1"))
     S("docs-format-sheet", "populated", *DOC, *FMT)
     S("docs-format-menus", "populated", *DOC, *(("?r=office.ribbon.tab.home",) if wide else FMT),
       f"tapin:{PAGE}@0.5,0.3", "esc", "r*.font", "wait:1.5")
@@ -1985,15 +1985,13 @@ def sec_docs(w):
       "r=office.picture.alt.field", "wait:1")
     if wide:
         S("docs-ribbon-overflow", "populated", *DOC, "d=More#1")
-        S("docs-share-menu", "populated", *DOC, "d=Share")
-    else:  # a compact width: Share is inside More (OfficeEditorScreen compactBar)
-        S("docs-share-menu", "populated", *MOREDOC, "~Share", "wait:1")
-    S("docs-more-menu", "populated", *MOREDOC)
-    S("docs-info", "populated", *MOREDOC, "~Document Info")
-    S("docs-rename", "populated", *MOREDOC, "~Rename", "is:r=office.editor.rename.field", "esc")
-    S("docs-rename", "keyboard", *MOREDOC, "~Rename", "r=office.editor.rename.field", "wait:1")
-    S("docs-delete", "populated", *MOREDOC, "~Delete")
-    S("docs-find", "keyboard", *DOC, "d=Find", "wait:1")
+    S("docs-share-menu", "populated", *MENU, "r=office.menu.export", "wait:1")
+    S("docs-more-menu", "populated", *MENU)
+    S("docs-info", "populated", *MENU, "r=office.menu.info", "wait:1")
+    S("docs-rename", "populated", *MENU)
+    S("docs-rename", "keyboard", *MENU, "r=office.menu.name", "wait:1")
+    S("docs-delete", "populated", *MENU, "r=office.menu.delete", "wait:1")
+    S("docs-find", "keyboard", *MENU, "r=office.menu.find", "wait:1")
 
 
 BUDGET_ROWS = [["Day", "Plan", "Cost"], ["Saturday", "Museum", 12], ["Saturday", "Lunch", 18],

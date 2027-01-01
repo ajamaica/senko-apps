@@ -1,7 +1,9 @@
 package com.usesenko.app.office.editor
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.office.docs.core.DocsEngine
+import com.usesenko.app.ui.shell.ShellMenu
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -24,6 +26,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class OfficeEditorFileTest {
     private lateinit var support: OfficeEditorTestSupport
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Before fun setUp() {
         support = OfficeEditorTestSupport("office-editor-file-test")
@@ -91,6 +94,52 @@ class OfficeEditorFileTest {
         }
         assertTrue(model.close())
         assertTrue(saved(file).contains("yx"))
+    }
+
+    /** Copy saves first, so the copy has the last words typed, and the original stays the open document. */
+    @Test fun copySavesAndKeepsTheOriginalOpen() = runBlocking(Dispatchers.Main) {
+        val model = support.openOnWordCraft("x")
+        val original = model.session.target
+        model.selectInBlock(0, 0, 0)
+        model.typeOnWordCraft("y")
+        val copy = model.duplicate() ?: throw AssertionError("no copy: ${model.errorMessage}")
+        assertEquals("the screen says so", copy.nameWithoutExtension, model.copied)
+        assertEquals(original, model.session.target)
+        assertTrue(saved(copy).contains("yx"))
+        model.typeOnWordCraft("z")
+        assertTrue(model.close())
+        assertTrue("typing goes on in the original", saved(original).contains("yzx"))
+        assertFalse(saved(copy).contains("z"))
+    }
+
+    /** While Ask Senko holds the document the Document menu changes and sends nothing; what it lets a person see stays. */
+    @Test fun theDocumentMenuWaitsForAskSenko() = runBlocking(Dispatchers.Main) {
+        val model = support.openOnWordCraft("One two three.")
+        fun menu(zoomBy: ((Float) -> Unit)? = null, exporting: Boolean = false) =
+            model.shellMenu(context, exporting, zoomBy, onShare = {}, onPrint = {}, onCopy = {}, onFind = {}, onDelete = {})
+        val free = menu()
+        assertNotNull(free.rename)
+        assertTrue(free.canDelete)
+        assertEquals(emptySet<ShellMenu.Tile>(), free.tilesOff)
+        assertEquals(ShellMenu.Tile.entries, free.tiles)
+        assertEquals(listOf("docs.menu.exportPDF", "docs.menu.exportMarkdown"), free.export.map { it.id })
+        assertEquals(listOf("docs.menu.reading", "docs.menu.outline"), free.view.map { it.id })
+        assertEquals("words, characters, paragraphs, date and size", 5, free.info!!().size)
+        assertNull("no zoom on a phone", free.zoom)
+        assertEquals(100, menu(zoomBy = {}).zoom!!.percent)
+        assertEquals(ShellMenu.Tile.entries.toSet(), menu(exporting = true).tilesOff)
+
+        assertTrue(model.holdForAsk(Any()))
+        val held = menu()
+        assertNull(held.rename)
+        assertFalse(held.canDelete)
+        assertEquals(setOf(ShellMenu.Tile.Share, ShellMenu.Tile.Copy), held.tilesOff)
+        val name = model.title
+        model.rename("Other")
+        assertEquals(name, model.title)
+        assertEquals("the field shows the document's name again", 1, model.renamesRefused)
+        assertNull(model.duplicate())
+        assertNotNull(model.errorMessage)
     }
 
     /** A wide picture is fitted to the page's text width (6.5 in on Letter) at its own proportions, and is saved. */
