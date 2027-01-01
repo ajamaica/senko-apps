@@ -49,4 +49,6 @@
     <string name="editor_chat_half">Halve hoogte</string>
     <string name="editor_chat_full">Volledige hoogte</string>
     <string name="editor_chat_close">‘Vraag Senko’ sluiten</string>
+    <string name="shell_document_menu">Documentmenu</string>
+    <string name="shell_project_menu">Projectmenu</string>
 </resources>

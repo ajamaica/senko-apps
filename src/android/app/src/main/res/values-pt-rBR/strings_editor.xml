@@ -51,4 +51,6 @@
     <string name="editor_chat_half">Meia altura</string>
     <string name="editor_chat_full">Altura total</string>
     <string name="editor_chat_close">Fechar \"Perguntar ao Senko\"</string>
+    <string name="shell_document_menu">Menu do documento</string>
+    <string name="shell_project_menu">Menu do projeto</string>
 </resources>

@@ -22,6 +22,7 @@ src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoSettle.kt
 
 # Android components (the component table in docs/design/senko-style.md)
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoActionButton.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoActionTile.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoAdjustRuler.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoBadge.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoBanner.kt
@@ -51,3 +52,4 @@ src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSegmented.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSheetScaffold.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSheetHeader.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSliderRow.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoToolDock.kt

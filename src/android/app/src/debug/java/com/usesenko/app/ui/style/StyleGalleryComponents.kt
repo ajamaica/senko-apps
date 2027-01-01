@@ -28,7 +28,23 @@ import com.usesenko.app.ui.components.SenkoAdjustRulerForm
 import com.usesenko.app.ui.components.SenkoAdjustRuler
 import com.usesenko.app.ui.components.SenkoAskButton
 import com.usesenko.app.ui.components.SenkoEditorHeader
+import com.usesenko.app.ui.components.SenkoActionTile
 import com.usesenko.app.ui.components.SenkoEditorTitle
+import com.usesenko.app.ui.components.SenkoToolDock
+import com.usesenko.app.ui.components.SenkoToolDockItem
+import com.usesenko.app.ui.shell.ShellAction
+import com.usesenko.app.ui.shell.ShellAskForm
+import com.usesenko.app.ui.shell.ShellBar
+import com.usesenko.app.ui.shell.ShellCommands
+import com.usesenko.app.ui.shell.ShellDocument
+import com.usesenko.app.ui.shell.ShellIds
+import com.usesenko.app.ui.shell.ShellInfoLine
+import com.usesenko.app.ui.shell.ShellMenu
+import com.usesenko.app.ui.shell.ShellMenuRow
+import com.usesenko.app.ui.shell.ShellMenuSection
+import com.usesenko.app.ui.shell.ShellTopForm
+import com.usesenko.app.ui.shell.ShellZoom
+import com.usesenko.app.ui.shell.rememberShellMenuState
 import com.usesenko.app.ui.components.SenkoFindBar
 import com.usesenko.app.ui.components.SenkoKeyboardBar
 import com.usesenko.app.ui.components.SenkoMenuField
@@ -197,6 +213,7 @@ internal class GalleryState {
     var fittedSheetOpen by mutableStateOf(false)
     var dialogOpen by mutableStateOf(false)
     val note = SenkoPassingNoteState()
+    var shellName by mutableStateOf("Trip budget for the whole family")
 }
 
 private fun section(name: String, body: @Composable GalleryState.() -> Unit): Pair<String, @Composable GalleryState.() -> Unit> = name to body
@@ -674,8 +691,46 @@ internal val componentSections: Map<String, @Composable GalleryState.() -> Unit>
             SenkoActionButton("Done", Icons.Outlined.Check, none, kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
         }
     },
+    section("SenkoActionTile") {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(SenkoSpace.s8)) {
+            SenkoActionTile("Share", Icons.Outlined.Share, none, Modifier.weight(1f))
+            SenkoActionTile("Export", Icons.Outlined.Add, none, Modifier.weight(1f), enabled = false, note = "Add a clip to export a video")
+        }
+    },
+    section("SenkoToolDock") {
+        SenkoToolDock(listOf(
+            SenkoToolDockItem("Format", Icons.Outlined.FormatBold, "gallery.dock.format", selected = true, onClick = none),
+            SenkoToolDockItem("Insert", Icons.Outlined.Add, "gallery.dock.insert", onClick = none),
+            SenkoToolDockItem("Delete", Icons.Outlined.Delete, "gallery.dock.delete", enabled = false, onClick = none),
+            SenkoToolDockItem("Done", Icons.Outlined.Check, "gallery.dock.done", isAction = true, onClick = none),
+        ))
+    },
+    section("ShellBar") {
+        Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s12)) {
+            State("Phone: the title opens the sheet") { ShellBarSample(ShellTopForm.Phone, SenkoEditorApp.Docs, "gallery.shell.phone") }
+            State("Wide: the title opens the popover") { ShellBarSample(ShellTopForm.Wide, SenkoEditorApp.Slides, "gallery.shell.wide") }
+        }
+    },
 
 ).toMap()
+
+/** An app shell's bar over a menu with every part, as an editor fills them. */
+@Composable
+private fun GalleryState.ShellBarSample(form: ShellTopForm, app: SenkoEditorApp, tag: String) {
+    val rename: (String) -> Unit = { shellName = it }
+    fun row(id: String, title: String, on: Boolean? = null) = ShellMenuRow("$tag.menu.$id", title, Icons.Outlined.Info, isOn = on, action = none)
+    ShellBar(
+        form, ShellDocument(app, shellName, if (form == ShellTopForm.Wide) "Not saved" else "Saved", form == ShellTopForm.Wide),
+        ShellCommands(close = none, undo = none, redo = none, canUndo = true, canRedo = false, ask = none),
+        ShellIds.under(tag), ShellAskForm.Button,
+        ShellMenu(rename = rename, share = none, export = listOf(row("pdf", "PDF"), row("png", "PNG")), print = none, copy = none,
+            zoom = ShellZoom(100, canZoomOut = true, canZoomIn = true, zoomOut = none, zoomIn = none),
+            view = listOf(row("grid", "Gridlines", on = true), row("ruler", "Ruler", on = false)), find = none,
+            appSection = ShellMenuSection("Review", listOf(row("comments", "Comments"))),
+            info = { listOf(ShellInfoLine("Modified", "Today"), ShellInfoLine("Size", "24 KB")) }, preferences = none, about = none, delete = none),
+        rememberShellMenuState(), action = ShellAction("Play", Icons.Outlined.Add, menu = listOf(row("start", "From Start")), action = none),
+    )
+}
 
 /** All component sections, in order, plus the sheet and dialog the buttons open. */
 @Composable

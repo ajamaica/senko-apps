@@ -177,7 +177,8 @@ private fun menuColors() = LocalSenkoMenuColors.current ?: SenkoMenuDefaults.col
 /**
  * The Style menu: `surface` fill, radius `lg` (18), a `hairline` `line` edge and the `menu` elevation with its 35%
  * black shadow. [minWidth] keeps a caller's old menu width (the rows set it otherwise, up to 280); [colors] is for a
- * menu over a palette of its own only.
+ * menu over a palette of its own only. [width] fixes the width instead, for a popover that holds more than rows (an app
+ * shell's menu, 320).
  */
 @Composable
 fun SenkoMenu(
@@ -191,6 +192,7 @@ fun SenkoMenu(
     alignEnd: Boolean = false,
     placement: SenkoMenuPlacement = SenkoMenuPlacement.Anchored,
     colors: SenkoMenuColors = SenkoMenuDefaults.colors(),
+    width: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!expanded) return
@@ -212,7 +214,7 @@ fun SenkoMenu(
             exit = ExitTransition.None,
         ) {
             CompositionLocalProvider(LocalSenkoMenuColors provides colors) {
-                SenkoMenuSurface(modifier, scrollState, colors, minWidth, content)
+                SenkoMenuSurface(modifier, scrollState, colors, minWidth, width, content)
             }
         }
     }
@@ -224,6 +226,7 @@ private fun SenkoMenuSurface(
     scrollState: ScrollState,
     colors: SenkoMenuColors,
     minWidth: Dp,
+    width: Dp?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(SenkoRadius.lg)
@@ -235,8 +238,9 @@ private fun SenkoMenuSurface(
         border = BorderStroke(SenkoBorder.hairline, colors.edge),
     ) {
         Column(
-            modifier = Modifier.widthIn(min = minWidth.coerceAtMost(MenuMaxWidth), max = MenuMaxWidth)
-                .width(IntrinsicSize.Max).verticalScroll(scrollState),
+            modifier = (if (width != null) Modifier.width(width)
+                else Modifier.widthIn(min = minWidth.coerceAtMost(MenuMaxWidth), max = MenuMaxWidth).width(IntrinsicSize.Max))
+                .verticalScroll(scrollState),
             content = content,
         )
     }
@@ -270,6 +274,9 @@ sealed interface SenkoMenuTrailing {
     /** The row toggles a setting shown as a check box (the row's tap toggles it; the box itself is not a target). */
     data class Checkbox(val checked: Boolean) : SenkoMenuTrailing
 
+    /** The row opens more under itself: a chevron that turns down while [open]. */
+    data class Disclosure(val open: Boolean) : SenkoMenuTrailing
+
     /** The row's setting is a switch; the switch also toggles on its own. */
     data class Switch(val checked: Boolean, val onCheckedChange: (Boolean) -> Unit) : SenkoMenuTrailing
 }
@@ -289,6 +296,7 @@ sealed interface SenkoMenuTrailing {
  * - [labelFont]: the label in a face of its own (a font menu shows each face). [leftToRightLabel]: a name in code (a
  *   machine, a branch) reads left to right in every layout. [labelMaxLines] caps a long label (ending in "…").
  * - [preview]: content drawn in the icon column (a colour's swatch); its drawing is the caller's, under its own class.
+ * - [sidePadding]: 0 for rows in a sheet's body, which has its own sides.
  *
  * Semantics are the Material menu row's: one clickable node named by its text, disabled when not [enabled]; tags and
  * other semantics go on [modifier].
@@ -313,6 +321,7 @@ fun SenkoMenuItem(
     labelFont: FontFamily? = null,
     leftToRightLabel: Boolean = false,
     preview: (@Composable () -> Unit)? = null,
+    sidePadding: Dp = SenkoSpace.s12,
 ) {
     val colors = menuColors()
     val error = MaterialTheme.colorScheme.error
@@ -357,6 +366,7 @@ fun SenkoMenuItem(
             when (trailing) {
                 SenkoMenuTrailing.Submenu ->
                     Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(SenkoIconSize.large), tint = glyphColour)
+                is SenkoMenuTrailing.Disclosure -> SenkoDisclosureChevron(trailing.open)
                 is SenkoMenuTrailing.Checkbox -> SenkoCheckbox(trailing.checked, null, enabled = enabled)
                 is SenkoMenuTrailing.Switch -> CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                     Switch(trailing.checked, trailing.onCheckedChange, enabled = enabled)
@@ -394,7 +404,7 @@ fun SenkoMenuItem(
             textColor = labelColour, leadingIconColor = glyphColour, trailingIconColor = glyphColour,
             disabledTextColor = labelColour, disabledLeadingIconColor = glyphColour, disabledTrailingIconColor = glyphColour,
         ),
-        contentPadding = PaddingValues(horizontal = SenkoSpace.s12),
+        contentPadding = PaddingValues(horizontal = sidePadding),
     )
 }
 

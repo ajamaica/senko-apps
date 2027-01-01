@@ -49,4 +49,6 @@
     <string name="editor_chat_half">Kalahating taas</string>
     <string name="editor_chat_full">Buong taas</string>
     <string name="editor_chat_close">Isara ang \"Tanungin ang Senko\"</string>
+    <string name="shell_document_menu">Menu ng dokumento</string>
+    <string name="shell_project_menu">Menu ng proyekto</string>
 </resources>

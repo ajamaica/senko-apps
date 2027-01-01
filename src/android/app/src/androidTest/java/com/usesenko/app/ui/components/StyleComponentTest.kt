@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -1753,6 +1754,57 @@ class StyleComponentTest {
         compose.onNodeWithText("Not saved", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("editor").performClick()
         compose.runOnIdle { assertTrue(renamed) }
+    }
+
+    @Test fun actionTileKeepsItsHeightAndSaysWhyItIsOff() {
+        themed { SenkoActionTile("Share", Icons.Outlined.Add, {}, Modifier.width(80.dp).testTag("tile"), enabled = false, note = "Add a clip") }
+        compose.onNodeWithTag("tile").assertHeightIsEqualTo(62.dp).assertIsNotEnabled()
+            .assert(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Add a clip"))
+    }
+
+    @Test fun toolDockSharesItsWidthAndPutsTheActionLast() {
+        var held = false
+        themed {
+            SenkoToolDock(listOf(
+                SenkoToolDockItem("Play", Icons.Outlined.Add, "play", isAction = true, holdMenu = { held = true }, onClick = {}),
+                SenkoToolDockItem("Format", Icons.Outlined.Check, "format", selected = true, onClick = {}),
+                SenkoToolDockItem("Insert", Icons.Outlined.Add, "insert", onClick = {}),
+            ), Modifier.width(360.dp))
+        }
+        compose.onNodeWithTag("format").assertIsSelected()
+        val format = compose.onNodeWithTag("format").getUnclippedBoundsInRoot()
+        val play = compose.onNodeWithTag("play").getUnclippedBoundsInRoot()
+        assertTrue("The action is at the end", play.left > compose.onNodeWithTag("insert").getUnclippedBoundsInRoot().left)
+        assertEquals((format.right - format.left).value, (play.right - play.left).value, 1f)
+        compose.onNodeWithTag("play").performTouchInput { longClick() }
+        compose.runOnIdle { assertTrue(held) }
+    }
+
+    @Test fun shellBarKeepsEveryItemAtTheLargestText() {
+        val menu = com.usesenko.app.ui.shell.ShellMenu(rename = {}, share = {}, delete = {})
+        themed {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 2f)) {
+                Box(Modifier.width(320.dp).testTag("box")) {
+                    com.usesenko.app.ui.shell.ShellBar(
+                        com.usesenko.app.ui.shell.ShellTopForm.Phone,
+                        com.usesenko.app.ui.shell.ShellDocument(SenkoEditorApp.Docs, "Haushaltsplanung für die ganze Familie", "Gespeichert"),
+                        com.usesenko.app.ui.shell.ShellCommands({}, {}, {}, canUndo = true, canRedo = true, ask = {}),
+                        com.usesenko.app.ui.shell.ShellIds.office, com.usesenko.app.ui.shell.ShellAskForm.Button, menu,
+                        com.usesenko.app.ui.shell.rememberShellMenuState(),
+                    )
+                }
+            }
+        }
+        val edge = compose.onNodeWithTag("box").getUnclippedBoundsInRoot().right
+        for (tag in listOf("office.close", "office.undo", "office.redo", "office.ask")) {
+            compose.onNodeWithTag(tag).assertIsDisplayed().assertWidthIsEqualTo(48.dp)
+            assertTrue(tag, compose.onNodeWithTag(tag).getUnclippedBoundsInRoot().right <= edge)
+        }
+        compose.onNodeWithTag("office.title").performClick()
+        compose.onNodeWithTag("office.menu.name").assertExists()
+        compose.onNodeWithTag("office.menu.delete").assertExists()
     }
 
     @Test fun sheetHeaderCentresItsTitleAndKeepsBothActions() {

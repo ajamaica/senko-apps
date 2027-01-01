@@ -51,4 +51,6 @@
     <string name="editor_chat_half">Metà altezza</string>
     <string name="editor_chat_full">Altezza piena</string>
     <string name="editor_chat_close">Chiudi «Chiedi a Senko»</string>
+    <string name="shell_document_menu">Menu del documento</string>
+    <string name="shell_project_menu">Menu del progetto</string>
 </resources>

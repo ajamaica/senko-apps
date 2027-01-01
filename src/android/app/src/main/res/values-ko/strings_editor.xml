@@ -47,4 +47,6 @@
     <string name="editor_chat_half">절반 높이</string>
     <string name="editor_chat_full">전체 높이</string>
     <string name="editor_chat_close">\'Senko에게 묻기\' 닫기</string>
+    <string name="shell_document_menu">문서 메뉴</string>
+    <string name="shell_project_menu">프로젝트 메뉴</string>
 </resources>

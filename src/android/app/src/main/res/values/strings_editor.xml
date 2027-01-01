@@ -54,4 +54,7 @@
     <string name="editor_chat_full">Full height</string>
     <!-- The panel's ✕: "Close Ask Senko", told apart from an editor's own Done or Close beside it. -->
     <string name="editor_chat_close">Close Ask Senko</string>
+    <!-- What a tap on an editor's title opens, read by TalkBack ("double tap to Document menu"): its menu. -->
+    <string name="shell_document_menu">Document menu</string>
+    <string name="shell_project_menu">Project menu</string>
 </resources>

@@ -53,4 +53,6 @@
     <string name="editor_chat_half">На половину высоты</string>
     <string name="editor_chat_full">Во всю высоту</string>
     <string name="editor_chat_close">Закрыть «Спросить Senko»</string>
+    <string name="shell_document_menu">Меню документа</string>
+    <string name="shell_project_menu">Меню проекта</string>
 </resources>
