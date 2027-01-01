@@ -124,6 +124,9 @@ class CodeGitModel(
     /** While merging: exactly the parents the engine's commit will use (GitStatus.mergeParents); empty when it names none. */
     var mergeParents by mutableStateOf(emptyList<Parent>()); private set
     var showConflicts by mutableStateOf(false)
+    /** The branch picker, and the pull request form, which the bar over the tab opens ([CodeGitBar]). */
+    var choosingBranch by mutableStateOf(false)
+    var openingPullRequest by mutableStateOf(false)
     /** Files an abort left as they are (edited since the pull). */
     var kept by mutableStateOf(emptyList<String>()); private set
     var diffTarget by mutableStateOf<DiffTarget?>(null)
@@ -137,6 +140,9 @@ class CodeGitModel(
      * each time the status is read. Commit is bound to it (`expectTree`, `expectParents`, `expectBranch`).
      */
     var commitPlan by mutableStateOf<GitCommitPreview?>(null); private set
+    /** A sheet or a question of the tab's shows (or waits for the tab to). */
+    val isAsking: Boolean
+        get() = hostKey != null || askRemote != null || diffTarget != null || showConflicts || choosingBranch || openingPullRequest
     /** The host-key actions (`SE_SSH_TRUST`, `SE_SSH_FORGET`); null: none (the tab then offers no Trust). Tests give their own. */
     var hostKeys: com.usesenko.app.code.run.BuildMachineEngine? = null
 

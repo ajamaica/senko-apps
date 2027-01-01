@@ -8,12 +8,12 @@ import com.usesenko.app.code.core.CodeFold
 import com.usesenko.app.code.core.CodeLayout
 import com.usesenko.app.code.core.CodeLayoutMode
 import com.usesenko.app.code.core.CodePanes
+import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.core.CodeProjectState
 import com.usesenko.app.code.core.CodeRect
 import com.usesenko.app.code.core.CodeStateSaver
 import com.usesenko.app.code.core.CodeStore
 import com.usesenko.app.code.core.CodeTabs
-import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.decks.office.SlidesSharedCases
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -94,6 +94,37 @@ class CodeLayoutTest {
             }
             if (fold.isTabletop) assertEquals("${row.name}: tabletop keeps the phone tabs", CodeLayoutMode.PHONE, mode)
         }
+    }
+
+    /** The studio shell's panes: nothing in the place of a hidden Files, and no column for a closed Senko. iOS twin: CodeLayoutTests. */
+    @Test
+    fun studioColumnsGiveTheStageWhatIsHidden() {
+        val both = CodeLayout.studioColumns(1200f, filesOpen = true)
+        assertEquals(260f, both.files)
+        assertEquals(400f, both.senko)
+        assertEquals("the panes fill the width", 1200f, both.files + both.filesGap + both.editor + both.senkoGap + both.senko, 0.001f)
+        val alone = CodeLayout.studioColumns(1200f, filesOpen = false, senkoOpen = false)
+        assertEquals("nothing left of Files", 0f, alone.files + alone.filesGap)
+        assertEquals(0f, alone.senko)
+        assertEquals(1200f, alone.editor)
+        assertFalse(alone.senkoDrags)
+        // 781 (an unfolded Pixel Fold beside the mode column) has no room for three: Senko is in the middle, or Files is away.
+        assertEquals(0f, CodeLayout.studioColumns(781f, filesOpen = true).senko)
+        assertTrue(CodeLayout.studioColumns(781f, filesOpen = false).senko > 0f)
+    }
+
+    /** A book fold keeps every pane on one side; with Files hidden the page after it is Senko's, blank while it is closed. */
+    @Test
+    fun studioColumnsKeepToTheSidesOfABookFold() {
+        val fold = CodeFold(CodeRect(360f, 0f, 360f, 700f), vertical = true, halfOpened = true)
+        for (open in listOf(true, false)) {
+            val columns = CodeLayout.studioColumns(781f, filesOpen = false, fold = fold, senkoOpen = open)
+            assertEquals("senkoOpen $open", 360f, columns.editor, 0.001f)
+            assertTrue("senkoOpen $open", columns.senko > 0f)
+        }
+        val files = CodeLayout.studioColumns(781f, filesOpen = true, fold = fold)
+        assertEquals("Files has the page before it", 360f, files.files, 0.001f)
+        assertFalse(files.filesDrags)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -184,12 +215,19 @@ class CodeLayoutTest {
         val tabs = CodeTabs()
         tabs.open("a.kt", preview = false)
         tabs.open("b.kt", preview = false)
-        val state = CodeStateSaver.snapshot(tabs.open, 1, CodePhoneTab.GIT, CodePanes(300.0, null, filesHidden = true), listOf("src"), listOf("b.kt"))
+        val state = CodeStateSaver.snapshot(tabs.open, 1, CodePhoneTab.GIT, senkoOpen = false, CodePanes(300.0, null, filesHidden = true),
+            listOf("src"), listOf("b.kt"))
         assertEquals("git", state.phoneTab)
         assertEquals(mapOf("files" to 300.0), state.paneWidths)
         assertEquals(CodePanes(300.0, null, true), CodeStateSaver.panes(state))
         assertEquals(CodePhoneTab.GIT, CodeStateSaver.phoneTab(state))
-        assertEquals(CodePhoneTab.SENKO, CodeStateSaver.phoneTab(CodeProjectState()))
+        assertFalse(CodeStateSaver.senkoOpen(state))
+        // A new project opens on Senko, over the editor; so does a state saved before the panel was kept beside the mode.
+        for (first in listOf(CodeProjectState(), CodeProjectState(phoneTab = "senko"))) {
+            assertEquals(CodePhoneTab.CODE, CodeStateSaver.phoneTab(first))
+            assertTrue(CodeStateSaver.senkoOpen(first))
+        }
+        assertFalse("an earlier state on another tab", CodeStateSaver.senkoOpen(CodeProjectState(phoneTab = "git")))
         // Recency comes back: the least recent tab is the one the limit would close.
         val restored = CodeTabs()
         restored.open("a.kt", preview = false)

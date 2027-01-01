@@ -55,9 +55,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
-import com.usesenko.app.ui.components.SenkoEmptyState
-import com.usesenko.app.ui.components.SenkoSpinner
-import com.usesenko.app.ui.components.senkoCard
 import com.usesenko.app.code.core.CodeCommand
 import com.usesenko.app.code.core.CodeEditorCommand
 import com.usesenko.app.code.core.CodeFileKind
@@ -68,9 +65,12 @@ import com.usesenko.app.code.core.CodePos
 import com.usesenko.app.code.core.CodeSel
 import com.usesenko.app.code.senko.cards.CodeVisibleText
 import com.usesenko.app.ui.components.SenkoCloseButton
+import com.usesenko.app.ui.components.SenkoEmptyState
+import com.usesenko.app.ui.components.SenkoSpinner
+import com.usesenko.app.ui.components.senkoCard
+import com.usesenko.app.ui.theme.SenkoIconSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.usesenko.app.ui.theme.SenkoIconSize
 
 /**
  * The device's own completion (no language server needed): after the person types identifier characters, the words of
@@ -153,7 +153,7 @@ fun CodeWorkspaceModel.jump(pos: CodePos) {
     editor.select(listOf(CodeSel.caret(pos)))
     editor.scrollCaretIntoView()
     keepEditorState()
-    if (layout != com.usesenko.app.code.core.CodeLayoutMode.WIDE) phoneTab = CodePhoneTab.CODE
+    choose(CodePhoneTab.CODE)
 }
 
 /**

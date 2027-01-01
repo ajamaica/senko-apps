@@ -1208,7 +1208,9 @@ class StudioShellChrome(unittest.TestCase):
               "ToolbarItem {", "ToolbarItemGroup {",
               "SenkoModeControl(modes: modes, selection: $mode)", "SenkoToolStrip(items: items, axis: .horizontal)")
     ANDROID = tuple("src/android/app/src/main/java/com/usesenko/app/" + name for name in (
-        "images/ui/ImagesEditor.kt", "images/ui/ImagesShell.kt", "images/ui/ImagesWideChrome.kt", "videos/VideosEditor.kt", "videos/VideosShell.kt"))
+        "images/ui/ImagesEditor.kt", "images/ui/ImagesShell.kt", "images/ui/ImagesWideChrome.kt", "videos/VideosEditor.kt", "videos/VideosShell.kt",
+        "code/ui/CodeWorkspaceScreen.kt", "code/ui/CodeShell.kt", "code/ui/CodePhoneTabs.kt", "code/ui/CodeWidePanes.kt",
+        "code/git/CodeGitTab.kt", "code/run/CodeRunTab.kt"))
     ANDROID_CHROME = ("SenkoNavigationBar(title = {})", "SenkoEditorTitleButton(title, state)", "SenkoToolStrip(items, label, tag)",
                       "CenterAlignedTopAppBar(title = {})", "BottomAppBar(actions = {})")
 

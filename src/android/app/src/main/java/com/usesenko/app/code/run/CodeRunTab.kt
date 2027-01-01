@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -58,9 +60,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,20 +69,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.usesenko.app.R
+import com.usesenko.app.code.senko.CodeRunCommand
+import com.usesenko.app.code.senko.cards.CodeLeftToRight
+import com.usesenko.app.code.senko.cards.CodeVisibleText
+import com.usesenko.app.code.ui.CodeBarAction
+import com.usesenko.app.code.ui.CodeBarRow
+import com.usesenko.app.code.ui.CodeOutlinedAction
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoMenu
+import com.usesenko.app.ui.components.SenkoMenuItem
+import com.usesenko.app.ui.components.SenkoStageBar
 import com.usesenko.app.ui.components.senkoCard
 import com.usesenko.app.ui.theme.SenkoBorder
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
-import androidx.compose.foundation.shape.CircleShape
-import com.usesenko.app.code.senko.CodeRunCommand
-import com.usesenko.app.code.senko.cards.CodeLeftToRight
-import com.usesenko.app.code.senko.cards.CodeVisibleText
-import com.usesenko.app.code.ui.CodeOutlinedAction
 import java.util.UUID
-import com.usesenko.app.ui.components.SenkoMenuItem
 
 /** What the editor sheet edits. */
 sealed interface CodeRunEditing {
@@ -91,25 +94,24 @@ sealed interface CodeRunEditing {
 }
 
 /**
- * The Run tab (the phone's Run tab and the wide middle column's Run): the project's saved commands, Senko's suggestions
+ * Run: the project's saved commands, Senko's suggestions
  * from the project's files, the chosen command with its whole text and where it runs, Run, then this session's runs; the
  * output panel below while a run is on screen. A run starts only from Run (`code.run.start`), which sits under the
  * command's whole text and its target, or from the output panel's Run again, which sits under the exact text and target of
  * the run it repeats: what is shown is what runs, on the machine named, every time. A suggestion's chip never runs
  * anything: it opens the editor filled in, to read, change and save. Untrusted text (commands, machine names, suggestion
- * names) is drawn through CodeVisibleText, left to right. Android has no side rail: Add command and Open Terminal are a
- * row of icon-and-label buttons. iOS twin: Code/Run/CodeRunTabView.swift.
+ * names) is drawn through CodeVisibleText, left to right. Add command and Open Terminal are in the bar over it ([CodeRunBar]).
+ * iOS twin: Code/Run/CodeRunTabView.swift.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun CodeRunTab(run: CodeRunController, onOpenTerminal: () -> Unit, modifier: Modifier = Modifier) {
+fun CodeRunTab(run: CodeRunController, modifier: Modifier = Modifier) {
     LaunchedEffect(run) { run.loadSuggestions() }
     val machines by run.machines.collectAsState()
     val context = LocalContext.current
     var selected by remember { mutableStateOf<UUID?>(null) }
     /** A target picked for a command for this session (the saved one otherwise). */
     val targets = remember { mutableStateMapOf<UUID, CodeRunTarget>() }
-    var editing by remember { mutableStateOf<CodeRunEditing?>(null) }
     var machinesOpen by remember { mutableStateOf(false) }
     val commands = run.commands.commands
     // Open in Run on a command card shows that command (as it ran) until the person picks a saved one; showing runs nothing.
@@ -117,7 +119,6 @@ fun CodeRunTab(run: CodeRunController, onOpenTerminal: () -> Unit, modifier: Mod
     LaunchedEffect(revealed) { if (revealed != null) selected = null }
     val selectedCommand = selected?.let { id -> commands.firstOrNull { it.key == id } } ?: revealed ?: commands.firstOrNull()
     fun targetOf(command: CodeRunCommand) = targets[command.key] ?: command.target
-    val defaultTarget = if (run.localRunsAvailable) CodeRunTarget.Device else machines.firstOrNull()?.let { CodeRunTarget.Machine(it.id) } ?: CodeRunTarget.Device
 
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // The commands above always keep 200 dp: on a short screen the panel's own minimum would leave them a sliver.
@@ -126,14 +127,13 @@ fun CodeRunTab(run: CodeRunController, onOpenTerminal: () -> Unit, modifier: Mod
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("code.run.tab")) {
                 Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(horizontal = 16.dp, vertical = 12.dp).align(Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    CodeRunHeader(onAdd = { editing = CodeRunEditing.New(newRunCommand("", "", defaultTarget), needsEdit = false) }, onOpenTerminal)
                     if (!run.localRunsAvailable) RunNote(Icons.Outlined.Info, stringResource(R.string.code_run_no_local), "code.run.noLocal")
                     CodeRunSectionTitle(stringResource(R.string.code_run_commands))
                     if (commands.isEmpty()) {
                         Text(stringResource(R.string.code_run_empty), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("code.run.empty"))
                     } else {
-                        CommandList(run, commands, selectedCommand?.key, ::targetOf, onSelect = { selected = it.key; run.revealed = null }, onEdit = { editing = CodeRunEditing.Edit(it) })
+                        CommandList(run, commands, selectedCommand?.key, ::targetOf, onSelect = { selected = it.key; run.revealed = null }, onEdit = { run.editing = CodeRunEditing.Edit(it) })
                     }
                     Suggestions(run, onUse = { suggestion ->
                         val target = when {
@@ -143,7 +143,7 @@ fun CodeRunTab(run: CodeRunController, onOpenTerminal: () -> Unit, modifier: Mod
                         }
                         // A machine-only suggestion with no machine yet: Settings › Build machines first.
                         if (target == null) machinesOpen = true
-                        else editing = CodeRunEditing.New(newRunCommand(CodeRunMessages.label(context, suggestion), suggestion.command, target),
+                        else run.editing = CodeRunEditing.New(newRunCommand(CodeRunMessages.label(context, suggestion), suggestion.command, target),
                             needsEdit = suggestion.needsEdit)
                     })
                     selectedCommand?.let { command ->
@@ -157,9 +157,9 @@ fun CodeRunTab(run: CodeRunController, onOpenTerminal: () -> Unit, modifier: Mod
             }
         }
     }
-    editing?.let { item ->
-        CodeRunCommandEditor(run, item, onMachines = { editing = null; machinesOpen = true }, onDone = { saved ->
-            editing = null
+    run.editing?.let { item ->
+        CodeRunCommandEditor(run, item, onMachines = { run.editing = null; machinesOpen = true }, onDone = { saved ->
+            run.editing = null
             if (saved != null) { selected = saved.key; targets.remove(saved.key) }
         })
     }
@@ -173,19 +173,18 @@ fun CodeRunTab(run: CodeRunController, onOpenTerminal: () -> Unit, modifier: Mod
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The bar over Run: Add command, whose editor is [CodeRunController.editing], and Open Terminal. */
 @Composable
-private fun CodeRunHeader(onAdd: () -> Unit, onOpenTerminal: () -> Unit) {
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).widthIn(min = 80.dp).semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.PlayArrow, null, Modifier.size(SenkoIconSize.control), tint = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.width(SenkoSpace.s6))
-            Text(stringResource(R.string.code_tab_run), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+internal fun CodeRunBar(run: CodeRunController, onOpenTerminal: () -> Unit) {
+    val machines by run.machines.collectAsState()
+    val target = machines.firstOrNull().takeIf { !run.localRunsAvailable }?.let { CodeRunTarget.Machine(it.id) } ?: CodeRunTarget.Device
+    SenkoStageBar(lineBelow = true) {
+        CodeBarRow { form ->
+            CodeBarAction(stringResource(R.string.code_run_add), Icons.Outlined.Add, "code.run.add", form.circles,
+                { run.editing = CodeRunEditing.New(newRunCommand("", "", target), needsEdit = false) })
+            // The person's own Terminal (not confined to the project: the app's Terminal, as before).
+            CodeBarAction(stringResource(R.string.code_open_terminal), Icons.Outlined.Terminal, "code.run.openTerminal", form.circles, onOpenTerminal)
         }
-        CodeOutlinedAction(stringResource(R.string.code_run_add), Icons.Outlined.Add, onAdd, "code.run.add")
-        // The person's own Terminal (not confined to the project: the app's Terminal, as before).
-        CodeOutlinedAction(stringResource(R.string.code_open_terminal), Icons.Outlined.Terminal, onOpenTerminal, "code.run.openTerminal")
     }
 }
 

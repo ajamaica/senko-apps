@@ -4,47 +4,46 @@ import android.app.Application
 import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.test.platform.app.InstrumentationRegistry
-import com.usesenko.app.images.ImagesFold
-import com.usesenko.app.images.ImagesLayout
-import com.usesenko.app.images.ui.ImagesWindowFold
-import org.junit.Assert.assertFalse
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.code.core.CodeCoordinator
 import com.usesenko.app.code.core.CodeLayoutMode
 import com.usesenko.app.code.core.CodePanes
+import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.core.CodePos
 import com.usesenko.app.code.core.CodeProjectState
 import com.usesenko.app.code.core.CodeSel
 import com.usesenko.app.code.core.CodeStore
 import com.usesenko.app.code.core.CodeTabState
 import com.usesenko.app.code.ui.CodeInputConnection
-import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.ui.CodeWorkspaceModel
 import com.usesenko.app.code.ui.CodeWorkspaceScreen
+import com.usesenko.app.images.ImagesFold
+import com.usesenko.app.images.ImagesLayout
+import com.usesenko.app.images.ui.ImagesWindowFold
 import com.usesenko.app.ui.theme.SenkoTheme
 import java.io.File
 import java.util.UUID
@@ -55,6 +54,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -131,7 +131,7 @@ class CodeWideLayoutTest {
                 model.load()
                 model.open("a.kt"); model.open("b.kt"); model.open("c.kt")
                 model.activate(model.tabs.first { it.path == "b.kt" }.id)
-                model.phoneTab = CodePhoneTab.CODE
+                model.choose(CodePhoneTab.CODE)
             }
         }
         show(model) { size }
@@ -275,8 +275,8 @@ class CodeWideLayoutTest {
             }
         }
         compose.waitUntil(10_000) { model.layout == CodeLayoutMode.WIDE }
-        for (tag in listOf("code.workspace.title", "code.workspace.close", "code.workspace.more", "code.workspace.restoreNotice",
-            "code.files.collapse", "code.pane.code")) waitFor(tag)
+        for (tag in listOf("code.workspace.title", "code.workspace.close", "code.workspace.ask", "code.workspace.restoreNotice",
+            "code.tab.files", "code.editor.status")) waitFor(tag)
         compose.waitForIdle()
         val codeTag = SemanticsMatcher("a code control") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("code.") == true }
         val nodes = compose.onAllNodes(codeTag, useUnmergedTree = true).fetchSemanticsNodes()
@@ -297,7 +297,7 @@ class CodeWideLayoutTest {
 
     /**
      * Review round 2, item 2: on a Pixel Fold book with an accessibility text size the workspace is the phone layout
-     * before the fold; the bar's Go to file and ⋯ keep their full 48 dp and stay off the fold.
+     * before the fold; the bar's buttons and Go to file keep their full 48 dp and stay off the fold.
      */
     @Test
     fun phoneOnBookKeepsBarActionsWhole() {
@@ -319,10 +319,11 @@ class CodeWideLayoutTest {
                 }
             }
         }
-        waitFor("code.workspace.more")
+        main { model.choose(CodePhoneTab.CODE) }
+        waitFor("code.workspace.quickOpen")
         compose.waitForIdle()
         assertEquals(CodeLayoutMode.PHONE, model.layout)
-        for (tag in listOf("code.workspace.quickOpen", "code.workspace.more", "code.workspace.close")) {
+        for (tag in listOf("code.workspace.quickOpen", "code.workspace.ask", "code.workspace.close")) {
             val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
             val left = node.positionInRoot.x
             val right = left + node.size.width
@@ -369,12 +370,11 @@ class CodeWideLayoutTest {
         waitFor("code.senko.panel")
         waitFor("code.senko.empty")
         waitFor("code.terminal.slot")
-        assertTrue(compose.onAllNodesWithTag("code.tab.files").fetchSemanticsNodes().isEmpty())
 
-        compose.onNodeWithTag("code.files.collapse").performClick()
+        compose.onNodeWithTag("code.tab.files").performClick()
         waitGone("code.files.tree")
         assertTrue(model.panes.filesHidden)
-        compose.onNodeWithTag("code.files.expand").performClick()
+        compose.onNodeWithTag("code.tab.files").performClick()
         waitFor("code.files.tree")
 
         compose.onNodeWithTag("code.pane.divider.files").performTouchInput { swipeLeft(centerX, centerX - 40.dp.toPx()) }

@@ -105,7 +105,6 @@
     <string name="code_tab_files">Arquivos</string>
     <string name="code_tabs_close">Fechar %1$s</string>
     <string name="code_tabs_limit">É possível abrir até %1$d abas, e as outras têm edições não salvas. Salve ou feche uma para abrir outra.</string>
-    <string name="code_breadcrumb">Caminho</string>
     <string name="code_go_to_file">Ir para o arquivo</string>
     <string name="code_quick_open_field">Nome do arquivo</string>
     <string name="code_new_file">Novo arquivo</string>
@@ -237,7 +236,6 @@
     </plurals>
     <string name="code_replace_include">Incluir %1$s</string>
     <string name="code_replace_truncated">Mostrando as primeiras 10.000 correspondências. Restrinja a busca para substituir.</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">Executar</string>
     <string name="code_git_title">O Git chega em breve</string>
@@ -969,4 +967,7 @@
     <string name="code_server_card_senko_asked">O Senko pediu este servidor de linguagem. Nada é iniciado até você revisar como ele seria iniciado e tocar em Iniciar.</string>
     <string name="code_server_review">Mostrar como seria iniciado</string>
     <string name="code_server_card_not_set_up">O Senko pediu %1$s, que não está configurado para este projeto. Escolha uma máquina de build para ele em Servidor de linguagem e inicie-o lá.</string>
+    <string name="code_show_in_files">Mostrar no Arquivos</string>
+    <string name="code_info_folder">Pasta</string>
+    <string name="code_still_working">O Code ainda está trabalhando. Tente de novo em instantes.</string>
 </resources>

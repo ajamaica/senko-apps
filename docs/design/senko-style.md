@@ -883,9 +883,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   sheet's tile caption), `moderate` 80% (one-line tile and chip captions, a figure in a card, a fixed-height choice
   row, the Photos layer blend value, the Photos canvas-size presets, the browser's private preview strip), `strong`
   70% (the narrowest tiles, the Videos timecode and viewer bar, a countdown, the Photos panel header title and
-  editor tile captions, the editor chip row), `most` 60% (Health and Sense readings, the phone's five Code tabs,
-  the Videos timeline's smallest labels, the dial readout); nil keeps full size. Full size wherever the text fits.
-  Sites: Code phone tabs; Slides ribbon captions; Sheets format UI; Photos adjust panel, no-tool pane, editor tiles,
+  editor tile captions, the editor chip row), `most` 60% (Health and Sense readings, the Videos timeline's smallest labels, the dial readout); nil keeps full size. Full size wherever the text fits.
+  Sites: Slides ribbon captions; Sheets format UI; Photos adjust panel, no-tool pane, editor tiles,
   layers panel, panel headers, canvas presets; Videos screen, project summary, timeline, transition panel, viewer
   bar; Home; the countdown, choices, Health and Sense rich cards; EditorKit panel tabs and chip row; the browser's
   private preview strip. App code never calls `.minimumScaleFactor` itself, except in the content classes (camera
@@ -2136,8 +2135,8 @@ only for an action.
 | Inspector tabs | `EditorPanelTabs` | `SenkoPanelTabs` |
 | Hairline beside the rail | `screenRightAlignment(in:)` from the direction helpers | no rail |
 
-**Android** has the same zones and the same command homes. Photos and Videos are on its `StudioShell` (package
-`ui/shell/studio`); Code moves onto it next. It has no side rail, so the forms are `Compact`, `Wide`, `Landscape` and
+**Android** has the same zones and the same command homes. Photos, Videos and Code are on its `StudioShell` (package
+`ui/shell/studio`). It has no side rail, so the forms are `Compact`, `Wide`, `Landscape` and
 `Tabletop`, and on a hinge each app keeps its current fold handling. The app passes the window's `insets` for the
 edges it touches, and draws Ask Senko's panel in `over`; while that sheet covers the strip, Back is the sheet's and a
 panel under it stays. A command's settings are the panel's, or Properties' on wide, held in the app's model.
@@ -2146,6 +2145,15 @@ only once the form holds a change, as on iOS. In Videos' landscape form the pane
 monitor, where iOS has a sheet; the app draws it there, in the `workspace` slot. The system's share sheet has
 no way to save a file, so an Export row of Photos asks: Save to Files or Share. The inspector is drawn on wide only,
 so what it must keep when the window folds lives in the app's model.
+
+Code passes the whole window, or the page before a half-open book fold where it is a phone layout. It draws Senko's
+panel in the `stage` slot itself, with no stage bar and no context bar: Minimize, Ask Senko, Back or a mode puts it
+away. Back takes away what covers the stage first (Senko's panel, the replace preview, Search), then
+closes the project; while a replace runs it does nothing. The row of keys over the keyboard is the last row of the
+context bar on phones, and under the shell on wide. On wide the status line is the last row of the stage. At the largest
+text sizes the status line wraps. `groundFoot` says that the workspace and the inspector are drawn on `paper`, so the
+strip under the navigation bar is too. Delete and Remove from recents run once the workspace has let the project go,
+on the workspace's own scope, so turning the phone never stops them halfway.
 
 #### How to put an app on the studio shell
 1. Replace the editor's body with one `StudioShell`. Keep the canvas, monitor or code editor as the `stage` slot.
@@ -2366,7 +2374,7 @@ button or given through a helper, a ternary or a variable, `PlainButtonStyle.pla
 label built by a helper are not seen), `studio-shell` (iOS: `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(`,
 `SenkoModeControl(` or `SenkoToolStrip(` in an editor's file of Photos, Videos or Code; Android:
 `SenkoNavigationBar(`, `SenkoEditorTitleButton(`, `SenkoToolStrip(` or a Material app bar in
-Photos' or Videos' editor; the checker lists the files),
+Photos', Videos' or Code's editor; the checker lists the files),
 `bad-marker` (a marker that is not valid) and `padding` (off the space scale;
 report only, with `--report-padding`). The glyph-size rule reads a call across lines to its closing parenthesis; a marker on the
 call's first line or on the size's own line excuses it. The exact patterns are in

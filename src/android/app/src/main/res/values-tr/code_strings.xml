@@ -105,7 +105,6 @@
     <string name="code_tab_files">Dosyalar</string>
     <string name="code_tabs_close">%1$s öğesini kapat</string>
     <string name="code_tabs_limit">En fazla %1$d sekme açık olabilir ve diğerlerinde kaydedilmemiş düzenlemeler var. Başka bir sekme açmak için birini kaydedin veya kapatın.</string>
-    <string name="code_breadcrumb">Yol</string>
     <string name="code_go_to_file">Dosyaya git</string>
     <string name="code_quick_open_field">Dosya adı</string>
     <string name="code_new_file">Yeni dosya</string>
@@ -228,7 +227,6 @@
     </plurals>
     <string name="code_replace_include">%1$s dahil et</string>
     <string name="code_replace_truncated">İlk 10.000 eşleşme gösteriliyor. Değiştirmek için aramayı daraltın.</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">Çalıştır</string>
     <string name="code_git_title">Git yakında geliyor</string>
@@ -954,4 +952,7 @@
     <string name="code_server_card_senko_asked">Senko bu dil sunucusunu istedi. Nasıl başlayacağını inceleyip Başlat’a dokunana kadar hiçbir şey başlamaz.</string>
     <string name="code_server_review">Nasıl başlayacağını göster</string>
     <string name="code_server_card_not_set_up">Senko %1$s istedi, ancak bu proje için ayarlanmamış. Dil sunucusu’nda onun için bir derleme makinesi seçin, sonra oradan başlatın.</string>
+    <string name="code_show_in_files">Dosyalar\'da Göster</string>
+    <string name="code_info_folder">Klasör</string>
+    <string name="code_still_working">Code hâlâ çalışıyor. Birazdan yeniden deneyin.</string>
 </resources>

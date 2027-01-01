@@ -105,7 +105,6 @@
     <string name="code_tab_files">ไฟล์</string>
     <string name="code_tabs_close">ปิด %1$s</string>
     <string name="code_tabs_limit">เปิดแท็บได้สูงสุด %1$d แท็บ และแท็บอื่นมีการแก้ไขที่ยังไม่ได้บันทึก บันทึกหรือปิดหนึ่งแท็บเพื่อเปิดแท็บอื่น</string>
-    <string name="code_breadcrumb">พาธ</string>
     <string name="code_go_to_file">ไปที่ไฟล์</string>
     <string name="code_quick_open_field">ชื่อไฟล์</string>
     <string name="code_new_file">ไฟล์ใหม่</string>
@@ -219,7 +218,6 @@
     </plurals>
     <string name="code_replace_include">รวม %1$s</string>
     <string name="code_replace_truncated">แสดง 10,000 รายการแรกที่ตรงกัน จำกัดการค้นหาให้แคบลงเพื่อแทนที่</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">เรียกใช้</string>
     <string name="code_git_title">Git กำลังจะมาเร็ว ๆ นี้</string>
@@ -939,4 +937,7 @@
     <string name="code_server_card_senko_asked">Senko ขอใช้เซิร์ฟเวอร์ภาษานี้ จะไม่มีอะไรเริ่มทำงานจนกว่าคุณจะตรวจดูวิธีที่มันจะเริ่ม แล้วแตะเริ่ม</string>
     <string name="code_server_review">แสดงวิธีที่จะเริ่ม</string>
     <string name="code_server_card_not_set_up">Senko ขอใช้ %1$s ซึ่งยังไม่ได้ตั้งค่าสำหรับโปรเจกต์นี้ เลือกเครื่องบิลด์ให้ในเซิร์ฟเวอร์ภาษา แล้วเริ่มจากที่นั่น</string>
+    <string name="code_show_in_files">แสดงในไฟล์</string>
+    <string name="code_info_folder">โฟลเดอร์</string>
+    <string name="code_still_working">Code ยังทำงานอยู่ ลองอีกครั้งในอีกสักครู่</string>
 </resources>

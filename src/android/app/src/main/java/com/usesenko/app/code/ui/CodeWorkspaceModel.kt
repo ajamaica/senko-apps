@@ -1,48 +1,46 @@
 package com.usesenko.app.code.ui
 
-import com.usesenko.app.code.core.CodeFileTreeState
-import com.usesenko.app.code.core.CodePhoneTab
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.usesenko.app.BuildConfig
 import com.usesenko.app.code.core.CodeAutosave
 import com.usesenko.app.code.core.CodeBufferInfo
 import com.usesenko.app.code.core.CodeChange
-import com.usesenko.app.code.core.CodeCommandResult
-import com.usesenko.app.code.core.CodeSaveResult
-import com.usesenko.app.code.core.CodeCommandRequest
 import com.usesenko.app.code.core.CodeCommand
+import com.usesenko.app.code.core.CodeCommandRequest
 import com.usesenko.app.code.core.CodeCoordinator
 import com.usesenko.app.code.core.CodeEditorCommand
 import com.usesenko.app.code.core.CodeFailure
 import com.usesenko.app.code.core.CodeFailureException
 import com.usesenko.app.code.core.CodeFileKind
+import com.usesenko.app.code.core.CodeFileTreeState
+import com.usesenko.app.code.core.CodeLayoutMode
 import com.usesenko.app.code.core.CodeLineCache
 import com.usesenko.app.code.core.CodeLiveWorkspaces
+import com.usesenko.app.code.core.CodeOpenFile
+import com.usesenko.app.code.core.CodePaneSlot
+import com.usesenko.app.code.core.CodePanes
+import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.core.CodePos
 import com.usesenko.app.code.core.CodeProjectId
+import com.usesenko.app.code.core.CodeProjectLocation
 import com.usesenko.app.code.core.CodeProjectState
-import com.usesenko.app.code.core.CodeSel
-import com.usesenko.app.code.core.CodeOpenFile
 import com.usesenko.app.code.core.CodeQuery
 import com.usesenko.app.code.core.CodeReplaced
 import com.usesenko.app.code.core.CodeSearchHost
+import com.usesenko.app.code.core.CodeSel
 import com.usesenko.app.code.core.CodeSession
-import com.usesenko.app.code.core.CodeTab
-import com.usesenko.app.code.core.CodeLayout
-import com.usesenko.app.code.core.CodeLayoutMode
-import com.usesenko.app.code.core.CodePaneSlot
-import com.usesenko.app.code.core.CodePanes
 import com.usesenko.app.code.core.CodeStateSaver
+import com.usesenko.app.code.core.CodeTab
 import com.usesenko.app.code.core.CodeTabs
 import com.usesenko.app.code.senko.CodeEditorHost
 import com.usesenko.app.code.senko.CodeProject
 import com.usesenko.app.code.senko.CodeSenkoChats
-import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -80,8 +78,9 @@ enum class CodeUnsavedChoice {
  * open files on disk. Main thread only; [scope] is the workspace's (main thread, never cancelled while a save may run).
  *
  * Phase 3: the workspace owns the project's Senko chat ([senko]): made as the project opens, attached at once (not when
- * the Senko tab first shows, so Senko keeps working on every tab), closed by the app going to the background and
- * attached again on ON_START, and let go as the workspace closes or fails to load.
+ * its panel first shows, so Senko keeps working in every mode), closed by the app going to the background and
+ * attached again on ON_START, and let go as the workspace closes or fails to load. [senkoOpen] only says whether its panel
+ * shows.
  * iOS twin: Code/UI/CodeWorkspaceModel.swift.
  */
 class CodeWorkspaceModel(
@@ -119,15 +118,45 @@ class CodeWorkspaceModel(
         internal set
     val tabs: List<CodeTab> get() = tabSet.open
     val activeTab: Long? get() = tabSet.active
-    /** The Files tree (the phone's Files tab). */
+    /** The project's name now: a rename in the Project menu shows at once. Empty until the project is open. */
+    var title by mutableStateOf("")
+        internal set
+    /** The Files tree. */
     val tree = CodeFileTreeState()
-    /** The phone tab shown (kept with the project's state); a project opens on Senko. */
-    var phoneTab by mutableStateOf(CodePhoneTab.SENKO)
+    /** New file, New folder, Rename, Move and Delete, as Files asks about them. */
+    internal val filePrompts = CodeFilePrompts()
+    /** The mode shown, or under Senko's panel; never SENKO (kept with the project's state). [choose] changes it. */
+    var phoneTab by mutableStateOf(CodePhoneTab.CODE)
+        private set
+    /**
+     * Senko's panel is open: its column on wide, or over the stage on phones and where wide has no room for the column
+     * (kept with the project's state). A new project opens on it.
+     */
+    var senkoOpen by mutableStateOf(true)
+    /** A mode was chosen ([CodeCommands.followModes] leaves the phone's Search for it). */
+    internal var onChoose: () -> Unit = {}
+    /** Delete or Remove from recents, chosen in the Project menu and done once the project is let go ([finishLeaving]). */
+    internal var removal: CodeRemoval? = null
+    /** The project was given a name here ([rename]). */
+    internal var renamed = false
+    /** The project is let go and what waited for that is done ([leave]): the screen goes. */
+    internal var left by mutableStateOf(false)
+        private set
+    /** What waited couldn't be done: the screen says why, then goes. */
+    internal var leaveFailure by mutableStateOf<Throwable?>(null)
+        private set
+    /** Counts the names the Project menu's field couldn't give: it shows the real one again. */
+    internal var renamesRefused by mutableStateOf(0)
+    /** Where the project lives and its folder on this device, once it is open. */
+    internal var location by mutableStateOf<CodeProjectLocation?>(null)
+        private set
+    internal var root by mutableStateOf<java.io.File?>(null)
+        private set
     /** Wide pane widths and Files hidden (kept with the project's state). */
     var panes by mutableStateOf(CodePanes())
     /** The layout the window has now (the screen sets it); not kept. */
     var layout by mutableStateOf(CodeLayoutMode.PHONE)
-    /** Wide, with no room for the Senko column: Senko is a tab of the middle column. */
+    /** Wide, with no room for the Senko column: Senko's panel fills the stage, as on phones. */
     var senkoInMiddle by mutableStateOf(false)
     /** The current branch (`.git/HEAD`), null outside a Git repository. */
     var gitBranch by mutableStateOf<String?>(null)
@@ -194,7 +223,7 @@ class CodeWorkspaceModel(
     /** A diagnostics read runs (one at a time), and whether another was asked meanwhile (one more follows it). */
     internal var diagnosticsReading = false
     internal var diagnosticsAgain = false
-    /** Problems shows (the phone's sheet; on wide windows the panel over the terminal slot). */
+    /** Problems shows (the phone's sheet; on wide windows the panel over the terminal slot, while the editor shows). */
     var problemsShown by mutableStateOf(false)
     // Phase 5 Android-C: navigation, the peek, rename, code actions, format, the lightbulb (CodeNavigation.kt and its neighbours).
     /** The quiet line over the editor (a command with no server, nothing found, not supported). */
@@ -225,7 +254,7 @@ class CodeWorkspaceModel(
     internal var pendingOutlineJob: Job? = null
     /** The attach [load] started (cancelled by a failed load). */
     private var senkoOpening: Job? = null
-    /** The phone tab a chat-list row asked for (CodeActivity's `tab` extra): [load] shows it over the saved one, once. */
+    /** What a chat-list row asked for (CodeActivity's `tab` extra): [load] shows it over the saved state, once. */
     var startTab: CodePhoneTab? = null
     /** A failure to show (opening a file, a reload, a refused command). */
     var error by mutableStateOf<Throwable?>(null)
@@ -238,9 +267,18 @@ class CodeWorkspaceModel(
     val notice: CodeNotice? get() = active?.notice
     /** False for a binary file (an empty state instead) and with no file open. */
     val showsEditor: Boolean get() = !peekShown && (active?.let { it.kind != CodeFileKind.BINARY } ?: false)
-    /** The editor pane is on screen: on wide while the middle column shows Code, on the phone on the Code tab. */
-    val editorOnScreen: Boolean
-        get() = if (layout == CodeLayoutMode.WIDE) CodeLayout.middle(phoneTab, senkoInMiddle) == CodePhoneTab.CODE else phoneTab == CodePhoneTab.CODE
+    /** Senko's panel, while it is open, is over the stage: on phones, and on wide where its column doesn't fit. */
+    val senkoCoversStage: Boolean get() = layout == CodeLayoutMode.PHONE || senkoInMiddle
+
+    /** Shows [mode], which closes Senko's panel where that covers the stage. SENKO opens it instead. */
+    fun choose(mode: CodePhoneTab) {
+        if (mode == CodePhoneTab.SENKO) senkoOpen = true
+        else {
+            phoneTab = mode
+            if (senkoCoversStage) senkoOpen = false
+        }
+        onChoose()
+    }
 
     var session: CodeSession? = null
         private set
@@ -338,6 +376,8 @@ class CodeWorkspaceModel(
             held = true
             if (closed) { release(); return }
             this.session = session
+            coordinator.recent(project)?.let { title = it.title; location = it.location }
+            root = coordinator.root(project)
             attachSenko()
             if (com.usesenko.app.code.core.CodeFeature.isEnabled) git = makeGit(session)
             if (com.usesenko.app.code.core.CodeFeature.isEnabled && appContext != null) run = makeRun(session, appContext)
@@ -370,7 +410,9 @@ class CodeWorkspaceModel(
             (active ?: tabs.firstOrNull()?.path)?.let { path -> tabs.firstOrNull { it.path == path }?.let { activate(it.id) } }
             error = null
             offerRecoveries()
-            phoneTab = startTab ?: CodeStateSaver.phoneTab(saved)
+            phoneTab = CodeStateSaver.phoneTab(saved)
+            senkoOpen = CodeStateSaver.senkoOpen(saved)
+            startTab?.let(::choose)
             startTab = null
             panes = CodeStateSaver.panes(saved)
             // Debug builds only: release never runs a test hook, whoever passed one.
@@ -387,8 +429,8 @@ class CodeWorkspaceModel(
             throw failure
         } finally {
             loading = false
-            // A row that asked for Senko after the saved tab was applied (the load's last steps) still gets it.
-            startTab?.let { tab -> if (!closed) phoneTab = tab }
+            // A row that asked for Senko after the saved state was applied (the load's last steps) still gets it.
+            startTab?.let { tab -> if (!closed) choose(tab) }
             startTab = null
         }
     }
@@ -414,7 +456,7 @@ class CodeWorkspaceModel(
             override suspend fun saveNow() { workspace.saveNow() }
             override suspend fun edit(path: String) {
                 workspace.open(path)
-                workspace.phoneTab = CodePhoneTab.CODE
+                workspace.choose(CodePhoneTab.CODE)
             }
             override fun gitBranchChanged(branch: String?) { workspace.gitBranchChanged(branch) }
         }
@@ -492,10 +534,8 @@ class CodeWorkspaceModel(
         senko = null
     }
 
-    /** Ask Senko from Code: Senko comes into view (the phone's Senko tab; on wide, its column, or its middle tab). */
-    fun showSenko() {
-        if (layout != CodeLayoutMode.WIDE || senkoInMiddle) phoneTab = CodePhoneTab.SENKO
-    }
+    /** Brings Senko's chat into view: its panel over the stage, or its column. */
+    fun showSenko() { senkoOpen = true }
 
     /**
      * ✕: saves what is pending, then closes, unless a tab is still dirty (a file changed on disk, a save that failed):
@@ -543,6 +583,11 @@ class CodeWorkspaceModel(
             is CodeCloseRequest.Tab -> removeTab(request.id)
         }
         return true
+    }
+
+    /** After a close: does what waited for it, then the screen goes ([left], or [leaveFailure] to read first). */
+    internal suspend fun leave() {
+        runCatching { finishLeaving() }.onSuccess { left = true }.onFailure { leaveFailure = it }
     }
 
     private fun covers(request: CodeCloseRequest, tab: CodeTab) = request !is CodeCloseRequest.Tab || request.id == tab.id

@@ -287,7 +287,7 @@ class CodeRunControllerDeviceTest {
         val (model, run, _) = controller()
         onMain { run.start(newRunCommand("t", "trap '' INT; echo armed; sleep 60", CodeRunTarget.Device), CodeRunTarget.Device) }
         waitUntil("the command runs") { transcript(run).contains("armed") }
-        onMain { model.phoneTab = com.usesenko.app.code.core.CodePhoneTab.CODE }
+        onMain { model.choose(com.usesenko.app.code.core.CodePhoneTab.CODE) }
         Thread.sleep(300)
         assertEquals("another tab keeps the run going", CodeRunState.Running, onMain { run.state })
         val closing = System.currentTimeMillis()

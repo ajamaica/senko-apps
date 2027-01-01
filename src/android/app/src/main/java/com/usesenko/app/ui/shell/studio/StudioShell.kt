@@ -86,6 +86,10 @@ data class StudioSizes(
     val workspaceUnderInspector: Boolean = false,
     /** Landscape: the stage column's width. Null: half of the room beside the rail. */
     val landscapeStageWidth: Dp? = null,
+    /** Wide on a book fold: where the title ends, from the shell's start, so it keeps to the side before the fold. */
+    val titleEnd: Dp? = null,
+    /** Wide: the workspace and the inspector are the editor's ground, not a surface, and so is what runs on under the navigation bar (Code). */
+    val groundFoot: Boolean = false,
 )
 
 /**
@@ -143,7 +147,7 @@ fun StudioShell(
                 val placed = bar.measure(constraints)
                 barHeight = placed.height
                 layout(placed.width, placed.height) { placed.place(0, 0) }
-            }.padding(top = insets.calculateTopPadding()).then(sides))
+            }.padding(top = insets.calculateTopPadding()).then(sides), titleEnd = sizes.titleEnd)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Layout(
                 modifier = Modifier.fillMaxSize().then(sides),
@@ -186,8 +190,8 @@ fun StudioShell(
                         if (place == StudioToolsPlace.Rail) VerticalDivider(thickness = SenkoBorder.regular, color = colors.outlineVariant)
                         else HorizontalDivider(thickness = SenkoBorder.regular, color = colors.outlineVariant)
                     }
-                    // The stage bar's and the inspector's surface runs on under the navigation bar.
-                    if (place == StudioToolsPlace.Column) Zone(StudioZone.Foot) { Box(Modifier.background(colors.surfaceContainer)) }
+                    // What the workspace, the stage bar and the inspector are drawn on runs on under the navigation bar.
+                    if (place == StudioToolsPlace.Column) Zone(StudioZone.Foot) { Box(Modifier.background(if (sizes.groundFoot) colors.background else colors.surfaceContainer)) }
                     if (inspector != null && place == StudioToolsPlace.Column) Zone(StudioZone.InspectorLine) {
                         VerticalDivider(thickness = SenkoBorder.regular, color = colors.outlineVariant)
                     }
@@ -320,10 +324,11 @@ private class StudioZones(private val zones: Map<StudioZone, Measurable>, privat
         put(tools, 0, top)
         val pane = measure(StudioZone.LeadingPane, Constraints(maxWidth = width, minHeight = clear, maxHeight = clear))
         val start = (tools?.width ?: 0) + (pane?.width ?: 0)
-        put(pane, tools?.width ?: 0, top)
         val side = if (StudioZone.Inspector in zones) minOf(px(sizes.inspectorWidth), width - start).coerceAtLeast(0) else 0
         val middle = (width - side - start).coerceAtLeast(0)
         val work = stageColumn(start, top, middle, clear, if (sizes.workspaceUnderInspector) middle + side else middle, sizes, stageBarAbove, px)
+        // Over the stage, as the inspector is: a divider at either pane's edge is easier to catch than it is wide.
+        put(pane, tools?.width ?: 0, top)
         val sideHeight = if (sizes.workspaceUnderInspector && work > 0) clear - work else clear
         fixed(StudioZone.Inspector, width - side, top, side, sideHeight)
         // A stage with nothing under it keeps its own ground down to the edge.

@@ -18,28 +18,31 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.automirrored.outlined.CallMerge
 import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowCircleDown
 import androidx.compose.material.icons.outlined.ArrowCircleUp
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +55,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -59,10 +63,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
 import com.usesenko.app.code.senko.cards.CodeLeftToRight
 import com.usesenko.app.code.senko.cards.CodeVisibleText
+import com.usesenko.app.code.ui.CodeBarAction
+import com.usesenko.app.code.ui.CodeBarRow
 import com.usesenko.app.code.ui.CodeOutlinedAction
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
@@ -71,30 +75,28 @@ import com.usesenko.app.ui.components.SenkoDialog
 import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoEmptyState
 import com.usesenko.app.ui.components.SenkoMenu
+import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.components.SenkoSpinner
+import com.usesenko.app.ui.components.SenkoStageBar
 import com.usesenko.app.ui.components.SenkoTone
 import com.usesenko.app.ui.components.senkoCard
+import com.usesenko.app.ui.direction.leftToRight
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
-import com.usesenko.app.ui.direction.leftToRight
 import kotlinx.coroutines.launch
-import com.usesenko.app.ui.components.SenkoMenuItem
 
 /**
- * The Git tab (the phone's Git tab and the wide middle column's Git): the branch with what is to push and pull, Pull,
- * Push and Open pull request, then notices, the changes, the commit form, stashes, history and remotes. Everything from
- * the repository is drawn through CodeVisibleText as plain text, left to right (never markdown, never a link). Leaving
- * the tab never stops a tapped fetch, pull or push (only closing the project does); on return the tab shows it running,
- * or how it ended. An SSH remote's host-key question opens the shared host-key sheet. Android has no side rail: the top actions are a row of icon-and-label
- * buttons. iOS twin: Code/Git/CodeGitTabView.swift.
+ * Git: what is to push and pull, notices, the changes, the commit form, stashes, history and remotes, under the bar with the
+ * branch, Pull, Push and Open pull request ([CodeGitBar]). Everything from the repository is drawn through CodeVisibleText as
+ * plain text, left to right (never markdown, never a link). Leaving the mode never stops a tapped fetch, pull or push (only
+ * closing the project does); on return it shows it running, or how it ended. An SSH remote's host-key question opens the
+ * shared host-key sheet. iOS twin: Code/Git/CodeGitTabView.swift.
  */
 @Composable
 fun CodeGitTab(git: CodeGitModel, modifier: Modifier = Modifier) {
     LaunchedEffect(git) { git.refresh() }
     val tapScope = rememberCoroutineScope()
-    var branchPicker by remember { mutableStateOf(false) }
-    var pullRequest by remember { mutableStateOf(false) }
     when (val phase = git.phase) {
         CodeGitModel.Phase.Loading -> Box(modifier.fillMaxSize().testTag("code.git.tab"), contentAlignment = Alignment.Center) { SenkoSpinner() }
         // The first read failed: why, and Retry (never a spinner that waits forever).
@@ -115,7 +117,7 @@ fun CodeGitTab(git: CodeGitModel, modifier: Modifier = Modifier) {
             .verticalScroll(rememberScrollState()).testTag("code.git.tab")) {
             Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(horizontal = 16.dp, vertical = 12.dp).align(Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                CodeGitHeader(git, onBranches = { branchPicker = true }, onPullRequest = { pullRequest = true })
+                CodeGitState(git)
                 CodeGitNotices(git)
                 CodeChangesList(git)
                 CodeCommitForm(git)
@@ -126,7 +128,7 @@ fun CodeGitTab(git: CodeGitModel, modifier: Modifier = Modifier) {
         }
     }
     if (git.diffTarget != null) CodeDiffView(git)
-    if (branchPicker) CodeBranchPicker(git, onDismiss = { branchPicker = false })
+    if (git.choosingBranch) CodeBranchPicker(git, onDismiss = { git.choosingBranch = false })
     if (git.showConflicts) CodeConflictView(git, onDismiss = { git.showConflicts = false })
     git.askRemote?.let { remote -> CodeRemoteAsk(remote, git.testRemotes, onUse = { git.useRemote(it) }, onCancel = { git.cancelRemote() }) }
     // The workspace's scope runs Trust and Forget (the dialog's own ends as soon as it closes).
@@ -136,15 +138,15 @@ fun CodeGitTab(git: CodeGitModel, modifier: Modifier = Modifier) {
             onForget = { shown -> git.hostKeyTap { forgetHostKey(shown) } },
             onDismiss = { git.dismissHostKey() })
     }
-    if (pullRequest) {
+    if (git.openingPullRequest) {
         val target = git.pullRequestTarget
-        if (target == null) pullRequest = false else {
+        if (target == null) SideEffect { git.openingPullRequest = false } else {
             val (owner, repo, head) = target
             val model = remember(target) {
                 CodePullRequestModel(CodeGitHub.client(), owner, repo, head,
                     bases = git.branches.filter { !it.remote && it.name != head }.map { it.name }, title = git.history.firstOrNull()?.summary.orEmpty())
             }
-            CodePullRequestSheet(model, onDismiss = { pullRequest = false })
+            CodePullRequestSheet(model, onDismiss = { git.openingPullRequest = false })
         }
     }
 }
@@ -157,62 +159,78 @@ internal fun codeGitBranchText(status: GitStatus?): String = when {
     else -> stringResource(R.string.code_git_no_branch)
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
+/** The bar over Git: the branch, which opens the picker, then Pull, Push and Open pull request; circles where the labels don't fit. */
 @Composable
-private fun CodeGitHeader(git: CodeGitModel, onBranches: () -> Unit, onPullRequest: () -> Unit) {
-    val status = git.status
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-            itemVerticalAlignment = Alignment.CenterVertically) {
-            val branch = codeGitBranchText(status)
-            CodeLeftToRight {
-                CodeOutlinedAction(branch, ImageVector.vectorResource(R.drawable.ic_code_branch), onBranches, "code.git.branchPicker",
-                    enabled = !git.busy && git.running == null)
-            }
-            if (status != null && status.ahead > 0) {
-                SenkoBadge(pluralSafe(R.string.code_git_to_push, status.ahead), SenkoTone.Neutral, Modifier.testTag("code.git.ahead"), Icons.Outlined.ArrowUpward)
-            }
-            if (status != null && status.behind > 0) {
-                SenkoBadge(pluralSafe(R.string.code_git_to_pull, status.behind), SenkoTone.Neutral, Modifier.testTag("code.git.behind"), Icons.Outlined.ArrowDownward)
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box {
-                var open by remember { mutableStateOf(false) }
-                CodeOutlinedAction(stringResource(R.string.code_git_pull), Icons.Outlined.ArrowCircleDown, { open = true }, "code.git.pull",
-                    enabled = git.canPull)
-                SenkoMenu(open, { open = false }, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
-                    SenkoMenuItem(
-                        stringResource(R.string.code_git_fast_forward),
-                        onClick = { open = false; git.pull(PullMode.FF) },
-                        modifier = Modifier.testTag("code.git.pull.ff"),
-                        icon = Icons.Outlined.FastForward,
-                    )
-                    SenkoMenuItem(
-                        stringResource(R.string.code_git_merge),
-                        onClick = { open = false; git.pull(PullMode.MERGE) },
-                        modifier = Modifier.testTag("code.git.pull.merge"),
-                        icon = Icons.AutoMirrored.Outlined.CallMerge,
-                    )
-                    SenkoMenuItem(
-                        stringResource(R.string.code_git_fetch_only),
-                        onClick = { open = false; git.fetch() },
-                        modifier = Modifier.testTag("code.git.fetch"),
-                        icon = Icons.Outlined.Refresh,
-                        enabled = git.canFetch,
-                    )
+internal fun CodeGitBar(git: CodeGitModel) {
+    val branch = codeGitBranchText(git.status)
+    val label = git.status?.branch?.let { stringResource(R.string.code_git_branch, branch) } ?: branch
+    SenkoStageBar(lineBelow = true) {
+        CodeBarRow { form ->
+            // The branch keeps its name, cut where the circles leave it too little.
+            val rest = if (form.measuring) Modifier else Modifier.weight(1f)
+            Box(rest) {
+                CodeLeftToRight {
+                    CodeBarAction(branch, ImageVector.vectorResource(R.drawable.ic_code_branch), "code.git.branchPicker", circle = false, { git.choosingBranch = true },
+                        Modifier.semantics { contentDescription = label }, enabled = !git.busy && git.running == null)
                 }
             }
-            SenkoActionButton(stringResource(R.string.code_card_push), Icons.Outlined.ArrowCircleUp, { git.push() },
-                enabled = git.pushState == CodeGitModel.PushState.Ready, modifier = Modifier.testTag("code.git.push"))
-            if (git.pullRequestTarget != null) {
-                CodeOutlinedAction(stringResource(R.string.code_card_open_pr), Icons.AutoMirrored.Outlined.CallMerge, onPullRequest, "code.git.openPR",
-                    enabled = git.running == null)
-            }
+            PullMenu(git, form.circles)
+            CodeBarAction(stringResource(R.string.code_card_push), Icons.Outlined.ArrowCircleUp, "code.git.push", form.circles, { git.push() },
+                enabled = git.pushState == CodeGitModel.PushState.Ready, kind = SenkoActionKind.Primary)
+            if (git.pullRequestTarget != null) CodeBarAction(stringResource(R.string.code_card_open_pr), Icons.AutoMirrored.Outlined.CallMerge, "code.git.openPR",
+                form.circles, { git.openingPullRequest = true }, enabled = git.running == null)
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+// style: exception (Style composition: composes SenkoMenu and SenkoMenuItem under the bar's action; draws no control look of its own)
+private fun PullMenu(git: CodeGitModel, circle: Boolean) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        CodeBarAction(stringResource(R.string.code_git_pull), Icons.Outlined.ArrowCircleDown, "code.git.pull", circle, { open = true }, enabled = git.canPull)
+        SenkoMenu(open, { open = false }, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+            SenkoMenuItem(
+                stringResource(R.string.code_git_fast_forward),
+                onClick = { open = false; git.pull(PullMode.FF) },
+                modifier = Modifier.testTag("code.git.pull.ff"),
+                icon = Icons.Outlined.FastForward,
+            )
+            SenkoMenuItem(
+                stringResource(R.string.code_git_merge),
+                onClick = { open = false; git.pull(PullMode.MERGE) },
+                modifier = Modifier.testTag("code.git.pull.merge"),
+                icon = Icons.AutoMirrored.Outlined.CallMerge,
+            )
+            SenkoMenuItem(
+                stringResource(R.string.code_git_fetch_only),
+                onClick = { open = false; git.fetch() },
+                modifier = Modifier.testTag("code.git.fetch"),
+                icon = Icons.Outlined.Refresh,
+                enabled = git.canFetch,
+            )
+        }
+    }
+}
+
+/** What is to push and pull, a job that runs, and why Push is off. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CodeGitState(git: CodeGitModel) {
+    val status = git.status
+    val push = git.pushState
+    val blocked = push is CodeGitModel.PushState.Blocked && git.running == null
+    val ahead = status?.ahead ?: 0
+    val behind = status?.behind ?: 0
+    if (ahead <= 0 && behind <= 0 && git.running == null && !blocked) return
+    Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s10)) {
+        if (ahead > 0 || behind > 0) FlowRow(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+            if (ahead > 0) SenkoBadge(pluralSafe(R.string.code_git_to_push, ahead), SenkoTone.Neutral, Modifier.testTag("code.git.ahead"), Icons.Outlined.ArrowUpward)
+            if (behind > 0) SenkoBadge(pluralSafe(R.string.code_git_to_pull, behind), SenkoTone.Neutral, Modifier.testTag("code.git.behind"), Icons.Outlined.ArrowDownward)
         }
         git.running?.let { CodeGitProgress(it) }
-        val push = git.pushState
-        if (push is CodeGitModel.PushState.Blocked && git.running == null) {
+        if (push is CodeGitModel.PushState.Blocked && blocked) {
             Row(Modifier.testTag("code.git.push.reason").semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Info, null, Modifier.size(SenkoIconSize.inline), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(SenkoSpace.s6))

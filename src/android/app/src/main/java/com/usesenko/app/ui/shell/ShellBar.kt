@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
@@ -26,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.Dp
 import com.usesenko.app.R
 import com.usesenko.app.ui.components.SenkoAskButton
 import com.usesenko.app.ui.components.SenkoCloseButton
@@ -37,12 +40,14 @@ import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.components.SenkoMenuTone
 import com.usesenko.app.ui.editor.panel.askSenkoWorkingState
 import com.usesenko.app.ui.theme.SenkoBorder
+import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoSpace
 
 /**
  * The bar of an app shell (docs/design/senko-style.md, "App shell top"): ✕, the title, Undo, Redo, on wide the app's
  * [action], and Ask Senko as [ask] says, on `paper` over a hairline. The title opens the [menu]: a sheet on phone, a popover
- * under the title on wide. Window insets are the shell's. iOS twin: SenkoShell/AppShell/ShellBar.swift.
+ * under the title on wide. [titleEnd]: where the title ends, from the bar's start, so it keeps to one side of a book fold.
+ * Window insets are the shell's. iOS twin: SenkoShell/AppShell/ShellBar.swift.
  */
 @Composable
 fun ShellBar(
@@ -55,6 +60,7 @@ fun ShellBar(
     menuState: ShellMenuState,
     modifier: Modifier = Modifier,
     action: ShellAction? = null,
+    titleEnd: Dp? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().background(colors.background)) {
@@ -65,11 +71,14 @@ fun ShellBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SenkoCloseButton(commands.close, Modifier.testTag(ids.close), enabled = commands.canClose)
-                Box(Modifier.weight(1f).padding(horizontal = SenkoSpace.s4)) {
+                val title = if (titleEnd == null) Modifier.weight(1f)
+                    else Modifier.width((titleEnd - SenkoSpace.s8 - SenkoControl.hitArea).coerceAtLeast(SenkoSpace.s0))
+                Box(title.padding(horizontal = SenkoSpace.s4)) {
                     SenkoEditorTitleButton(document.app, document.name, document.state, { menuState.open = true },
                         Modifier.testTag(ids.title), document.stateIsError, document.detail)
                     if (menuState.open) ShellMenuView(document, menu, ids, menuState, popover = form == ShellTopForm.Wide)
                 }
+                if (titleEnd != null) Spacer(Modifier.weight(1f))
                 if (commands.editable) {
                     SenkoIconButton(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.office_undo), commands.undo,
                         enabled = commands.canUndo, modifier = Modifier.testTag(ids.undo))

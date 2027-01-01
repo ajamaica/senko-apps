@@ -160,8 +160,8 @@ class CodeSenkoFlowTest {
     @Test fun openProjectStartsOnSenkoAndSends() {
         val recent = project()
         launch(recent)
-        // The Senko tab is first, with the shared panel filling it and Code's empty state; nothing to drag or close.
-        assertEquals(CodePhoneTab.SENKO, onMain { workspace.phoneTab })
+        // Senko's panel is over the editor, with the shared panel filling it and Code's empty state; nothing to drag or close.
+        assertTrue("Senko is in view", onMain { workspace.senkoOpen })
         assertNotNull(waitFor { node("code.senko.panel") })
         assertNotNull(waitFor { node("code.senko.empty") })
         assertNotNull(node("code.senko.empty.title"))
@@ -178,13 +178,13 @@ class CodeSenkoFlowTest {
         // Ask Senko (Ctrl+K, the palette row, the selection menu) on a selection in Code: the chip, and Senko in view.
         runBlocking(Dispatchers.Main) { workspace.open("README.md") }
         onMain {
-            workspace.phoneTab = CodePhoneTab.CODE
+            workspace.choose(CodePhoneTab.CODE)
             val index = workspace.activeIndex!!
             workspace.editTabs { this[index] = this[index].copy(selections = listOf(CodeSel(CodePos(0, 0), CodePos(0, 6)))) }
             host!!.askAboutSelection()
         }
         idle(600)
-        assertEquals(CodePhoneTab.SENKO, onMain { workspace.phoneTab })
+        assertTrue("Senko is in view", onMain { workspace.senkoOpen })
         assertNotNull(waitFor { node("code.senko.chip") })
         assertEquals("README.md:1", onMain { host!!.state.chip.value?.label })
         assertTrue(onMain { host!!.state.contextLine.value }, onMain { host!!.state.contextLine.value }.startsWith("README.md · line"))
@@ -224,7 +224,7 @@ class CodeSenkoFlowTest {
         assertTrue(onMain { EditorDocumentCatalog.open(context, recent.let { CodeProject(it, File(store.library, it.title)).documentRef }) })
         val opened = waitFor(20_000) { resumedCodeActivities().firstOrNull()?.takeIf { it.workspace?.senko?.chat?.isOpen?.value == true } }
             ?: throw AssertionError("the row didn't open the project")
-        assertEquals(CodePhoneTab.SENKO, onMain { opened.workspace!!.phoneTab })
+        assertTrue("Senko is in view", onMain { opened.workspace!!.senkoOpen })
         assertEquals(recent.id, onMain { opened.workspace!!.project })
     }
 
@@ -232,10 +232,10 @@ class CodeSenkoFlowTest {
         val recent = project()
         launch(recent)
         val first = onActivity { it }
-        onMain { workspace.phoneTab = CodePhoneTab.FILES }
+        onMain { workspace.choose(CodePhoneTab.FILES) }
         val ref = CodeProject(recent, File(store.library, recent.title)).documentRef
         assertTrue(onMain { EditorDocumentCatalog.open(context, ref) })
-        waitFor(10_000) { true.takeIf { onMain { first.workspace?.phoneTab } == CodePhoneTab.SENKO } }
+        waitFor(10_000) { true.takeIf { onMain { first.workspace?.senkoOpen } == true } }
             ?: throw AssertionError("the open project didn't come forward on Senko")
         idle(800)
         val resumed = resumedCodeActivities()
@@ -255,7 +255,7 @@ class CodeSenkoFlowTest {
             resumedCodeActivities().firstOrNull { it !== open && it.workspace?.senko?.chat?.isOpen?.value == true }
         } ?: throw AssertionError("the other project didn't open")
         assertEquals(second.id, onMain { switched.workspace!!.project })
-        assertEquals(CodePhoneTab.SENKO, onMain { switched.workspace!!.phoneTab })
+        assertTrue("Senko is in view", onMain { switched.workspace!!.senkoOpen })
         waitFor(10_000) { true.takeIf { open.isFinishing || open.isDestroyed } } ?: throw AssertionError("the first project stayed open")
         waitFor(10_000) { true.takeIf { onMain { CodeEditorHost.live(first.id) } == null } } ?: throw AssertionError("the first workspace kept its chat")
         onMain { switched.finish() }
@@ -290,7 +290,7 @@ class CodeSenkoFlowTest {
     private fun edit(model: CodeWorkspaceModel, text: String) {
         runBlocking(Dispatchers.Main) { model.open("src/Main.kt") }
         onMain {
-            model.phoneTab = CodePhoneTab.CODE
+            model.choose(CodePhoneTab.CODE)
             model.perform(com.usesenko.app.code.core.CodeCommand.Insert(text))
         }
         assertTrue("the tab has unsaved edits", onMain { model.active!!.dirty })
@@ -387,9 +387,9 @@ class CodeSenkoFlowTest {
         type("code.senko.field", "Keep going")
         click("code.senko.send")
         waitFor(15_000) { true.takeIf { onMain { chat.isStreaming.value } } } ?: throw AssertionError("the turn never started")
-        // Other tabs never detach it.
+        // Choosing a mode never detaches it.
         for (tab in listOf(CodePhoneTab.FILES, CodePhoneTab.CODE, CodePhoneTab.GIT, CodePhoneTab.RUN, CodePhoneTab.SENKO)) {
-            onMain { workspace.phoneTab = tab }
+            onMain { workspace.choose(tab) }
             idle(200)
             assertSame(host, onMain { chat.editorHost })
             assertTrue(onMain { chat.isStreaming.value })

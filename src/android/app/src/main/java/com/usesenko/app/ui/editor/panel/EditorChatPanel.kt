@@ -1,7 +1,5 @@
 package com.usesenko.app.ui.editor.panel
 
-import com.usesenko.app.ui.components.SenkoIconTone
-import com.usesenko.app.ui.components.detectSettleDrags
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -26,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
@@ -36,9 +33,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Close
@@ -46,8 +43,9 @@ import androidx.compose.material.icons.outlined.CloseFullscreen
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -56,10 +54,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import com.usesenko.app.ui.components.LocalSenkoPassingNotes
-import com.usesenko.app.ui.components.SenkoPassingNoteHost
-import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
-import com.usesenko.app.ui.theme.SenkoSpace
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -77,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -85,8 +80,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -118,10 +113,7 @@ import com.usesenko.app.data.repository.MCPRepository
 import com.usesenko.app.data.repository.MemoryRepository
 import com.usesenko.app.data.repository.ProviderRepository
 import com.usesenko.app.data.repository.SkillRepository
-import com.usesenko.app.ui.chat.ShowChatPrompt
-import com.usesenko.app.ui.chat.compactBeforeSendPrompt
 import com.usesenko.app.ui.chat.ChatComposerArea
-import com.usesenko.app.ui.chat.LocalComposerInline
 import com.usesenko.app.ui.chat.ChatConversationHost
 import com.usesenko.app.ui.chat.ChatConversationScope
 import com.usesenko.app.ui.chat.ChatListActions
@@ -133,28 +125,36 @@ import com.usesenko.app.ui.chat.ChatSnackbarEffects
 import com.usesenko.app.ui.chat.ChatViewModel
 import com.usesenko.app.ui.chat.ChatViewModelStore
 import com.usesenko.app.ui.chat.ComposerTags
+import com.usesenko.app.ui.chat.LocalComposerInline
 import com.usesenko.app.ui.chat.LocalComposerTags
+import com.usesenko.app.ui.chat.ShowChatPrompt
+import com.usesenko.app.ui.chat.compactBeforeSendPrompt
 import com.usesenko.app.ui.chat.rememberChatScreenUi
-import com.usesenko.app.ui.direction.startsOnRight
-import com.usesenko.app.ui.sandbox.FileItem
-import com.usesenko.app.ui.sandbox.FilePreviewScreen
-import androidx.compose.ui.graphics.vector.ImageVector
+import com.usesenko.app.ui.components.LocalSenkoPassingNotes
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.components.SenkoIconTone
+import com.usesenko.app.ui.components.SenkoPassingNoteHost
+import com.usesenko.app.ui.components.detectSettleDrags
+import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
+import com.usesenko.app.ui.direction.startsOnRight
+import com.usesenko.app.ui.sandbox.FileItem
+import com.usesenko.app.ui.sandbox.FilePreviewScreen
 import com.usesenko.app.ui.theme.ChatColors
-import com.usesenko.app.ui.theme.SenkoBorder
-import com.usesenko.app.ui.theme.SenkoRadius
-import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoBorder
+import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoMotion
+import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSettle
+import com.usesenko.app.ui.theme.SenkoSpace
+import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.senkoSettleTo
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
-import com.usesenko.app.ui.theme.SenkoIconSize
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 
 /** The "Earlier in this document · N messages" fold (iOS twin: EditorChatEarlier). */
 object EditorChatEarlier {
@@ -773,18 +773,17 @@ private fun SidePanel(parts: PanelParts, modifier: Modifier) {
 }
 
 /**
- * Fills the container the caller gives it (Code's Senko tab and pane): the side panel's content order, with no grabber,
- * detents, size button or close, and no border or top inset of its own (the caller's chrome is around it). The
+ * Fills the container the caller gives it (Code's stage and Senko column): the side panel's content order, with no grabber,
+ * detents, size button or close (only Minimize, where the caller offers it), and no border or top inset of its own (the caller's chrome is around it). The
  * transcript is clipped, so a narrow pane's list never draws over the header.
  */
 @Composable
 private fun FillPanel(parts: PanelParts, modifier: Modifier) {
     Column(modifier.background(ChatColors.background).blocksTouchesBelow().panelSemantics(parts)) {
-        Header(parts, sizeButton = false, largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE, close = false)
-        // Code's fill only: a gap and a hairline, so a transcript line scrolled under the header's edge never reads as part
-        // of it. The sheet, side and hinge placements are unchanged.
-        Spacer(Modifier.height(8.dp))
-        HorizontalDivider(thickness = 0.5.dp, color = ChatColors.secondaryText.copy(alpha = 0.18f))
+        Header(parts, sizeButton = false, largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE, close = parts.onMinimize != null)
+        // Code's fill only: a hairline, in line with the one under the stage bar beside it, so a transcript line scrolled
+        // under the header's edge never reads as part of it. The sheet, side and hinge placements have none.
+        HorizontalDivider(thickness = SenkoBorder.regular, color = MaterialTheme.colorScheme.outlineVariant)
         Column(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             SettingsRow(parts)
             Transcript(parts)

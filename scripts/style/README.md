@@ -248,7 +248,8 @@ Rules:
   file. Android: `SenkoNavigationBar(`, `SenkoEditorTitleButton(`, `SenkoToolStrip(`, a Material
   `TopAppBar(` (and its variants) or `BottomAppBar(` in the editors that are on the shell, listed in
   `STUDIO_EDITORS_ANDROID`: Photos' `ImagesEditor.kt`, `ImagesShell.kt` and `ImagesWideChrome.kt`; Videos'
-  `VideosEditor.kt` and `VideosShell.kt`. Code joins the list when it moves.
+  `VideosEditor.kt` and `VideosShell.kt`; Code's `CodeWorkspaceScreen.kt`, `CodeShell.kt`, `CodePhoneTabs.kt`,
+  `CodeWidePanes.kt`, `CodeGitTab.kt` and `CodeRunTab.kt`.
 - `circle-press`: iOS, a `Button` whose label holds a `SenkoCircleLabel(` and whose own modifiers (read across lines
   and through `#if`) include `.buttonStyle(.plain)` or `PlainButtonStyle()`: use `.buttonStyle(.senkoCircle)`, which
   presses, or `SenkoCircleButton`. A `Menu` or `NavigationLink` label is not a button's. A marker on the style's line

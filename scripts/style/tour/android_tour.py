@@ -2616,7 +2616,7 @@ def view_file(w, name, wait=True):
 def sec_code(w):
     S = w.screen
     wide = w.d.device == "tablet"
-    # phones switch panes with the bottom tabs (code.tab.*); the wide workspace shows Files beside the editor
+    # phones choose a mode in the strip (code.tab.*); the wide workspace shows Files beside the editor
     FILES = ("r=code.tab.files", "wait:1.5") if not wide else ()
     if not any(w.path("code-library", "populated", a).exists() for a in w.appearances):
         S("code-library", "empty", *CODE)
@@ -2653,20 +2653,10 @@ def sec_code(w):
     S("code-workspace", "selected", *OPEN, "lpin:r=code.editor.text@0.3,0.05", "wait:1")
     S("code-completion", "keyboard", *OPEN, "tapin:r=code.editor.text@0.6,0.1", "wait:1", "key:KEYCODE_MOVE_END",
       "enter", "type:tot", "wait:2", "is:r=code.completion.words|typing tot offered no word completion")
-    # the phone's ⋯ stays disabled once the project is open: CodeMoreMenu reads model.session, which is not Compose
-    # state, so the button never recomposes enabled (Go to file beside it does). Checked, then noted.
-    w.try_go(*TRIP)
-    more = w.locate("r=code.workspace.more", timeout=3, scroll=False)
-    if more is not None and more.get("enabled") == "false":
-        w.note("code-more-menu", "populated", "the ⋯ button stays disabled after the project opens: CodeMoreMenu "
-               "reads model.session, a plain field rather than Compose state, so it never recomposes enabled "
-               "(checked on the emulator: enabled=false while Go to file beside it is enabled)",
-               every_appearance=True)
-    else:
-        S("code-more-menu", "populated", *TRIP, "r=code.workspace.more", "wait:1", "is:Command palette|⋯ opened no menu")
-    S("code-quick-open", "populated", *TRIP, "r=code.workspace.quickOpen", "wait:1", "esc")
-    S("code-quick-open", "keyboard", *TRIP, "r=code.workspace.quickOpen", "wait:1", "field:0", "wait:1")
-    S("code-quick-open", "empty", *TRIP, "r=code.workspace.quickOpen", "wait:1", "field:0", "type:zzz", "wait:1")
+    S("code-more-menu", "populated", *TRIP, "r=code.workspace.title", "wait:1", "is:Command palette|the title opened no Project menu")
+    S("code-quick-open", "populated", *TRIP, "r=code.tab.code", "wait:1", "r=code.workspace.quickOpen", "wait:1", "esc")
+    S("code-quick-open", "keyboard", *TRIP, "r=code.tab.code", "wait:1", "r=code.workspace.quickOpen", "wait:1", "field:0", "wait:1")
+    S("code-quick-open", "empty", *TRIP, "r=code.tab.code", "wait:1", "r=code.workspace.quickOpen", "wait:1", "field:0", "type:zzz", "wait:1")
     # the palette by its keyboard shortcut (Ctrl+Shift+P, as on a hardware keyboard); its sheet has no resource-ids
     PALETTE = OPEN + ("sh:input keycombination KEYCODE_CTRL_LEFT KEYCODE_SHIFT_LEFT KEYCODE_P", "wait:2",
                       "is:Command name|Ctrl+Shift+P opened no palette")
@@ -2677,7 +2667,7 @@ def sec_code(w):
     S("code-problems", "empty", *PALETTE, "esc", "field:0", "type:Problems", "wait:1", "~Problems#1",
       "wait:2", "is:r=code.problems")
     S("code-language-server", "populated", *OPEN, "r=code.status.server", "wait:2", "is:r=code.server.sheet")
-    # the Run tab's own Open Terminal (the ⋯ item is out of reach while that button stays disabled)
+    # Open Terminal in the Run view's bar
     S("code-terminal", "populated", *TRIP_RUN, "see:Open Terminal", "Open Terminal", "wait:3")
     # the file tree's row menu is a long-press (CodeFileRow combinedClickable onLongClick)
     ROW_MENU = TRIP + ("is:r=code.workspace",) + FILES + ("lp:r=code.files.row.app.py", "wait:1",
@@ -2686,8 +2676,7 @@ def sec_code(w):
     S("code-file-dialogs", "populated", *ROW_MENU, "Rename", "wait:1.5", "esc")
     S("code-file-dialogs", "keyboard", *ROW_MENU, "Rename", "wait:1.5", "field:0", "wait:1")
     S("code-git-tab", "populated", *TRIP_GIT)
-    S("code-git-tab", "empty", *CODE, "empty-project", "wait:3", *(("r=code.tab.git",) if not wide else
-                                                                   ("r=code.pane.git",)), "wait:2",
+    S("code-git-tab", "empty", *CODE, "empty-project", "wait:3", "r=code.tab.git", "wait:2",
       "is:Not a Git repository")
     S("code-git-diff", "populated", *TRIP_GIT, "README.md", "wait:2")
     S("code-git-branches", "populated", *TRIP_GIT, "r=code.git.branchPicker", "wait:1.5",
@@ -2703,7 +2692,7 @@ def sec_code(w):
            every_appearance=True)
     # merge-practice is seeded mid-merge with a conflict in plan.md
     S("code-git-conflicts", "populated", *CODE, "merge-practice", "wait:3",
-      *(("r=code.tab.git",) if not wide else ("r=code.pane.git",)), "wait:2", "r=code.git.conflicts.open",
+      "r=code.tab.git", "wait:2", "r=code.git.conflicts.open",
       "wait:1.5", "is:r=code.git.conflicts")
     S("code-run-tab", "empty", *TRIP_RUN)
     S("code-run-editor", "populated", *TRIP_RUN, "Add command", "wait:1", "esc")
@@ -2719,8 +2708,8 @@ def sec_code(w):
     S("code-build-machine-editor", "populated", *SETTINGS, "Build machines", "Add build machine", "wait:1", "esc")
     S("code-build-machine-editor", "keyboard", *SETTINGS, "Build machines", "Add build machine", "wait:1",
       "field:0", "wait:1")
-    # Ask Senko in the workspace: the fixture model runs one shell command, drawn as a command card
-    SENKO = OPEN + (("r=code.tab.senko",) if not wide else ("r=code.pane.senko",)) + ("wait:2", "field:0",
+    # Ask Senko in the workspace (on wide its column is open from the start): the fixture model runs one shell command, drawn as a command card
+    SENKO = OPEN + (("r=code.workspace.ask",) if not wide else ()) + ("wait:2", "field:0",
                                                                                          "type:Run the trip check",
                                                                                          "d=Send")
     S("code-chat-cards", "loading", *SENKO, "wait:1", "not:~subscription is required", quick=True)

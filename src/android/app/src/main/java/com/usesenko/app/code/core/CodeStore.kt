@@ -55,16 +55,19 @@ class CodeStore(
 
     fun recent(id: CodeProjectId): CodeRecent? = load().firstOrNull { it.id == id }
 
-    /** The names already used in the library (folders, and the library recents), so a clone suggests a free one. */
+    /** The names already used in the library (folders, the library recents, and the names they wait to take), so a clone suggests a free one. */
     fun libraryNames(): Set<String> =
-        (library.list()?.toSet() ?: emptySet()) + load().mapNotNull { (it.location as? CodeProjectLocation.Library)?.name }
+        (library.list()?.toSet() ?: emptySet()) + load().flatMap { recent ->
+            val folder = (recent.location as? CodeProjectLocation.Library)?.name
+            if (folder == null) emptyList() else listOfNotNull(folder, recent.pendingName)
+        }
 
     /** A new empty project folder in the library. */
     fun create(name: String): CodeRecent {
         checkName(name)
         makeLibrary()
         val folder = File(library, name)
-        if (folder.exists()) codeFail(CodeFailure.NameTaken)
+        if (folder.exists() || load().any { it.pendingName == name }) codeFail(CodeFailure.NameTaken)
         if (!folder.mkdir()) codeFail(CodeFailure.Storage("create failed"))
         return remember(folder, CodeProjectLocation.Library(name))
     }
@@ -118,6 +121,38 @@ class CodeStore(
         if (to.exists()) codeFail(CodeFailure.NameTaken)
         if (!from.renameTo(to)) codeFail(CodeFailure.Storage("rename failed"))
         update(id) { it.copy(location = CodeProjectLocation.Library(name), title = name) }
+    }
+
+    /**
+     * Renames a project from its own workspace: the title now, and a library project's folder once nobody holds it
+     * ([settleName]). An opened folder keeps its name.
+     */
+    fun renameOpenProject(id: CodeProjectId, name: String) {
+        checkName(name)
+        val recent = recent(id) ?: codeFail(CodeFailure.NotOpen)
+        val folder = (recent.location as? CodeProjectLocation.Library)?.name
+        if (folder == null) {
+            update(id) { it.copy(title = name) }
+            return
+        }
+        if (name != folder && name != recent.pendingName && name in libraryNames()) codeFail(CodeFailure.NameTaken)
+        update(id) { it.copy(title = name, pendingName = name.takeIf { it != folder }) }
+    }
+
+    /**
+     * Gives a library project's folder the name it took while open (nobody holds it now). A name taken since leaves the
+     * folder's own.
+     */
+    fun settleName(id: CodeProjectId) {
+        val recent = recent(id) ?: return
+        val name = recent.pendingName ?: return
+        runCatching {
+            update(id) { it.copy(pendingName = null) }
+            runCatching { renameProject(id, name) }.onFailure {
+                val folder = (recent.location as? CodeProjectLocation.Library)?.name ?: return
+                update(id) { it.copy(title = folder) }
+            }
+        }
     }
 
     /**
@@ -318,7 +353,8 @@ class CodeStore(
                 ?.also { ids.store(it, folder) } ?: fresh(folder)
         }
         val id = CodeProjectId(raw)
-        val recent = CodeRecent(id, folder.name, location, System.currentTimeMillis(), isGit(folder))
+        val renamed = recents.firstOrNull { it.id == id && it.pendingName != null }
+        val recent = CodeRecent(id, renamed?.title ?: folder.name, location, System.currentTimeMillis(), isGit(folder), renamed?.pendingName)
         save(if (recents.any { it.id == id }) recents.map { if (it.id == id) recent else it } else recents + recent)
         return recent
     }

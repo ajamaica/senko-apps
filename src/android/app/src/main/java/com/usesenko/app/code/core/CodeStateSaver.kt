@@ -2,6 +2,7 @@ package com.usesenko.app.code.core
 
 import android.util.Log
 import androidx.compose.runtime.snapshotFlow
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -9,7 +10,6 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.coroutines.cancellation.CancellationException
 
 /** The workspace's pane widths and whether Files is hidden (wide layout), kept with the project's state. */
 data class CodePanes(
@@ -87,7 +87,7 @@ class CodeStateSaver(
         const val PANE_SENKO = "senko"
 
         /** The state to write for these tabs and panes. */
-        fun snapshot(tabs: List<CodeTab>, active: Int?, phoneTab: CodePhoneTab, panes: CodePanes, expanded: List<String>,
+        fun snapshot(tabs: List<CodeTab>, active: Int?, phoneTab: CodePhoneTab, senkoOpen: Boolean, panes: CodePanes, expanded: List<String>,
                      recentFiles: List<String>): CodeProjectState = CodeProjectState(
             tabs = tabs.map { CodeTabState(it.path, it.selections, it.scrollLine, it.lastUsed) },
             activeTab = active,
@@ -99,13 +99,19 @@ class CodeStateSaver(
             recentFiles = recentFiles,
             phoneTab = phoneTab.name.lowercase(),
             filesHidden = panes.filesHidden,
+            senkoOpen = senkoOpen,
         )
 
         /** The panes a saved state had. */
         fun panes(state: CodeProjectState) = CodePanes(state.paneWidths[PANE_FILES], state.paneWidths[PANE_SENKO], state.filesHidden)
 
-        /** The phone tab a saved state had; a project opens on Senko. */
-        fun phoneTab(state: CodeProjectState): CodePhoneTab =
+        /** The mode a saved state had: the editor for a new project, and for an earlier build's state left on the Senko tab. */
+        fun phoneTab(state: CodeProjectState): CodePhoneTab = saved(state).takeIf { it != CodePhoneTab.SENKO } ?: CodePhoneTab.CODE
+
+        /** Whether a saved state had Senko's panel open; a new project opens on it. */
+        fun senkoOpen(state: CodeProjectState): Boolean = state.senkoOpen ?: (saved(state) == CodePhoneTab.SENKO)
+
+        private fun saved(state: CodeProjectState): CodePhoneTab =
             CodePhoneTab.entries.firstOrNull { it.name.lowercase() == state.phoneTab } ?: CodePhoneTab.SENKO
     }
 }

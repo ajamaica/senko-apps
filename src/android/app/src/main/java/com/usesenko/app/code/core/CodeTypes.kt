@@ -57,6 +57,8 @@ data class CodeRecent(
     val location: CodeProjectLocation,
     val lastOpened: Long,
     val isGit: Boolean,
+    /** The name a library project took while it was open: its folder has it once nobody holds the project. */
+    val pendingName: String? = null,
 )
 
 @Serializable
@@ -92,10 +94,12 @@ data class CodeProjectState(
     val paneWidths: Map<String, Double> = emptyMap(),
     /** Files opened in a tab, newest first. */
     val recentFiles: List<String> = emptyList(),
-    /** The phone tab shown ([CodePhoneTab] name, lower case); null opens on Senko. */
+    /** The mode shown ([CodePhoneTab] name, lower case). An earlier build's `senko`, or none, is the editor with Senko's panel open. */
     val phoneTab: String? = null,
     /** Files hidden in the wide layout. */
     val filesHidden: Boolean = false,
+    /** Senko's panel is open; null in a state an earlier build wrote ([CodeStateSaver.senkoOpen]). */
+    val senkoOpen: Boolean? = null,
 )
 
 /** SE_FIND_FILES: a file quick open found; [hits] are the UTF-16 offsets in [path] of the matched characters. */

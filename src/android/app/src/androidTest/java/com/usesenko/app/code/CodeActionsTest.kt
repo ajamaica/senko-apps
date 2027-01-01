@@ -13,13 +13,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.usesenko.app.R
@@ -40,16 +40,15 @@ import com.usesenko.app.code.ui.CodeEditorPane
 import com.usesenko.app.code.ui.CodeKeys
 import com.usesenko.app.code.ui.CodeWorkspaceModel
 import com.usesenko.app.code.ui.codeEditPreviewItems
-import com.usesenko.app.code.ui.openLightbulb
-import com.usesenko.app.code.ui.startRename
 import com.usesenko.app.code.ui.formatDocument
-import com.usesenko.app.code.ui.startCodeActions
+import com.usesenko.app.code.ui.openLightbulb
 import com.usesenko.app.code.ui.reason
+import com.usesenko.app.code.ui.startCodeActions
+import com.usesenko.app.code.ui.startRename
 import com.usesenko.app.office.editor.onMain
 import com.usesenko.app.office.editor.waitFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
@@ -83,7 +82,7 @@ class CodeActionsTest {
         {"title":"Insert missing import","kind":"quickfix","edit":"e1"}]"""
 
     private fun commands(model: CodeWorkspaceModel): CodeCommands = onMain {
-        model.phoneTab = CodePhoneTab.CODE
+        model.choose(CodePhoneTab.CODE)
         CodeCommands(model, CodeShortcutTable.shared(h.fx.context), CodeKeyboardBarLayout.shared(h.fx.context))
     }
 
@@ -321,7 +320,7 @@ class CodeActionsTest {
         val long = CodeNavigationTest.NAV_SEED + (0 until 200).joinToString("") { "y$it = $it\n" }
         val model = h.workspace(mapOf("app.py" to long))
         h.fake.answer = { kind, _ -> if (kind == "codeActions") actions else "null" }
-        onMain { model.phoneTab = CodePhoneTab.CODE }
+        onMain { model.choose(CodePhoneTab.CODE) }
         compose.setContent { MaterialTheme { Box(Modifier.width(360.dp).height(600.dp)) { CodeEditorPane(model, Modifier.fillMaxSize()) } } }
         compose.waitForIdle()
         h.caret(model, 10, 1)

@@ -7,7 +7,6 @@ import com.usesenko.app.R
 import com.usesenko.app.code.core.CodeCommand
 import com.usesenko.app.code.core.CodeCommandID
 import com.usesenko.app.code.core.CodeKeyboardBarLayout
-import com.usesenko.app.code.core.CodeLocation
 import com.usesenko.app.code.core.CodeNative
 import com.usesenko.app.code.core.CodePeekTab
 import com.usesenko.app.code.core.CodePhoneTab
@@ -50,7 +49,7 @@ class CodeNavigationTest {
     private fun range(line: Int, a: Int, b: Int) = """{"start":{"line":$line,"character":$a},"end":{"line":$line,"character":$b}}"""
 
     private fun commands(model: CodeWorkspaceModel): CodeCommands = onMain {
-        model.phoneTab = CodePhoneTab.CODE
+        model.choose(CodePhoneTab.CODE)
         CodeCommands(model, CodeShortcutTable.shared(h.fx.context), CodeKeyboardBarLayout.shared(h.fx.context))
     }
 

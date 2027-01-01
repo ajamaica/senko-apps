@@ -106,7 +106,7 @@ class CodeIntelligenceTest {
         scenario = ActivityScenario.launch(CodeActivity.intent(context, recent.id))
         waitFor(20_000) { runCatching { workspace.takeIf { !it.loading } }.getOrNull() } ?: throw AssertionError("the project never opened")
         runBlocking(Dispatchers.Main) { workspace.open("app.py") }
-        onMain { workspace.phoneTab = CodePhoneTab.CODE }
+        onMain { workspace.choose(CodePhoneTab.CODE) }
         waitShown("code.status.server")
         idle(500)
     }
@@ -255,7 +255,7 @@ class CodeIntelligenceTest {
         waitShown("code.problems.ask.0")
         clickSlow("code.problems.ask.0")
         waitGone("code.problems.list")
-        assertEquals(CodePhoneTab.SENKO, onMain { workspace.phoneTab })
+        assertTrue("Senko is in view", onMain { workspace.senkoOpen })
         val chip = onMain { workspace.senko!!.chip }!!
         assertEquals(CodeContextChip.Kind.DIAGNOSTIC, chip.kind)
         assertEquals("Error on line 11", chip.label)

@@ -10,55 +10,55 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import com.usesenko.app.BuildConfig
 import com.usesenko.app.R
-import com.usesenko.app.code.core.CodePos
-import com.usesenko.app.code.core.CodeSel
 import com.usesenko.app.code.core.CodeFeature
+import com.usesenko.app.code.core.CodePos
+import com.usesenko.app.code.core.CodeProjectId
+import com.usesenko.app.code.core.CodeSel
+import com.usesenko.app.code.core.CodeSession
 import com.usesenko.app.code.git.CodeChecksModel
 import com.usesenko.app.code.git.CodeGitHub
 import com.usesenko.app.code.git.GitHubCheckRun
 import com.usesenko.app.code.git.GitHubClient
 import com.usesenko.app.code.git.GitHubNames
-import com.usesenko.app.code.senko.cards.CodeCardActions
 import com.usesenko.app.code.senko.cards.CodeActionCardActions
-import com.usesenko.app.code.senko.cards.CodeChecksCard
-import com.usesenko.app.code.senko.cards.CodeVisibleText
-import com.usesenko.app.ui.editor.panel.EditorChatSend
-import kotlinx.coroutines.withContext
+import com.usesenko.app.code.senko.cards.CodeCardActions
 import com.usesenko.app.code.senko.cards.CodeCardFixtures
 import com.usesenko.app.code.senko.cards.CodeCardRecord
 import com.usesenko.app.code.senko.cards.CodeCardRow
 import com.usesenko.app.code.senko.cards.CodeCardStore
+import com.usesenko.app.code.senko.cards.CodeChecksCard
 import com.usesenko.app.code.senko.cards.CodeDiffCard
+import com.usesenko.app.code.senko.cards.CodeVisibleText
+import com.usesenko.app.code.ui.CodeWorkspaceModel
 import com.usesenko.app.code.ui.show
 import com.usesenko.app.code.ui.showCode
-import com.usesenko.app.ui.editor.host.EditorToolCards
-import com.usesenko.app.ui.editor.panel.EditorPanelUndo
-import java.io.File
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import com.usesenko.app.code.core.CodeProjectId
-import com.usesenko.app.code.core.CodeSession
-import com.usesenko.app.code.ui.CodeWorkspaceModel
 import com.usesenko.app.data.model.AgentToolDefinition
 import com.usesenko.app.ui.chat.ChatViewModel
 import com.usesenko.app.ui.chat.ChatViewModelStore
 import com.usesenko.app.ui.chat.resumeQueueIfIdle
-import com.usesenko.app.ui.navigation.isDraftSessionId
 import com.usesenko.app.ui.editor.host.ChatEditorHost
 import com.usesenko.app.ui.editor.host.DocumentRef
 import com.usesenko.app.ui.editor.host.EditorHostToolResult
 import com.usesenko.app.ui.editor.host.EditorMessageOutcome
 import com.usesenko.app.ui.editor.host.EditorShellPolicy
 import com.usesenko.app.ui.editor.host.EditorToolCall
-import java.util.UUID
-import kotlin.coroutines.coroutineContext
+import com.usesenko.app.ui.editor.host.EditorToolCards
+import com.usesenko.app.ui.editor.panel.EditorChatSend
 import com.usesenko.app.ui.editor.panel.EditorChatSession
 import com.usesenko.app.ui.editor.panel.EditorPanelChip
 import com.usesenko.app.ui.editor.panel.EditorPanelState
+import com.usesenko.app.ui.editor.panel.EditorPanelUndo
+import com.usesenko.app.ui.navigation.isDraftSessionId
+import java.io.File
 import java.lang.ref.WeakReference
+import java.util.UUID
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Where a Code project's chat comes from, and the panel's context line in the person's language. */
 interface CodeSenkoChats {
@@ -457,12 +457,12 @@ class CodeEditorHost(
         else runCatching { java.util.UUID.fromString(card.target) }.getOrNull()?.let { com.usesenko.app.code.run.CodeRunTarget.Machine(it) }
             ?: com.usesenko.app.code.run.CodeRunTarget.Device
         run.reveal(com.usesenko.app.code.run.newRunCommand("", card.command, target))
-        workspace.phoneTab = com.usesenko.app.code.core.CodePhoneTab.RUN
+        workspace.choose(com.usesenko.app.code.core.CodePhoneTab.RUN)
     }
 
     /** Push on a made commit's card: the Git tab, where the person pushes. */
     fun showGit() {
-        workspace?.phoneTab = com.usesenko.app.code.core.CodePhoneTab.GIT
+        workspace?.choose(com.usesenko.app.code.core.CodePhoneTab.GIT)
     }
 
     /** The pull-request sheet's model for the checked-out branch's github.com remote (the Git tab's), or null. */

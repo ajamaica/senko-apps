@@ -9,10 +9,12 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,19 +25,64 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
-import com.usesenko.app.ui.components.SenkoField
-import com.usesenko.app.ui.components.SenkoDialogAction
-import com.usesenko.app.ui.components.SenkoDialog
-import com.usesenko.app.ui.components.SenkoChoiceRow
-import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.code.core.codePathIsWithin
+import com.usesenko.app.ui.components.SenkoActionKind
+import com.usesenko.app.ui.components.SenkoChoiceRow
+import com.usesenko.app.ui.components.SenkoDialog
+import com.usesenko.app.ui.components.SenkoDialogAction
+import com.usesenko.app.ui.components.SenkoField
+import kotlinx.coroutines.launch
 
-/** What a row's hold menu asked for; the tree asks for a name, a folder or a confirmation. */
+/** What Files asks a name for: its bar's New file and New folder, or a row's hold menu. */
 internal sealed interface FileAsk {
     data class NewFile(val folder: String) : FileAsk
     data class NewFolder(val folder: String) : FileAsk
     data class Rename(val path: String) : FileAsk
 }
+
+/**
+ * What Files is asking for: a name, a folder to move to, or Delete's confirmation. The workspace keeps it, so a fold or a
+ * change of mode doesn't put the question away ([CodeFilePromptDialogs] shows it).
+ */
+@Stable
+internal class CodeFilePrompts {
+    var ask by mutableStateOf<FileAsk?>(null)
+    /** Paths inside the project. */
+    var deleting by mutableStateOf<String?>(null)
+    var moving by mutableStateOf<String?>(null)
+}
+
+/** The dialogs of [CodeFilePrompts], on the workspace. Every change goes through the engine. */
+@Composable
+// style: exception (Style composition: composes SenkoDialog for the delete confirmation beside this file's own dialogs; draws no control look of its own)
+internal fun CodeFilePromptDialogs(model: CodeWorkspaceModel) {
+    val prompts = model.filePrompts
+    prompts.ask?.let { current ->
+        NameDialog(current, onDismiss = { prompts.ask = null }) { name ->
+            prompts.ask = null
+            when (current) {
+                is FileAsk.NewFile -> model.createEntry(name, current.folder, dir = false)
+                is FileAsk.NewFolder -> model.createEntry(name, current.folder, dir = true)
+                is FileAsk.Rename -> model.renameEntry(current.path, name)
+            }
+        }
+    }
+    prompts.deleting?.let { path ->
+        SenkoDialog(stringResource(R.string.code_files_delete_title, path.substringAfterLast('/')),
+            stringResource(if (model.hasUnsavedTabs(path)) R.string.code_files_delete_unsaved else R.string.code_files_delete_message), listOf(
+                SenkoDialogAction(stringResource(R.string.code_cancel), Icons.Outlined.Close, tag = "code.files.delete.cancel") { prompts.deleting = null },
+                SenkoDialogAction(stringResource(R.string.code_delete), Icons.Outlined.Delete, SenkoActionKind.Destructive,
+                    tag = "code.files.delete.confirm") { prompts.deleting = null; model.scope.launch { model.deleteEntry(path) } },
+            ), onDismiss = { prompts.deleting = null })
+    }
+    prompts.moving?.let { path ->
+        CodeMoveDialog(model, path, onDismiss = { prompts.moving = null }) { folder ->
+            prompts.moving = null
+            model.moveEntry(path, folder)
+        }
+    }
+}
+
 /** New file, New folder or Rename: a name, confirmed when it isn't blank. */
 @Composable
 // style: exception (Style composition: composes SenkoDialog with a SenkoField; draws no control look of its own)

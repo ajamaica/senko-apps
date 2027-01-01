@@ -40,11 +40,11 @@ import com.usesenko.app.code.core.CodePos
 import com.usesenko.app.code.core.CodeSel
 import com.usesenko.app.code.core.CodeTab
 import com.usesenko.app.code.senko.cards.CodeVisibleText
+import com.usesenko.app.ui.theme.SenkoIconSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.usesenko.app.ui.theme.SenkoIconSize
 
 /**
  * A quiet line over the editor: a command that needs a running language server (with the way to the server sheet), a
@@ -209,7 +209,7 @@ internal fun CodeWorkspaceModel.select(anchor: CodePos, head: CodePos, scrollLin
         editor.selections = listOf(selection)
         editor.scrollToLine(first)
     }
-    if (!editorOnScreen) phoneTab = CodePhoneTab.CODE
+    choose(CodePhoneTab.CODE)
     lightbulbSoon()
 }
 
@@ -278,7 +278,7 @@ fun CodeWorkspaceModel.openPeek(token: String, name: String, range: CodeLspRange
     val tab = CodePeekTab(name, range, CodePeekTab.State.Loading)
     peek = tab
     peekShown = true
-    if (!editorOnScreen) phoneTab = CodePhoneTab.CODE
+    choose(CodePhoneTab.CODE)
     val service = language
     if (service == null || client == null) {
         peek = tab.with(CodePeekTab.State.Failed("noServer"))

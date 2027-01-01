@@ -8,6 +8,8 @@ import com.usesenko.app.code.core.CodeBarKey
 import com.usesenko.app.code.core.CodeCommand
 import com.usesenko.app.code.core.CodeCommandID
 import com.usesenko.app.code.core.CodeFileKind
+import com.usesenko.app.code.core.CodeLayoutMode
+import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.core.CodeSearchModel
 import com.usesenko.app.code.core.CodeShortcutTable
 import com.usesenko.app.code.core.CodeShortcuts
@@ -41,15 +43,20 @@ class CodeCommands(val model: CodeWorkspaceModel, val table: CodeShortcutTable, 
 
     private val editor get() = model.editor
 
+    /** A chosen mode leaves the phone's Search, and on wide the replace preview that had the stage. */
+    fun followModes() {
+        model.onChoose = { if (model.layout == CodeLayoutMode.PHONE) search.hide() else search.cancelPreview() }
+    }
+
     /**
      * Off for later phases ([CodeShortcuts.UNAVAILABLE]), while a close waits for an answer, and where it has nothing to
      * act on: edits need a text tab shown in the editor (read-only and binary tabs take none; nothing edits from the
-     * Files tab or a Git or Run pane), caret moves a shown editor, tab keys a tab. On wide windows the editor shows beside
-     * Files and Senko ([CodeWorkspaceModel.editorOnScreen]).
+     * Files mode or a Git or Run pane), caret moves a shown editor, tab keys a tab. On wide windows the editor shows beside
+     * Files and Senko ([editorShows]).
      */
     fun canRun(id: CodeCommandID): Boolean {
         if (!CodeShortcuts.isAvailable(id) || model.unsaved != null || model.session == null) return false
-        val shown = model.editorOnScreen && model.showsEditor
+        val shown = editorShows && model.showsEditor
         // Recovered edits waiting for an answer take no edits either.
         val text = shown && model.active?.kind == CodeFileKind.TEXT && model.active?.notice != CodeNotice.Recovered
         return when (id) {
@@ -114,12 +121,24 @@ class CodeCommands(val model: CodeWorkspaceModel, val table: CodeShortcutTable, 
             CodeCommandID.CARET_DOWN -> moveCaret(editor, CodeCaretMove.DOWN)
             CodeCommandID.FIND -> find.open(replace = false)
             CodeCommandID.REPLACE -> find.open(replace = true)
-            CodeCommandID.PROJECT_SEARCH -> { quickOpen = false; palette = false; search.show() }
+            CodeCommandID.PROJECT_SEARCH -> {
+                quickOpen = false
+                palette = false
+                // On the phone Search has the stage, which Senko's panel would cover.
+                if (model.layout == CodeLayoutMode.PHONE) model.senkoOpen = false
+                search.show()
+            }
             CodeCommandID.ASK_SENKO -> model.senko?.askAboutSelection()
             CodeCommandID.OUTLINE -> { model.dismissWords(); palette = false; outline = true }
             CodeCommandID.LANGUAGE_SERVER -> { model.dismissWords(); palette = false; languageServer = true }
             CodeCommandID.HOVER -> model.showHover()
-            CodeCommandID.PROBLEMS -> { model.dismissWords(); palette = false; model.problemsShown = true }
+            CodeCommandID.PROBLEMS -> {
+                model.dismissWords()
+                palette = false
+                // On wide they open under the editor, which comes into view for them.
+                if (model.layout == CodeLayoutMode.WIDE) model.choose(CodePhoneTab.CODE)
+                model.problemsShown = true
+            }
             CodeCommandID.GO_TO_DEFINITION -> model.goToDefinition()
             CodeCommandID.FIND_REFERENCES -> model.findReferences()
             CodeCommandID.RENAME -> model.startRename()
@@ -136,7 +155,7 @@ class CodeCommands(val model: CodeWorkspaceModel, val table: CodeShortcutTable, 
     fun escape(): Boolean = when {
         model.dismissPopups() -> true
         model.intelligenceNotice != null -> { model.dismissIntelligenceNotice(); true }
-        find.isOpen -> { find.close(); true }
+        editorShows && find.isOpen -> { find.close(); true }
         search.shown -> { search.hide(); true }
         else -> false
     }

@@ -105,7 +105,6 @@
     <string name="code_tab_files">ファイル</string>
     <string name="code_tabs_close">%1$sを閉じる</string>
     <string name="code_tabs_limit">開けるタブは最大 %1$d 個で、他のタブには未保存の編集があります。別のタブを開くには、どれかを保存するか閉じてください。</string>
-    <string name="code_breadcrumb">パス</string>
     <string name="code_go_to_file">ファイルへ移動</string>
     <string name="code_quick_open_field">ファイル名</string>
     <string name="code_new_file">新規ファイル</string>
@@ -219,7 +218,6 @@
     </plurals>
     <string name="code_replace_include">%1$s を含める</string>
     <string name="code_replace_truncated">最初の 10,000 件の一致を表示しています。置換するには検索を絞り込んでください。</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">実行</string>
     <string name="code_git_title">Git はまもなく登場します</string>
@@ -939,4 +937,7 @@
     <string name="code_server_card_senko_asked">Senko がこの言語サーバーを求めています。起動方法を確認して「起動」をタップするまで、何も起動しません。</string>
     <string name="code_server_review">起動方法を表示</string>
     <string name="code_server_card_not_set_up">Senko が %1$s を求めていますが、このプロジェクトでは設定されていません。「言語サーバー」でビルドマシンを選んでから、そこで起動してください。</string>
+    <string name="code_show_in_files">ファイルに表示</string>
+    <string name="code_info_folder">フォルダ</string>
+    <string name="code_still_working">Code はまだ処理中です。少し待ってからもう一度お試しください。</string>
 </resources>

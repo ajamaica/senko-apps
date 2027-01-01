@@ -29,6 +29,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.code.core.CodeCommandID
 import com.usesenko.app.code.core.CodeCoordinator
 import com.usesenko.app.code.core.CodeKeyboardBarLayout
+import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.core.CodePos
 import com.usesenko.app.code.core.CodeProjectId
 import com.usesenko.app.code.core.CodeProjectLocation
@@ -42,7 +43,6 @@ import com.usesenko.app.code.ui.CodeCommands
 import com.usesenko.app.code.ui.CodeInputConnection
 import com.usesenko.app.code.ui.CodeKeyboardBar
 import com.usesenko.app.code.ui.CodeKeys
-import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.ui.CodeWorkspaceModel
 import com.usesenko.app.office.editor.OfficeHardwareKeyboardOverride
 import com.usesenko.app.ui.theme.SenkoTheme
@@ -126,7 +126,7 @@ class CodeKeysDeviceTest {
         model.load()
         model.open(open)
         // The Code tab is up (load shows Files when the project had no tabs).
-        model.phoneTab = CodePhoneTab.CODE
+        model.choose(CodePhoneTab.CODE)
         val ime = CodeInputConnection(View(app), model.editor, model::perform)
         model.editor.input = ime
         val commands = CodeCommands(model, CodeShortcutTable.shared(app), CodeKeyboardBarLayout.shared(app))
@@ -308,7 +308,7 @@ class CodeKeysDeviceTest {
         compose.runOnIdle {
             assertEquals("    a   b", engineText(model))
             // With the Files tab up, nothing edits the tab behind it.
-            model.phoneTab = CodePhoneTab.FILES
+            model.choose(CodePhoneTab.FILES)
             assertFalse(commands.canRun(CodeCommandID.TOGGLE_COMMENT))
             assertFalse(commands.canRun(CodeCommandID.CARET_LEFT))
             assertTrue(commands.canRun(CodeCommandID.COMMAND_PALETTE))

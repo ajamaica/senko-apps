@@ -10,7 +10,6 @@ import com.usesenko.app.code.core.CodeCommand
 import com.usesenko.app.code.core.CodeCoordinator
 import com.usesenko.app.code.core.CodeLanguageService
 import com.usesenko.app.code.core.CodeLspServerRow
-import com.usesenko.app.code.core.CodeLspState
 import com.usesenko.app.code.core.CodeNative
 import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.core.CodePos
@@ -118,7 +117,7 @@ class CodeServerTest {
         scenario = ActivityScenario.launch(CodeActivity.intent(context, recent.id))
         waitFor(20_000) { runCatching { workspace.takeIf { !it.loading } }.getOrNull() } ?: throw AssertionError("the project never opened")
         runBlocking(Dispatchers.Main) { workspace.open("app.py") }
-        onMain { workspace.phoneTab = CodePhoneTab.CODE }
+        onMain { workspace.choose(CodePhoneTab.CODE) }
         waitShown("code.status.server")
         idle(500)
     }
