@@ -38,6 +38,7 @@ import com.usesenko.app.ui.shell.ShellDocument
 import com.usesenko.app.ui.shell.ShellIds
 import com.usesenko.app.ui.shell.ShellMenu
 import com.usesenko.app.ui.shell.ShellMenuState
+import com.usesenko.app.ui.shell.ShellSystemBars
 import com.usesenko.app.ui.shell.ShellTopForm
 import com.usesenko.app.ui.theme.SenkoBorder
 import androidx.compose.ui.platform.testTag
@@ -75,6 +76,7 @@ fun OfficeShell(
     over: @Composable BoxScope.() -> Unit = {},
     canvas: @Composable BoxScope.() -> Unit,
 ) {
+    ShellSystemBars()
     val colors = MaterialTheme.colorScheme
     val line = @Composable { HorizontalDivider(thickness = SenkoBorder.regular, color = colors.outlineVariant) }
     val sides = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
