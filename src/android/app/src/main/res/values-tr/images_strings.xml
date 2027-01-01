@@ -10,9 +10,6 @@
     <string name="images_share">Paylaş</string>
     <string name="images_save_to_files">Dosyalar\'a Kaydet</string>
     <string name="images_share_image">Görseli Paylaş</string>
-    <string name="images_more">Görsel işlemleri</string>
-    <string name="images_rename_title">Görseli Yeniden Adlandır</string>
-    <string name="images_rename_field">Ad</string>
     <string name="images_image_size_menu">Görsel Boyutu…</string>
     <string name="images_image_size_title">Görsel Boyutu</string>
     <string name="images_width">Genişlik</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">180° döndür</string>
     <string name="images_flip_horizontal">Yatay Çevir</string>
     <string name="images_flip_vertical">Dikey Çevir</string>
-    <string name="images_add_image">Görsel Ekle</string>
     <string name="images_from_photos">Fotoğraflar</string>
     <string name="images_from_files">Dosyalar</string>
     <string name="images_save">Kaydet</string>
-    <string name="images_delete_menu">Görseli Sil…</string>
     <string name="images_delete_title">Görsel Silinsin mi?</string>
     <string name="images_delete_message">“%1$s” kalıcı olarak silinecek.</string>
     <string name="images_delete_action">Sil</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">Tanımsız alanlar</string>
     <string name="images_cmd_filter_distort_ripple">Dalgalanma</string>
     <string name="images_param_size">Boyut</string>
+    <string name="images_info_file_size">Dosya boyutu</string>
     <string name="images_cmd_filter_distort_polar_coordinates">Kutupsal koordinatlar</string>
     <string name="images_cmd_filter_other_high_pass">Yüksek geçiren</string>
     <string name="images_cmd_filter_other_minimum">Minimum</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">Geri Gönder</string>
     <string name="images_send_to_back">En Arkaya Gönder</string>
     <string name="images_preview">Önizleme</string>
-    <string name="images_history_menu">Geçmiş…</string>
     <string name="images_history_title">Geçmiş</string>
     <string name="images_history_accented_edges">Vurgulanmış kenarlar</string>
     <string name="images_history_adaptive_wide_angle">Uyarlanabilir geniş açı</string>

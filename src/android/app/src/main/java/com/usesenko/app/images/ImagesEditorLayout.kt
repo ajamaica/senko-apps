@@ -79,8 +79,8 @@ object ImagesEditorLayout {
     }
 
     /**
-     * The height the rule sees: the pane plus what the soft keyboard takes beyond the navigation bar (the editor pads for
-     * both), so typing a layer name never flips wide to compact. iOS twin: the layout height adds the bottom safe area.
+     * The height Videos' rule sees: the pane plus what the soft keyboard takes beyond the navigation bar (the editor pads
+     * for both), so typing never flips wide to compact.
      */
     fun layoutHeight(paneHeightDp: Float, imeDp: Float, navigationDp: Float) = paneHeightDp + (imeDp - navigationDp).coerceAtLeast(0f)
 
@@ -98,16 +98,18 @@ object ImagesEditorLayout {
     const val PHONE_LAYERS_SHARE = 0.45f
     /** A Layers row and the gap under it (52dp + 2dp). */
     const val LAYER_ROW = 54f
+    /** The shell's tool panel above its content: the hairline, and the header's row with 4dp above and below it. */
+    const val PANEL_HEADER = 1f + 4f + 48f + 4f
     /**
-     * The phone Layers panel around its rows: the header (48), Blend + Opacity (48), the hairline and toolbar (1 + 48),
-     * the three 4dp gaps between them and the 12dp margin under the toolbar.
+     * The phone Layers panel around its rows: the header, Blend + Opacity (48), the hairline and toolbar (1 + 48), the three
+     * 4dp gaps between them and the 8dp margin under the toolbar.
      */
-    const val PHONE_LAYERS_CHROME = 48f + 48f + 1f + 48f + 3 * 4f + 12f
+    const val PHONE_LAYERS_CHROME = PANEL_HEADER + 48f + 1f + 48f + 3 * 4f + 8f
 
-    /** The phone tool strip until it is measured: its 56dp tiles, 4dp above and below, the hairline over it. */
-    const val PHONE_STRIP = 56f + 8f + 1f
+    /** The phone tool strip and the hairline over it. */
+    const val PHONE_STRIP = 64f + 1f
 
-    /** The least share of the editor the canvas (with the title above it) keeps beside the phone Layers panel. */
+    /** The least share of the editor the canvas keeps beside a phone panel. */
     const val PHONE_MIN_CANVAS_SHARE = 0.3f
 
     /**

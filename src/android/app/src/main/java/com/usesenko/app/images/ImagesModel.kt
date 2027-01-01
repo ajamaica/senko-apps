@@ -106,6 +106,7 @@ class ImagesModel(internal val application: Application, private val storageRoot
         val canvasOnlyInspectKeys = listOf("selectionOutline","layerBounds")
         fun agentDocument(document: JSONObject): JSONObject = document.apply { canvasOnlyInspectKeys.forEach { remove(it) } }
         fun isIdentity(matrix: List<Double>) = matrix.size == 6 && matrix.zip(listOf(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)).all { (a, b) -> kotlin.math.abs(a - b) < 1e-9 }
+        private const val COPY_SUFFIX = " copy"
         /** The canvas menu's Ask Senko waits this long after the menu went away (iOS: 0.35 s). */
         const val ASK_MENU_DELAY_MS = 350L
         /** How long the close and the background wait for Ask's message to let go before its host is abandoned (iOS askStopBound). */
@@ -938,15 +939,63 @@ class ImagesModel(internal val application: Application, private val storageRoot
         store.rename(project.id, name)
         refresh()
     }
-    /** Renames the open image; the title is trimmed and an empty one is rejected. */
-    fun rename(title: String) {
-        val clean = com.usesenko.app.images.ui.ImagesChrome.validTitle(title) ?: return error("Enter a name for this image.")
-        work {
+    /** Renames the open image; the title is trimmed and an empty one is rejected. [done]: as [work]'s, null when it was refused. */
+    fun rename(title: String, done: ((ImageIdentity?) -> Unit)? = null) {
+        val clean = com.usesenko.app.images.ui.ImagesChrome.validTitle(title) ?: run { error("Enter a name for this image."); done?.invoke(null); return }
+        work(done) {
             val project = checkNotNull(mutable.value.project)
             store.rename(project.id, clean)
             mutable.update { if (it.project?.id == project.id) it.copy(project = it.project.copy(title = ImagesStore.title(clean))) else it }
         }
     }
+
+    // The Project menu (docs/design/senko-style.md, "Studio app shell").
+
+    /**
+     * Runs a command that needs the open image once the work running now is done (bounded); [otherwise] when the image closes
+     * or Ask Senko takes it first, or the work outlasts the wait, which is then said. Main thread.
+     */
+    fun whenAvailable(otherwise: () -> Unit = {}, command: () -> Unit) {
+        val project = mutable.value.project?.id
+        fun open() = project != null && mutable.value.project?.id == project && !askClosing
+        if (!open() || askHolding) return otherwise()
+        if (!mutable.value.busy) return command()
+        askScope.launch {
+            kotlinx.coroutines.withTimeoutOrNull(10_000) { while (mutable.value.busy && !askHolding) kotlinx.coroutines.delay(30) }
+            if (!open() || askHolding) otherwise()
+            else if (!mutable.value.busy) command()
+            else { error(stillWorking()); otherwise() }
+        }
+    }
+
+    /** Counts the names that couldn't be given, so the Project menu's field goes back to the image's own. */
+    var renamesRefused by mutableIntStateOf(0)
+        private set
+
+    /** A new name from the Project menu; why it was refused is in [ImagesState.error]. */
+    fun renameFromMenu(name: String) = whenAvailable({ renamesRefused++ }) {
+        rename(name) { renamed -> if (renamed == null) askScope.launch { renamesRefused++ } }
+    }
+
+    /** The name of the copy [duplicateOpen] made, until the screen has said so. */
+    var copied by mutableStateOf<String?>(null)
+
+    /** Copy: the image as it is now, saved and duplicated as "‹title› copy". The original stays open. */
+    fun duplicateOpen() {
+        var title: String? = null
+        work({ if (it != null) askScope.launch { copied = title } }) {
+            commitPendingNow()
+            commitAdjustNow()
+            if (mutable.value.dirty) saveNow()
+            val project = checkNotNull(mutable.value.project)
+            val name = project.title.take(80 - COPY_SUFFIX.length).trimEnd() + COPY_SUFFIX
+            title = store.create(store.read(project.id), ImagesStore.uniqueTitle(name, store.list().map { it.title })).title
+        }
+    }
+
+    /** The image file's size in bytes, for the menu's Info. */
+    internal suspend fun fileSize(project: UUID): Long? = withContext(workerContext) { runCatching { store.size(project) }.getOrNull() }
+
     /**
      * Deletes the open image and returns to the library. Ask's card goes with it (a request can't be running: the confirm
      * needs an idle editor, and Ask holds it busy).

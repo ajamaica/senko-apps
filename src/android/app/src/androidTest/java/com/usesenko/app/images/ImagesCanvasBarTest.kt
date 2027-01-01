@@ -138,7 +138,7 @@ class ImagesCanvasBarTest {
         assertEquals(ImagesTools.Inspector.LAYERS, model.state.value.inspector)
         // On the phone the bar steps aside while Layers is open (the panel has its own +); the canvas takes its room.
         assertFalse("no bar while Layers is open", exists("images.bar"))
-        rule.onNodeWithTag("images.panel.close").performClick(); flush()
+        rule.onNodeWithTag("studio.panel.close").performClick(); flush()
         assertEquals(ImagesTools.Inspector.NONE, model.state.value.inspector)
         assertTrue("the bar returns when Layers closes", exists("images.bar.layer"))
     }

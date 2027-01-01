@@ -10,9 +10,6 @@
     <string name="images_share">Kongsi</string>
     <string name="images_save_to_files">Simpan ke Fail</string>
     <string name="images_share_image">Kongsi Imej</string>
-    <string name="images_more">Tindakan imej</string>
-    <string name="images_rename_title">Namakan Semula Imej</string>
-    <string name="images_rename_field">Nama</string>
     <string name="images_image_size_menu">Saiz Imej…</string>
     <string name="images_image_size_title">Saiz Imej</string>
     <string name="images_width">Lebar</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">Putar 180°</string>
     <string name="images_flip_horizontal">Balikkan Mengufuk</string>
     <string name="images_flip_vertical">Balikkan Menegak</string>
-    <string name="images_add_image">Tambah Imej</string>
     <string name="images_from_photos">Foto</string>
     <string name="images_from_files">Fail</string>
     <string name="images_save">Simpan</string>
-    <string name="images_delete_menu">Padam Imej…</string>
     <string name="images_delete_title">Padam Imej?</string>
     <string name="images_delete_message">“%1$s” akan dipadam secara kekal.</string>
     <string name="images_delete_action">Padam</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">Kawasan tidak ditakrifkan</string>
     <string name="images_cmd_filter_distort_ripple">Riak</string>
     <string name="images_param_size">Saiz</string>
+    <string name="images_info_file_size">Saiz fail</string>
     <string name="images_cmd_filter_distort_polar_coordinates">Koordinat kutub</string>
     <string name="images_cmd_filter_other_high_pass">Laluan tinggi</string>
     <string name="images_cmd_filter_other_minimum">Minimum</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">Hantar ke Belakang</string>
     <string name="images_send_to_back">Hantar ke Paling Belakang</string>
     <string name="images_preview">Pratonton</string>
-    <string name="images_history_menu">Sejarah…</string>
     <string name="images_history_title">Sejarah</string>
     <string name="images_history_accented_edges">Tepi beraksen</string>
     <string name="images_history_adaptive_wide_angle">Sudut lebar adaptif</string>

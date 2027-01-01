@@ -49,11 +49,13 @@ class StudioShellTest {
     private var panel by mutableStateOf<StudioPanel?>(null)
     private var keyboardUp by mutableStateOf(false)
     private var covered by mutableStateOf(false)
+    private lateinit var dispatcher: androidx.activity.OnBackPressedDispatcher
     private var chosen by mutableStateOf<String?>(null)
 
     private fun tool(id: String) = SenkoToolStripItem("tool.$id", id, Icons.Outlined.Add, selected = chosen == id) { chosen = id }
 
     private fun show(width: Dp, height: Dp, sizes: StudioSizes = StudioSizes()) = rule.setContent {
+        dispatcher = checkNotNull(androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
         SenkoTheme(darkTheme = false) {
             Box(Modifier.requiredSize(width, height).testTag("shell")) {
                 StudioShell(
@@ -142,6 +144,24 @@ class StudioShellTest {
         assertTrue("covered, it is out of TalkBack's reach", !exists("tool.a"))
         assertEquals("and keeps its room", stage, bounds("stage"))
     }
+
+    @Test fun backClosesAPanelUnlessASheetOfTheAppsIsOverIt() {
+        show(360.dp, 700.dp)
+        panel = options(StudioPanelRoom.FromStage(280f))
+        covered = true
+        rule.waitForIdle()
+        // Nothing of the shell's takes it here (the app's sheet would).
+        assertTrue("the panel leaves Back alone", !back())
+        assertTrue(exists("panel"))
+        covered = false
+        rule.waitForIdle()
+        assertTrue(back())
+        rule.waitForIdle()
+        assertTrue(!exists("panel"))
+    }
+
+    /** Sends Back to the shell; false when nothing in it wants it. */
+    private fun back(): Boolean = rule.runOnIdle { dispatcher.hasEnabledCallbacks().also { if (it) dispatcher.onBackPressed() } }
 
     @Test fun onWideTheToolsAreAColumnAndThePanelIsTheInspectors() {
         form = StudioForm.Wide

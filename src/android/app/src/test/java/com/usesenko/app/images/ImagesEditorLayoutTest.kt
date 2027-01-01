@@ -2,6 +2,9 @@ package com.usesenko.app.images
 
 import com.usesenko.app.decks.office.SlidesSharedCases
 import com.usesenko.app.images.ImagesTools.Inspector as Panel
+import com.usesenko.app.images.ui.ImagesShellLayout
+import com.usesenko.app.ui.shell.studio.StudioForm
+import com.usesenko.app.ui.shell.studio.StudioPanelRoom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -41,6 +44,40 @@ class ImagesEditorLayoutTest {
         assertEquals(800f, ImagesEditorLayout.layoutHeight(paneHeightDp = 800f, imeDp = 0f, navigationDp = 48f))
         assertEquals(800f, ImagesEditorLayout.layoutHeight(paneHeightDp = 800f - (330f - 48f), imeDp = 330f, navigationDp = 48f))
         assertEquals(ImagesLayoutMode.WIDE, ImagesEditorLayout.mode(840f, ImagesEditorLayout.layoutHeight(400f, 330f, 48f), false, null))
+    }
+
+    private fun shell(width: Float = 411f, height: Float = 900f, top: Float = 52f, bottom: Float = 24f, keyboard: Float = 0f, crease: Float? = null, largeFont: Boolean = false) =
+        ImagesShellLayout(width, height, top, bottom, keyboard, keyboardUp = keyboard > 0f, crease = crease, largeFont = largeFont)
+
+    /** The shell's box in each form; typing (the box shrinks by the keyboard, and its bottom inset is the keyboard's) keeps the form. */
+    @Test fun shellForms() {
+        assertEquals(StudioForm.Compact, shell().form)
+        assertEquals(StudioForm.Wide, shell(width = 840f).form)
+        assertEquals(StudioForm.Compact, shell(width = 840f, largeFont = true).form)
+        assertEquals(StudioForm.Wide, shell(width = 840f, height = 900f - 420f, bottom = 0f, keyboard = 420f - 24f).form)
+        // A half-open fold 450 from the shell's top: the flat half starts there, the bottom inset not counted twice.
+        assertEquals(StudioForm.Tabletop(450f, 450f), shell(width = 840f, crease = 450f).form)
+        // Too little under the crease: no split.
+        assertEquals(StudioForm.Wide, shell(width = 840f, crease = 780f).form)
+    }
+
+    /** Typing on a fold: the panel keeps its room above the keyboard, and the canvas's bar gives its own. */
+    @Test fun typingOnAFoldRaisesTheFlatHalf() {
+        val typing = shell(width = 840f, height = 900f - 420f, bottom = 0f, keyboard = 420f - 24f, crease = 450f)
+        assertEquals(ImagesLayoutMode.TABLETOP, typing.mode)
+        assertEquals(StudioForm.Tabletop(260f, 260f), typing.form)
+        assertFalse(typing.showsCanvasBar(Panel.TEXT))
+        assertTrue(shell(width = 840f, crease = 450f).showsCanvasBar(Panel.TEXT))
+    }
+
+    @Test fun shellPanelRoom() {
+        val phone = shell()
+        // 900 − 52 − 24 − the bar's 48 = 776 under the bar.
+        assertEquals(StudioPanelRoom.FromStage(ImagesEditorLayout.PANEL_HEADER + 776f * 0.42f - 48f), phone.panelRoom(Panel.PAINT))
+        assertEquals(StudioPanelRoom.FromStage(ImagesEditorLayout.phoneLayersMaxHeight(776f, ImagesEditorLayout.PHONE_STRIP)), phone.panelRoom(Panel.LAYERS))
+        assertEquals(776f * ImagesEditorLayout.PHONE_MIN_CANVAS_SHARE, phone.stageLeast, 0.01f)
+        assertEquals(StudioPanelRoom.ReplacesWorkspace, shell(width = 840f, crease = 450f).panelRoom(Panel.PAINT))
+        assertTrue("the canvas's bar steps aside for the phone's Layers", !phone.showsCanvasBar(Panel.LAYERS) && phone.showsCanvasBar(Panel.NONE))
     }
 
     @Test fun layersToolIsPhoneOnlyAndThePanelAlwaysOpenOnWide() {

@@ -50,6 +50,7 @@ class ImagesWideLayoutTest {
     }
 
     private fun flush() { rule.waitForIdle(); model.submit {}.get(); rule.waitForIdle() }
+    private fun back() { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; flush(); flush() }
     private fun steps() = model.state.value.document?.optJSONArray("history")?.length() ?: 0
     private fun compact() { ImagesEditorLayout.wideMinWidthOverride = 100_000f; flush() }
     private fun wide() { ImagesEditorLayout.wideMinWidthOverride = 300f; flush() }
@@ -97,12 +98,18 @@ class ImagesWideLayoutTest {
         assertEquals(history + 1, steps())
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED); flush()
         model.beginLayerRename(layer, "Sky"); model.layerRename.edit("Sea"); flush()
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        flush(); flush()
-        assertNull("Back closed the image", model.state.value.project)
+        // Back closes the panel, which applies the name, then the image.
+        back()
+        assertEquals(ImagesTools.Inspector.NONE, model.state.value.inspector)
+        assertNull(model.layerRename.current)
+        assertEquals("Sea", model.layerRows().first { it.id == layer }.name)
+        rule.onNodeWithTag("images.tool.layers").performScrollTo().performClick(); flush()
+        model.beginLayerRename(layer, "Sea"); model.layerRename.edit("Shore"); flush()
+        rule.onNodeWithTag("images.editor.done").performClick(); flush(); flush()
+        assertNull("Close closed the image", model.state.value.project)
         assertNull(model.layerRename.current); assertFalse(model.textEditing)
         model.open(project); flush()
-        assertEquals("Sea", model.layerRows().first { it.id == layer }.name)
+        assertEquals("Shore", model.layerRows().first { it.id == layer }.name)
     }
 
     @Test fun layoutSwitchKeepsRenameAndPositionDialog() {
@@ -110,7 +117,7 @@ class ImagesWideLayoutTest {
         compact()
         rule.setContent { SenkoTheme { ImagesScreen(model, emptyList()) {} } }
         flush()
-        // The phone: Layers on the strip, History in ⋯.
+        // The phone: Layers on the strip, History in the menu.
         rule.onNodeWithTag("images.tool.layers").performScrollTo().performClick(); flush()
         rule.onNodeWithTag("images.layers.row.$layer").performScrollTo().performClick(); flush()
         rule.onNodeWithTag("images.layers.rename").performTextReplacement("Sky"); flush()
@@ -183,15 +190,15 @@ class ImagesWideLayoutTest {
         shot("images-wide-layers")
         rule.onNodeWithTag("images.panel.layers").assertExists()
         rule.onNodeWithTag("images.tool.erase").assertExists()
-        rule.onNodeWithTag("images.zoomPercent").assertExists()
+        rule.onNodeWithTag("images.canvas.tool.zoom").assertExists()
         rule.onNodeWithTag("images.tool.paint").performClick(); flush()
         shot("images-wide-properties")
-        // ⋯ has no History item: it is a tab.
-        rule.onNodeWithTag("images.editor.more").performClick(); flush()
+        // The menu has no History item: it is a tab.
+        rule.onNodeWithTag("images.editor.title").performClick(); flush()
+        rule.onNodeWithTag("images.project.name").assertExists()
         rule.onNodeWithTag("images.menu.history").assertDoesNotExist()
-        rule.onNodeWithTag("images.menu.rename").performClick(); flush()
-        rule.onNodeWithTag("images.rename.field").assertExists()
-        rule.onNodeWithTag("images.rename.confirm").performClick(); flush()
+        androidx.test.espresso.Espresso.pressBack(); flush()
+        rule.onNodeWithTag("images.project.name").assertDoesNotExist()
         rule.onNodeWithTag("images.panel.tab.history").performClick(); flush()
         rule.onNodeWithTag("images.panel.tab.history").assertIsSelected()
         rule.onNodeWithTag("images.panel.history").assertExists()
@@ -209,9 +216,9 @@ class ImagesWideLayoutTest {
         rule.onNode(hasTestTag("images.color.black") and hasAnyAncestor(hasTestTag("images.colors.picker"))).performClick(); flush()
         assertEquals("#000000", model.secondaryColor)
         rule.onNodeWithTag("images.colors.picker.done").performClick(); flush()
-        // The phone again: History is back in ⋯.
+        // The phone again: History is back in the menu.
         compact()
-        rule.onNodeWithTag("images.editor.more").performClick(); flush()
+        rule.onNodeWithTag("images.editor.title").performClick(); flush()
         rule.onNodeWithTag("images.menu.history").assertExists()
     }
 

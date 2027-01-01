@@ -138,7 +138,7 @@ class ImagesAdjustPanelTest {
             val b = bounds(it); assertTrue("$it ${b.bottom - b.top}", (b.bottom - b.top).value >= 47.5f)
         }
         val window = rule.onRoot().getBoundsInRoot()
-        val panel = (bounds("images.inspector").bottom - bounds("images.panel.header").top).value
+        val panel = bounds("images.inspector.adjustments").let { it.bottom - it.top }.value
         assertTrue("panel $panel ≤ half the editor", panel <= (window.bottom - window.top).value * 0.5f)
         val node = rule.onNodeWithTag("images.adjust.slider").fetchSemanticsNode()
         assertTrue(node.config.getOrNull(SemanticsActions.SetProgress) != null)

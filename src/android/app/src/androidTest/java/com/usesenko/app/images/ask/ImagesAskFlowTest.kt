@@ -51,7 +51,6 @@ import com.usesenko.app.images.ImagesEditorLayout
 import com.usesenko.app.images.ImagesLayout
 import com.usesenko.app.images.ImagesModel
 import com.usesenko.app.images.ImagesTools
-import com.usesenko.app.images.ui.ImagesChrome
 import com.usesenko.app.images.ui.ImagesScreen
 import com.usesenko.app.ui.chat.ChatViewModel
 import com.usesenko.app.ui.chat.ChatViewModelStore
@@ -336,19 +335,16 @@ class ImagesAskFlowTest {
     // Back, Done and the background mid-message
 
     /** Back with the panel open closes it, which is Stop: what landed is one step; the next Back leaves the image. */
-    @Test fun backMidRunStopsAskThenClosesTheImage() {
+    @Test fun backMidRunMinimizesAskThenClosesTheImage() {
         open()
         compact()
         show()
         val project = checkNotNull(model.state.value.project)
-        val steps = history().size
         val count = askAndHold()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.waitUntil(20_000) { !exists("images.ask.panel") && !model.askHolding && !model.state.value.busy }
-        assertFalse(answering)
+        rule.waitUntil(20_000) { !exists("images.ask.panel") }
+        assertTrue("the message goes on", answering && model.askHolding)
         assertEquals("the editor stays", project.id, model.state.value.project?.id)
-        assertEquals(steps + 1, history().size)
-        assertEquals("Senko Edit", history().last())
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitUntil(30_000) { model.state.value.project == null && !model.state.value.busy }
         assertNull(model.askPanel.host)
@@ -366,7 +362,7 @@ class ImagesAskFlowTest {
         val project = checkNotNull(model.state.value.project)
         val count = askAndHold()
         // Done stays usable while Ask holds the image; the other header items wait.
-        rule.onNodeWithTag("images.editor.undo").assertIsNotEnabled()
+        rule.onNodeWithTag("images.undo").assertIsNotEnabled()
         rule.onNodeWithTag("images.editor.done").assertIsEnabled().performClick()
         rule.waitUntil(30_000) { model.state.value.project == null && !model.state.value.busy }
         assertFalse("the message stopped", answering)
@@ -461,7 +457,7 @@ class ImagesAskFlowTest {
         node("images.ask.field").performTextInput("Keep me")
         rule.waitUntil(5_000) { chat?.inputText?.value == "Keep me" }
         wide()
-        rule.onNodeWithTag("images.tools").assertExists()
+        rule.onNodeWithTag("images.panel.tab.properties").assertExists()
         assertTrue(model.askOpen)
         assertSame(host, model.askPanel.host); assertSame(session, model.askPanel.session)
         rule.onNodeWithTag("images.ask").assertTextContains(app.getString(R.string.deck_ask))
@@ -581,7 +577,7 @@ class ImagesAskFlowTest {
         rule.waitUntil(5_000) { !exists("images.ask.chip") }
     }
 
-    // The header (ImagesChrome's rule), measured
+    // The bar, measured
 
     @Test fun headerFitsInEnglishFrenchAndGerman() {
         open()
@@ -607,30 +603,16 @@ class ImagesAskFlowTest {
             fun dp(tag: String): Rect = rule.onNodeWithTag(tag).getBoundsInRoot().let { Rect(it.left.value, it.top.value, it.right.value, it.bottom.value) }
             val area = dp("images.editor.area")
             assertEquals("the editor is $w dp wide", w.toFloat(), area.width, 1f)
-            val items = ImagesChrome.headerItems(w)
-            val tags = items.map {
-                when (it) {
-                    com.usesenko.app.images.ui.ImagesHeaderItem.UNDO -> "images.editor.undo"
-                    com.usesenko.app.images.ui.ImagesHeaderItem.REDO -> "images.editor.redo"
-                    com.usesenko.app.images.ui.ImagesHeaderItem.ASK -> "images.ask"
-                    com.usesenko.app.images.ui.ImagesHeaderItem.SHARE -> "images.editor.share"
-                    com.usesenko.app.images.ui.ImagesHeaderItem.MORE -> "images.editor.more"
-                }
-            }
-            assertEquals("all five items from 320 dp", 5, tags.size)
+            val tags = listOf("images.editor.done", "images.editor.title", "images.undo", "images.redo", "images.ask")
             val frames = tags.map { dp(it) }
             frames.forEachIndexed { i, f ->
-                assertEquals("${tags[i]} is a 48 dp target ($lang $w)", 48f, f.width, 0.6f)
+                if (i != 1) assertEquals("${tags[i]} is a 48 dp target ($lang $w)", 48f, f.width, 0.6f)
                 assertTrue("${tags[i]} is 48 dp tall", f.height >= 47.4f)
-                if (i > 0) assertEquals("${tags[i]} sits right after ${tags[i - 1]} ($lang $w)", frames[i - 1].right, f.left, 0.6f)
+                assertTrue("${tags[i]} is in the editor ($lang $w)", f.left >= area.left - 0.6f && f.right <= area.right + 0.6f)
+                if (i > 0) assertTrue("${tags[i]} is after ${tags[i - 1]} ($lang $w)", f.left >= frames[i - 1].right - 0.6f)
             }
-            assertTrue("the trailing buttons end inside the margin ($lang $w)", frames.last().right <= area.right - ImagesChrome.HEADER_MARGIN_DP + 0.6f)
-            val done = dp("images.editor.done")
-            assertEquals("the close X is a 48 dp target ($lang $w)", 48f, done.width, 0.6f)
-            val spare = frames.first().left - done.right
-            assertTrue("the X ends before Undo, with the gap ($lang $w: $spare)", spare >= ImagesChrome.HEADER_GAP_DP - 0.6f)
             rule.onNodeWithTag("images.editor.done").assertContentDescriptionContains(stringOf(lang, R.string.common_close))
-            report.append("$lang@$w: done=${done.left}…${done.right} buttons=${frames.first().left}…${frames.last().right} spare=${"%.1f".format(spare)}\n")
+            report.append("$lang@$w: ${frames.map { "${it.left}…${it.right}" }}\n")
         }
         Log.i("FITREPORT", report.toString())
     }

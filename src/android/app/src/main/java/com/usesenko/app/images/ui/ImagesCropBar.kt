@@ -3,7 +3,6 @@ package com.usesenko.app.images.ui
 import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoCircleTone
 import com.usesenko.app.ui.components.SenkoSliderRow
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,8 +41,8 @@ import com.usesenko.app.ui.theme.SenkoIconSize
 internal fun ImagesCropBar(state: ImagesState, model: ImagesModel, compact: Boolean) {
     val angle = state.crop?.angle ?: 0.0
     Column(Modifier.fillMaxWidth().testTag("images.crop.bar")
-        .then(if (compact) Modifier.background(MaterialTheme.colorScheme.surface).padding(start = 16.dp, end = 8.dp) else Modifier)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        .then(if (compact) Modifier.padding(start = 16.dp, top = 4.dp, end = 8.dp) else Modifier)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Outlined.RotateRight, null, Modifier.size(SenkoIconSize.control), tint = MaterialTheme.colorScheme.primary)
             ImagesStraightenSlider(angle, { model.setCropAngle(it) }, Modifier.weight(1f).testTag("images.crop.straighten"), enabled = !state.busy)
             SenkoCircleButton(Icons.Outlined.Close, stringResource(R.string.images_crop_cancel), model::cancelCrop, Modifier.testTag("images.crop.cancel"), enabled = !state.busy)

@@ -10,9 +10,6 @@
     <string name="images_share">Chia sẻ</string>
     <string name="images_save_to_files">Lưu vào Tệp</string>
     <string name="images_share_image">Chia sẻ ảnh</string>
-    <string name="images_more">Thao tác với hình ảnh</string>
-    <string name="images_rename_title">Đổi tên ảnh</string>
-    <string name="images_rename_field">Tên</string>
     <string name="images_image_size_menu">Kích thước hình ảnh…</string>
     <string name="images_image_size_title">Kích thước hình ảnh</string>
     <string name="images_width">Chiều rộng</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">Xoay 180°</string>
     <string name="images_flip_horizontal">Lật ngang</string>
     <string name="images_flip_vertical">Lật dọc</string>
-    <string name="images_add_image">Thêm hình ảnh</string>
     <string name="images_from_photos">Ảnh</string>
     <string name="images_from_files">Tệp</string>
     <string name="images_save">Lưu</string>
-    <string name="images_delete_menu">Xóa hình ảnh…</string>
     <string name="images_delete_title">Xóa hình ảnh?</string>
     <string name="images_delete_message">“%1$s” sẽ bị xóa vĩnh viễn.</string>
     <string name="images_delete_action">Xóa</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">Vùng không xác định</string>
     <string name="images_cmd_filter_distort_ripple">Gợn sóng</string>
     <string name="images_param_size">Kích thước</string>
+    <string name="images_info_file_size">Kích thước tệp</string>
     <string name="images_cmd_filter_distort_polar_coordinates">Tọa độ cực</string>
     <string name="images_cmd_filter_other_high_pass">Thông cao</string>
     <string name="images_cmd_filter_other_minimum">Tối thiểu</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">Đưa xuống dưới</string>
     <string name="images_send_to_back">Đưa xuống dưới cùng</string>
     <string name="images_preview">Xem trước</string>
-    <string name="images_history_menu">Lịch sử…</string>
     <string name="images_history_title">Lịch sử</string>
     <string name="images_history_accented_edges">Viền nhấn mạnh</string>
     <string name="images_history_adaptive_wide_angle">Góc rộng thích ứng</string>

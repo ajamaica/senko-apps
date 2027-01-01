@@ -10,9 +10,6 @@
     <string name="images_share">공유</string>
     <string name="images_save_to_files">파일에 저장</string>
     <string name="images_share_image">이미지 공유</string>
-    <string name="images_more">이미지 동작</string>
-    <string name="images_rename_title">이미지 이름 변경</string>
-    <string name="images_rename_field">이름</string>
     <string name="images_image_size_menu">이미지 크기…</string>
     <string name="images_image_size_title">이미지 크기</string>
     <string name="images_width">너비</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">180° 회전</string>
     <string name="images_flip_horizontal">좌우 대칭</string>
     <string name="images_flip_vertical">상하 대칭</string>
-    <string name="images_add_image">이미지 추가</string>
     <string name="images_from_photos">사진</string>
     <string name="images_from_files">파일</string>
     <string name="images_save">저장</string>
-    <string name="images_delete_menu">이미지 삭제…</string>
     <string name="images_delete_title">이미지를 삭제할까요?</string>
     <string name="images_delete_message">“%1$s”이(가) 영구적으로 삭제됩니다.</string>
     <string name="images_delete_action">삭제</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">정의되지 않은 영역</string>
     <string name="images_cmd_filter_distort_ripple">잔물결</string>
     <string name="images_param_size">크기</string>
+    <string name="images_info_file_size">파일 크기</string>
     <string name="images_cmd_filter_distort_polar_coordinates">극좌표</string>
     <string name="images_cmd_filter_other_high_pass">하이 패스</string>
     <string name="images_cmd_filter_other_minimum">최소</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">뒤로 보내기</string>
     <string name="images_send_to_back">맨 뒤로 보내기</string>
     <string name="images_preview">미리보기</string>
-    <string name="images_history_menu">기록…</string>
     <string name="images_history_title">기록</string>
     <string name="images_history_accented_edges">강조된 가장자리</string>
     <string name="images_history_adaptive_wide_angle">적응형 광각</string>

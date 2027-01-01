@@ -14,7 +14,6 @@ import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoDialog
 import com.usesenko.app.ui.components.SenkoMenu
 import com.usesenko.app.ui.components.SenkoMenuDivider
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,8 +93,8 @@ import com.usesenko.app.ui.theme.SenkoIconSize
 internal fun ImagesMoveBar(state: ImagesState, model: ImagesModel, compact: Boolean, onPosition: () -> Unit) {
     val layer = state.activeLayer()
     Column(Modifier.fillMaxWidth().testTag("images.move.bar")
-        .then(if (compact) Modifier.background(MaterialTheme.colorScheme.surface).padding(start = 16.dp, end = 8.dp) else Modifier)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        .then(if (compact) Modifier.padding(start = 16.dp, end = 8.dp) else Modifier)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Title(state, layer, Modifier.weight(1f))
             // Ask Senko about this layer, with the selection on the panel's chip when there is one.
             SenkoAskButton(stringResource(R.string.deck_ask), { model.openAsk(withSelection = true) }, Modifier.testTag("images.move.ask"))

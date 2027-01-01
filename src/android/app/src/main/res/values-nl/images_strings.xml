@@ -10,9 +10,6 @@
     <string name="images_share">Deel</string>
     <string name="images_save_to_files">Bewaar in Bestanden</string>
     <string name="images_share_image">Deel afbeelding</string>
-    <string name="images_more">Afbeeldingsacties</string>
-    <string name="images_rename_title">Wijzig naam van afbeelding</string>
-    <string name="images_rename_field">Naam</string>
     <string name="images_image_size_menu">Afbeeldingsgrootte…</string>
     <string name="images_image_size_title">Afbeeldingsgrootte</string>
     <string name="images_width">Breedte</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">Draai 180°</string>
     <string name="images_flip_horizontal">Spiegel horizontaal</string>
     <string name="images_flip_vertical">Spiegel verticaal</string>
-    <string name="images_add_image">Voeg afbeelding toe</string>
     <string name="images_from_photos">Foto’s</string>
     <string name="images_from_files">Bestanden</string>
     <string name="images_save">Bewaar</string>
-    <string name="images_delete_menu">Verwijder afbeelding…</string>
     <string name="images_delete_title">Afbeelding verwijderen?</string>
     <string name="images_delete_message">“%1$s” wordt definitief verwijderd.</string>
     <string name="images_delete_action">Verwijder</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">Niet-gedefinieerde gebieden</string>
     <string name="images_cmd_filter_distort_ripple">Rimpeling</string>
     <string name="images_param_size">Grootte</string>
+    <string name="images_info_file_size">Bestandsgrootte</string>
     <string name="images_cmd_filter_distort_polar_coordinates">Poolcoördinaten</string>
     <string name="images_cmd_filter_other_high_pass">Hoogdoorlaat</string>
     <string name="images_cmd_filter_other_minimum">Minimum</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">Naar achteren</string>
     <string name="images_send_to_back">Naar achtergrond</string>
     <string name="images_preview">Voorvertoning</string>
-    <string name="images_history_menu">Geschiedenis…</string>
     <string name="images_history_title">Historie</string>
     <string name="images_history_accented_edges">Geaccentueerde randen</string>
     <string name="images_history_adaptive_wide_angle">Adaptieve groothoek</string>

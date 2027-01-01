@@ -110,5 +110,5 @@ internal fun ImagesPanelTabs(selection: ImagesPanelTab, onSelect: (ImagesPanelTa
 @Composable
 internal fun BoxScope.ImagesScrollFade(visible: Boolean) {
     if (visible) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
-        .background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surface))))
+        .background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainer))))
 }

@@ -62,7 +62,8 @@ import kotlin.math.roundToInt
 
 /**
  * An editor's tools or modes: the strip's [items] and, where they differ, the wide column's. [label] and [tag] are the
- * strip's own; [covered]: a sheet of the app's is over the strip, which steps aside under it and keeps its room.
+ * strip's own; [covered]: a sheet of the app's is over the strip, which steps aside under it and keeps its room. Back is
+ * that sheet's then, and leaves a panel under it open.
  */
 class StudioTools(
     val items: List<SenkoToolStripItem>,
@@ -156,7 +157,7 @@ fun StudioShell(
                         Zone(StudioZone.LeadingPane, leadingPane)
                         Zone(StudioZone.Inspector, inspector)
                     }
-                    if (inPlace != null) key("panel") { Zone(StudioZone.Panel) { FadeIn { StudioToolPanel(inPlace) } } }
+                    if (inPlace != null) key("panel") { Zone(StudioZone.Panel) { FadeIn { StudioToolPanel(inPlace, closesOnBack = !tools.covered) } } }
                     when (place) {
                         StudioToolsPlace.Strip -> if (StudioShellRules.showsStrip(form, typing) && tools.items.isNotEmpty()) Zone(StudioZone.Tools) {
                             FadeIn {
@@ -185,6 +186,8 @@ fun StudioShell(
                         if (place == StudioToolsPlace.Rail) VerticalDivider(thickness = SenkoBorder.regular, color = colors.outlineVariant)
                         else HorizontalDivider(thickness = SenkoBorder.regular, color = colors.outlineVariant)
                     }
+                    // The stage bar's and the inspector's surface runs on under the navigation bar.
+                    if (place == StudioToolsPlace.Column) Zone(StudioZone.Foot) { Box(Modifier.background(colors.surfaceContainer)) }
                     if (inspector != null && place == StudioToolsPlace.Column) Zone(StudioZone.InspectorLine) {
                         VerticalDivider(thickness = SenkoBorder.regular, color = colors.outlineVariant)
                     }
@@ -198,12 +201,12 @@ fun StudioShell(
                     for ((placeable, x, y) in zones.placed) placeable.placeRelative(x, y)
                 }
             }
-            over()
+            Box(Modifier.fillMaxSize().then(sides), content = over)
         }
     }
 }
 
-private enum class StudioZone { Notice, Stage, StageBar, Workspace, ContextBar, LeadingPane, Inspector, Panel, Tools, WorkspaceLine, InspectorLine }
+private enum class StudioZone { Notice, Stage, StageBar, Workspace, ContextBar, LeadingPane, Inspector, Panel, Tools, WorkspaceLine, Foot, InspectorLine }
 
 /** One slot as one part of the layout; an empty one has no size. */
 @Composable
@@ -323,6 +326,10 @@ private class StudioZones(private val zones: Map<StudioZone, Measurable>, privat
         val work = stageColumn(start, top, middle, clear, if (sizes.workspaceUnderInspector) middle + side else middle, sizes, stageBarAbove, px)
         val sideHeight = if (sizes.workspaceUnderInspector && work > 0) clear - work else clear
         fixed(StudioZone.Inspector, width - side, top, side, sideHeight)
+        // A stage with nothing under it keeps its own ground down to the edge.
+        val surfaced = work > 0 || (!stageBarAbove && StudioZone.StageBar in zones)
+        val footStart = if (surfaced) start else width - side
+        fixed(StudioZone.Foot, footStart, top + clear, width - footStart, rest - clear)
         val line = if (sizes.workspaceUnderInspector && work > 0) sideHeight else rest
         measure(StudioZone.InspectorLine, Constraints(minHeight = line.coerceAtLeast(0), maxHeight = line.coerceAtLeast(0)))?.let { put(it, width - side, top) }
     }

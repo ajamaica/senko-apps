@@ -10,9 +10,6 @@
     <string name="images_share">แชร์</string>
     <string name="images_save_to_files">บันทึกลงในไฟล์</string>
     <string name="images_share_image">แชร์รูปภาพ</string>
-    <string name="images_more">การดำเนินการกับรูปภาพ</string>
-    <string name="images_rename_title">เปลี่ยนชื่อรูปภาพ</string>
-    <string name="images_rename_field">ชื่อ</string>
     <string name="images_image_size_menu">ขนาดรูปภาพ…</string>
     <string name="images_image_size_title">ขนาดรูปภาพ</string>
     <string name="images_width">ความกว้าง</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">หมุน 180°</string>
     <string name="images_flip_horizontal">พลิกแนวนอน</string>
     <string name="images_flip_vertical">พลิกแนวตั้ง</string>
-    <string name="images_add_image">เพิ่มรูปภาพ</string>
     <string name="images_from_photos">รูปภาพ</string>
     <string name="images_from_files">ไฟล์</string>
     <string name="images_save">บันทึก</string>
-    <string name="images_delete_menu">ลบรูปภาพ…</string>
     <string name="images_delete_title">ลบรูปภาพนี้ไหม</string>
     <string name="images_delete_message">“%1$s” จะถูกลบอย่างถาวร</string>
     <string name="images_delete_action">ลบ</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">พื้นที่ที่ไม่ได้กำหนด</string>
     <string name="images_cmd_filter_distort_ripple">ริ้วคลื่น</string>
     <string name="images_param_size">ขนาด</string>
+    <string name="images_info_file_size">ขนาดไฟล์</string>
     <string name="images_cmd_filter_distort_polar_coordinates">พิกัดเชิงขั้ว</string>
     <string name="images_cmd_filter_other_high_pass">ไฮพาส</string>
     <string name="images_cmd_filter_other_minimum">ต่ำสุด</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">ส่งไปข้างหลัง</string>
     <string name="images_send_to_back">ส่งไปไว้ด้านหลัง</string>
     <string name="images_preview">ตัวอย่าง</string>
-    <string name="images_history_menu">ประวัติ…</string>
     <string name="images_history_title">ประวัติ</string>
     <string name="images_history_accented_edges">เน้นขอบ</string>
     <string name="images_history_adaptive_wide_angle">มุมกว้างแบบปรับอัตโนมัติ</string>

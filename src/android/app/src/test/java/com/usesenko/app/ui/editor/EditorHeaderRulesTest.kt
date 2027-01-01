@@ -13,7 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The shared editor header rules (Photos, Videos); twins of iOS `EditorHeaderRulesTests`. */
+/** The shared editor header rules (Videos); twins of iOS `EditorHeaderRulesTests`. */
 class EditorHeaderRulesTest {
     private val five = listOf(UNDO, REDO, ASK, SHARE, MORE)
     private val four = listOf(UNDO, REDO, SHARE, MORE)
@@ -24,13 +24,10 @@ class EditorHeaderRulesTest {
         return 2 * 12 + maxOf(58f, label + 48f) + 8 + shown * 48 + 2 * 4 <= width
     }
 
-    @Test fun redoMinWidthMatchesImages() {
+    @Test fun redoMinWidth() {
         assertEquals(328, EditorHeaderRules.redoMinWidthDp(5))
-        assertEquals(ImagesChrome.REDO_MIN_WIDTH_DP, EditorHeaderRules.redoMinWidthDp(5))
         assertEquals(280, EditorHeaderRules.redoMinWidthDp(4))
         assertEquals(4 * 48 + 2 * 4, EditorHeaderRules.trailingWidth(4))
-        // Photos' bar is the kit's at every width.
-        for (width in 200..1400) assertEquals("$width", EditorHeaderRules.items(five, width), ImagesChrome.headerItems(width))
     }
 
     @Test fun fourItemsFoldRedoBelow280() {
@@ -47,16 +44,13 @@ class EditorHeaderRulesTest {
     }
 
     @Test fun doneLabelRule() {
-        // English "Done" as ImagesHeaderRulesTest takes it.
         assertTrue(EditorHeaderRules.doneShowsLabel(411, ENGLISH_DONE_DP, 4))
-        // German "Fertig" on a 360dp phone: no room beside Photos' five items; the four-item bar is what the formula says.
+        // German "Fertig" on a 360dp phone: no room beside five items; the four-item bar is what the formula says.
         assertFalse(EditorHeaderRules.doneShowsLabel(360, GERMAN_DONE_DP, 5))
         assertEquals(formula(360, GERMAN_DONE_DP, 4), EditorHeaderRules.doneShowsLabel(360, GERMAN_DONE_DP, 4))
-        // Photos' rule is the kit's with five items.
         for (width in 200..1400) for (label in listOf(4f, ENGLISH_DONE_DP, GERMAN_DONE_DP, 56f, 120f)) {
             assertEquals("$width $label", formula(width, label, 5), EditorHeaderRules.doneShowsLabel(width, label, 5))
             assertEquals("$width $label", formula(width, label, 4), EditorHeaderRules.doneShowsLabel(width, label, 4))
-            assertEquals("$width $label", ImagesChrome.doneShowsLabel(width, label), EditorHeaderRules.doneShowsLabel(width, label, 5))
         }
     }
 

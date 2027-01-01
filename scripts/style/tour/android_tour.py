@@ -2344,15 +2344,15 @@ def sec_editor_panel(w):
     S("editor-file-preview", "populated", pg + "|demo=true", "Line 3#1", "wait:2",
       "is:d=Close|the chip opened no file preview", renav=True)
     # the shared EditorHistoryList (Images History, Videos History) and EditorColorRow's Custom colour dialog
-    S("editor-history", "populated", *IMG, *(("r=images.editor.more", "wait:1", "History…")
+    S("editor-history", "populated", *IMG, *(("r=images.editor.title", "wait:1", "r=images.menu.history")
                                              if w.d.device == "phone" else ("t=History", "wait:1", "is:r=images.panel.history")),
       "wait:1.5", "is:History|History opened no history list")
     S("editor-color-picker", "populated", *VID, *VIDEO_MEDIA[w.d.device], "Color clip", "wait:1.5",
       "is:r=videos.panel|the colour clip's form did not open", "~Custom…", "wait:1.5",
       "is:Hue|Custom… opened no colour dialog")  # the dialog is its own window, untagged
-    # SenkoMenuButton (was EditorMenuButton): Images' Add image and the Video tools' menus are built on it
-    S("editor-menu-button", "populated", *IMG, "r=images.editor.more", "wait:1", "Add Image", "wait:1",
-      "is:From Photos|Add Image opened no source menu")
+    # SenkoMenuButton (was EditorMenuButton): the Video tools' menus are built on it; Images' + Add opens the same menu
+    S("editor-menu-button", "populated", *IMG, "r=images.layers.add" if w.d.device == "tablet" else "r=images.bar.add", "wait:1",
+      "is:Empty layer|Add opened no menu")
 
 
 IMG = IMAGES + ("t=Untitled", "wait:3", "is:r=images.canvas.panel|the Untitled image did not open in the editor")
@@ -2378,9 +2378,9 @@ def sec_images(w):
     S("images-library", "error", f"lock:r:{SH}/Images", *IMAGES, "wait:2", renav=True)
     S("images-library-dialogs", "error", *IMAGES, f"lock:w:{SH}/Images", "d=More actions", "Rename", "wait:1",
       "field:0", "type:2", "esc", "Confirm Rename", "wait:2", renav=True)
-    # the header menus are popup windows, which carry no test tags (only the screen root sets testTagsAsResourceId)
-    MOREI = IMG + ("r=images.editor.more", "wait:1.5", "is:Rename…|⋯ opened no menu")
-    S("images-editor-menus", "populated", *MOREI)
+    MENU = ("r=images.editor.title", "wait:1.5", "is:r=images.project|the title opened no Project menu")
+    MENUI = IMG + MENU
+    S("images-editor-menus", "populated", *MENUI)
     if wide:  # the wide editor shows Layers inline beside the canvas: its blend menu and add menu are the sheet's parts
         S("images-layers", "populated", *IMG, "is:r=images.panel.layers")
         S("images-layers", "selected", *IMG, "r=images.panel.layers.blend", "wait:1",
@@ -2390,10 +2390,10 @@ def sec_images(w):
         S("images-layers", "selected", *IMG, "~Layer 1", "wait:1.5", "r=images.panel.layers.blend", "wait:1",
           "is:Multiply|the blend control opened no menu")
     S("images-history", "populated", *IMG, *(("t=History", "wait:1", "is:r=images.panel.history") if wide else
-                                              ("r=images.editor.more", "wait:1", "History…")),
+                                              ("r=images.editor.title", "wait:1", "r=images.menu.history")),
       "wait:1.5", "is:History")
-    S("images-size", "populated", *MOREI, "Image Size…", "wait:1.5", "is:Width")
-    S("images-size", "keyboard", *MOREI, "Image Size…", "wait:1.5", "field:0",
+    S("images-size", "populated", *MENUI, "r=images.menu.imageSize", "wait:1.5", "is:Width")
+    S("images-size", "keyboard", *MENUI, "r=images.menu.imageSize", "wait:1.5", "field:0",
       "wait:1")
     # the zoom percentage: a tap switches Fit / 100 %, a long-press opens More zoom levels
     S("images-zoom-menu", "populated", *IMG, "lp:r=images.canvas.tool.zoom", "wait:1",
@@ -2411,8 +2411,8 @@ def sec_images(w):
     if wide:
         S("images-color-picker", "populated", *IMG, "r=images.colors.fg", "wait:1.5",
           "is:t=Foreground color|the foreground well opened no colour sheet")  # a ModalBottomSheet window: its tags are not exposed
-    S("images-command-form", "populated", *MOREI, "t=Image", "wait:1", "r~images.command.", "wait:1.5",
-      "is:d=Apply|the first Image command opened no form")
+    S("images-command-form", "populated", *IMG, *(() if wide else ("swipe:0.9,0.94,0.1,0.94", "wait:1")), "r=images.tool.effects",
+      "wait:1.5", "r~images.command.", "wait:1.5", "is:d=Apply|the first effect opened no form")
     # an adjustment layer's Edit <kind> opens its parameters again in the seed sheet (ImagesAdjustmentControls)
     LAYERS = ("is:r=images.panel.layers",) if wide else ("~Layer 1", "wait:1.5")
     S("images-seed-sheet", "populated", *IMG, *LAYERS, "r=images.layers.add", "wait:1",
@@ -2420,14 +2420,13 @@ def sec_images(w):
       "wait:1.5", "~Edit ", "wait:1.5", "is:d=Apply|Edit opened no parameter sheet")
     S("images-library-dialogs", "populated", *IMAGES, "d=More actions", "Rename", "wait:1", "esc")
     S("images-library-dialogs", "keyboard", *IMAGES, "d=More actions", "Rename", "wait:1")
-    S("images-editor-dialogs", "populated", *MOREI, "Rename…", "wait:1", "esc")
-    S("images-editor-dialogs", "keyboard", *MOREI, "Rename…", "wait:1")
-    S("images-editor-dialogs", "error", *IMG, f"lock:w:{SH}/Images", "r=images.editor.more", "wait:1.5", "Rename…",
-      "wait:1", "field:0", "type:2", "esc", "t=Rename", "wait:2", renav=True)
+    S("images-editor-dialogs", "populated", *MENUI, "is:r=images.project.name")
+    S("images-editor-dialogs", "keyboard", *MENUI, "r=images.project.name", "wait:1")
+    S("images-editor-dialogs", "error", *IMG, f"lock:w:{SH}/Images", *MENU, "r=images.project.name", "wait:1", "type:2", "key:66",
+      "wait:2", "esc", "wait:1", renav=True)
     # Delete removes the file first and leaves the open image as it was when that throws (ImagesModel.deleteOpen):
     # with the folder write-locked the image stays and the editor shows the error
-    S("images-editor", "error", *IMG, f"lock:w:{SH}/Images", "r=images.editor.more", "wait:1.5", "Delete Image…",
-      "wait:1", "t=Delete", "wait:2", "is:r=images.canvas.panel|the editor closed after Delete", renav=True)
+    S("images-editor", "error", *IMG, f"lock:w:{SH}/Images", *MENU, "r=images.project.delete", "wait:1", "t=Delete", "wait:2", "is:r=images.canvas.panel|the editor closed after Delete", renav=True)
 
 
 def sec_videos(w):

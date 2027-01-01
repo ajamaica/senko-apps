@@ -1,19 +1,18 @@
 package com.usesenko.app.images.ui
 
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.usesenko.app.ui.theme.rememberSenkoRowsMove
 import com.usesenko.app.ui.theme.senkoItemMotion
 import com.usesenko.app.ui.components.SenkoNavigationBar
-import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoBorder
-import com.usesenko.app.ui.components.SenkoIconButton
-import com.usesenko.app.ui.components.SenkoChoiceRow
-import com.usesenko.app.ui.components.SenkoStackedToolButton
-import com.usesenko.app.ui.components.SenkoAskButton
 import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoDialog
 import com.usesenko.app.ui.components.SenkoField
@@ -51,18 +50,11 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.focus.focusTarget
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.graphics.Color
 import org.json.JSONObject
-import org.json.JSONArray
-import com.usesenko.app.images.canRedoNow
-import com.usesenko.app.images.canUndoNow
 import com.usesenko.app.images.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,7 +63,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -93,30 +84,18 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import com.usesenko.app.ui.shell.holdsPlace
 import com.usesenko.app.ui.editor.panel.EditorChatPanelPlacement
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowRight
-import androidx.compose.material.icons.automirrored.outlined.RotateLeft
-import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import com.usesenko.app.R
-import com.usesenko.app.ui.components.SenkoBanner
-import com.usesenko.app.ui.components.SenkoBannerAction
-import com.usesenko.app.ui.editor.EditorHeaderCapsule
 import com.usesenko.app.ui.editor.EditorBoxGuide
 import com.usesenko.app.ui.editor.EditorBoxHandle
 import com.usesenko.app.ui.editor.EditorTransformBox
@@ -130,10 +109,7 @@ import com.usesenko.app.ui.components.SenkoSectionLabel
 import com.usesenko.app.ui.components.SenkoSheetHeader
 import com.usesenko.app.ui.direction.physicalPosition
 import com.usesenko.app.ui.direction.leftToRight
-import com.usesenko.app.ui.editor.panel.askSenkoWorking
-import com.usesenko.app.ui.editor.panel.askSenkoWorkingState
 import com.usesenko.app.ui.components.SenkoMenuItem
-import com.usesenko.app.ui.components.SenkoMenuTrailing
 import com.usesenko.app.ui.components.SenkoMenuTone
 
 /** Images: the library and, over it, the open image. With [singleImage] (ImagesActivity) only the image: closing it is [onClose]. */
@@ -215,44 +191,50 @@ fun ImagesScreen(model: ImagesModel, hinges: List<ImagesLayout.Rect>, folds: Lis
     }
     // Test tags are resource ids too (UI Automator, screenshot tours), as Sheets has them.
     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.surface) {
-        // Insets and hinge bounds share Activity-window coordinates. All controls, including errors
-        // and inspectors, stay inside the chosen safe pane; folding never replaces the ViewModel.
+        // Hinges and insets are in window coordinates. The library stays inside the system bars; the open image's shell runs
+        // on under them, each of its edges keeping clear of the inset it reaches. Folding never replaces the ViewModel.
         // While Ask Senko's panel is open only the panel avoids the keyboard (Sheets' rule; iOS: the editor ignores the
         // keyboard while the panel is open): its field raising the keyboard would shrink the panel's container, and a sheet
         // that short would take the short-window rule (one-row header, a short half) only while typing.
-        val askShown = state.project != null && model.askOpen
-        BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding().then(if (askShown) Modifier else Modifier.imePadding())) {
+        val editing = state.project != null
+        val askShown = editing && model.askOpen
+        // Keyed: dropping the library's inset padding from a box that stays leaves the editor measured inside the bars.
+        key(editing) { BoxWithConstraints(Modifier.fillMaxSize().then(if (editing) Modifier else Modifier.systemBarsPadding().displayCutoutPadding())
+            .then(if (askShown) Modifier else Modifier.imePadding())) {
             val density = LocalDensity.current
+            val direction = LocalLayoutDirection.current
+            val rtl = direction.startsOnRight
             var origin by remember { mutableStateOf(Offset.Zero) }
             val width = with(density) { maxWidth.roundToPx() }
             val height = with(density) { maxHeight.roundToPx() }
             val bounds = ImagesLayout.Rect(origin.x.roundToInt(), origin.y.roundToInt(), origin.x.roundToInt() + width, origin.y.roundToInt() + height)
-            // The layout rule sees the soft keyboard's share of the height added back, so typing never flips the layout. With
-            // the panel open the area isn't IME-padded, so there is nothing to add back.
+            val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+            val safe = ImagesLayout.Rect(bars.getLeft(density, direction), bars.getTop(density), bars.getRight(density, direction), bars.getBottom(density))
+            // With the panel open the area isn't IME-padded, so there is nothing to add back.
             val imePx = if (askShown) 0 else WindowInsets.ime.getBottom(density)
-            val navigationPx = WindowInsets.navigationBars.getBottom(density)
             val largeFont = ImagesEditorLayout.largeFont(density.fontScale)
             // Tabletop (the editor only): a half-open fold across the window splits the whole area at its crease, so the
             // area is not cut to one side of that fold as safePane would. Derived from the fold state (it changes only with
-            // the window's layout info) and the area; anything else keeps the safe pane.
+            // the window's layout info) and the area with the keyboard's share added back; anything else keeps the safe pane.
             val anyWindow = ImagesEditorLayout.tabletopAnyWindow
-            val tabletopCrease = remember(state.project != null, folds, bounds, height + (imePx - navigationPx).coerceAtLeast(0), density.density, anyWindow, largeFont) {
-                val layoutPx = height + (imePx - navigationPx).coerceAtLeast(0)
-                ImagesEditorLayout.crease(folds, bounds, layoutPx, density.density, anyWindow)?.takeIf { crease ->
-                    state.project != null && ImagesEditorLayout.mode(width / density.density, layoutPx / density.density, largeFont, crease) == ImagesLayoutMode.TABLETOP
+            val areaPx = height + imePx
+            val tabletopCrease = remember(editing, folds, bounds, areaPx, safe, density.density, anyWindow, largeFont) {
+                ImagesEditorLayout.crease(folds, bounds, areaPx, density.density, anyWindow)?.takeIf { crease ->
+                    editing && ImagesEditorLayout.mode(width / density.density, (areaPx - safe.top - safe.bottom) / density.density, largeFont,
+                        crease - safe.top / density.density) == ImagesLayoutMode.TABLETOP
                 }
             }
             // Ask Senko's panel (phase 4) takes the shared placement: beyond a vertical hinge it takes the pane the editor
             // leaves (the editor keeps the reading-start pane, open or not, so the canvas never moves); a tablet-sized
             // window gets the side column, with the editor moved over; a phone the sheet over the editor, below its bar.
             // Tabletop uses the shared placement too (the plan's decision: it has no horizontal-hinge input).
-            val rtl = LocalLayoutDirection.current.startsOnRight
             val configuration = LocalConfiguration.current
             val verticalHinge = if (tabletopCrease != null || state.project == null) null
                 else ImagesLayout.verticalHinge(bounds, hinges)?.let { it.left until it.right }
             val askPlacement = EditorChatPanelPlacement.resolve(configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(),
                 verticalHinge, LocalView.current.rootView.width, rtl)
-            val askSidePx = (askPlacement as? EditorChatPanelPlacement.Side)?.takeIf { askShown }?.let { with(density) { it.widthDp.dp.roundToPx() } } ?: 0
+            val askSidePx = (askPlacement as? EditorChatPanelPlacement.Side)?.takeIf { askShown }
+                ?.let { with(density) { it.widthDp.dp.roundToPx() } + if (rtl) safe.left else safe.right } ?: 0
             val editorPane = if (tabletopCrease != null) bounds else if (state.project == null) ImagesLayout.safePane(bounds, hinges)
                 else ImagesLayout.editorPane(bounds, hinges, rtl)
             // The side column's room comes off the editor's trailing edge (the right in LTR): the layout fits what is left.
@@ -260,11 +242,9 @@ fun ImagesScreen(model: ImagesModel, hinges: List<ImagesLayout.Rect>, folds: Lis
                 else editorPane.copy(right = maxOf(editorPane.left, editorPane.right - askSidePx))
             Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
                 // The pane is a physical window rect (hinges); offset would mirror it in RTL.
-                Column(Modifier.physicalPosition { IntOffset(pane.left - bounds.left, pane.top - bounds.top) }
-                    .size(with(density) { pane.width.toDp() }, with(density) { pane.height.toDp() }).testTag("images.editor.area")
-                    // The list lines up with Videos, Terminal and Office (16dp cards, 20dp title); the editor keeps its 12dp margin.
-                    .then(if (state.project == null) Modifier else Modifier.padding(horizontal = 12.dp))) {
-                    if (state.project == null) {
+                Box(Modifier.physicalPosition { IntOffset(pane.left - bounds.left, pane.top - bounds.top) }
+                    .size(with(density) { pane.width.toDp() }, with(density) { pane.height.toDp() }).testTag("images.editor.area")) {
+                    if (!editing) Column(Modifier.fillMaxSize()) {
                         // Office's bar: the X on the left, one + menu on the right, then the large title.
                         SenkoNavigationBar(
                             title = { if (!singleImage) Text(stringResource(R.string.home_images_title)) },
@@ -297,40 +277,41 @@ fun ImagesScreen(model: ImagesModel, hinges: List<ImagesLayout.Rect>, folds: Lis
                             }
                         }
                         switcher?.invoke()
-                    }
-                    if (state.busy) SenkoProgressBar(Modifier.fillMaxWidth())
-                    state.error?.let { error ->
-                        Column(Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState())
-                            .then(if (state.project == null) Modifier.padding(horizontal = 16.dp) else Modifier)) {
-                            Text(error, color = MaterialTheme.colorScheme.error)
-                            SenkoActionButton(stringResource(R.string.images_dismiss), Icons.Outlined.Close, { model.error(null) }, SenkoActionKind.Secondary,
-                                SenkoActionSize.Compact, modifier = Modifier.testTag("images.error.dismiss"))
-                        }
-                    }
-                    if (state.project == null) { if (!singleImage) Library(state, model, creatingImage, { creatingImage = it }) { photos -> chooseImage(false, photos) } }
-                    else {
-                        // The layout is a pure function of the pane (ImagesEditorLayout); the soft keyboard's share of the
-                        // height is added back, so typing never flips wide to compact.
-                        val widthDp = with(density) { pane.width.toDp() }.value
-                        val heightDp = with(density) { pane.height.toDp() }.value
-                        val imeDp = with(density) { imePx.toDp() }.value
-                        val navigationDp = with(density) { navigationPx.toDp() }.value
-                        val mode = if (tabletopCrease != null) ImagesLayoutMode.TABLETOP
-                            else ImagesEditorLayout.mode(widthDp, ImagesEditorLayout.layoutHeight(heightDp, imeDp, navigationDp), largeFont, crease = null,
-                                wideMinWidth = ImagesEditorLayout.wideMinWidth)
-                        // Tabletop's flat half: below the crease; with the soft keyboard up the strip steps aside and the
-                        // panel keeps room above the keyboard (a hardware keyboard has no IME inset: the strip stays).
-                        val split = tabletopCrease?.let { ImagesEditorLayout.tabletopSplit(heightDp, it, keyboard = imeDp > navigationDp + 1f) }
-                        Editor(state, model, mode, widthDp.toInt(), heightDp.toInt(), split,
+                        if (state.busy) SenkoProgressBar(Modifier.fillMaxWidth())
+                        state.error?.let { error -> ImagesErrorNotice(error, Modifier.padding(horizontal = SenkoSpace.s16)) { model.error(null) } }
+                        if (!singleImage) Library(state, model, creatingImage, { creatingImage = it }) { photos -> chooseImage(false, photos) }
+                    } else {
+                        // What the pane reaches of the window's insets: none at an edge that a hinge or Ask Senko's column makes.
+                        val window = LocalWindowInfo.current.containerSize
+                        val left = (safe.left - pane.left).coerceAtLeast(0)
+                        val top = (safe.top - pane.top).coerceAtLeast(0)
+                        val right = (safe.right - (window.width - pane.right)).coerceAtLeast(0)
+                        val bottom = (safe.bottom - (window.height - pane.bottom)).coerceAtLeast(0)
+                        val px = { value: Int -> value / density.density }
+                        val layout = ImagesShellLayout(width = px(pane.width - left - right), height = px(pane.height), top = px(top), bottom = px(bottom),
+                            keyboard = px((imePx - safe.bottom).coerceAtLeast(0)), keyboardUp = px(imePx - safe.bottom) > 1f, crease = tabletopCrease,
+                            largeFont = largeFont, wideMinWidth = ImagesEditorLayout.wideMinWidth)
+                        ImagesEditor(state, model, layout, PaddingValues.Absolute(px(left).dp, px(top).dp, px(right).dp, px(bottom).dp),
                             askSheet = askShown && askPlacement == EditorChatPanelPlacement.Sheet) { photos -> chooseImage(true, photos) }
                     }
                 }
-                // Beside the editor or beyond the hinge: over the whole window area (the sheet hangs in the editor, below).
-                if (askShown && askPlacement != EditorChatPanelPlacement.Sheet) ImagesAskPanelView(model, verticalHinge)
+                // Beside the editor or beyond the hinge: over the whole window area (the sheet hangs in the editor's shell).
+                if (askShown && askPlacement != EditorChatPanelPlacement.Sheet) Box(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding()) {
+                    ImagesAskPanelView(model, verticalHinge)
+                }
             }
-        }
+        } }
     }
 }
+
+/** An error, over the library's list or under the editor's bar; a long one scrolls. */
+@Composable
+internal fun ImagesErrorNotice(error: String, modifier: Modifier = Modifier, dismiss: () -> Unit) =
+    Column(modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState())) {
+        Text(error, color = MaterialTheme.colorScheme.error)
+        SenkoActionButton(stringResource(R.string.images_dismiss), Icons.Outlined.Close, dismiss, SenkoActionKind.Secondary,
+            SenkoActionSize.Compact, modifier = Modifier.testTag("images.error.dismiss"))
+    }
 
 @Composable
 // style: exception (Style composition: composes SenkoMenu and its rows around the caller's trigger; draws no control look of its own)
@@ -481,252 +462,6 @@ private fun Library(state: ImagesState, model: ImagesModel, creating: Boolean, s
     }
 }
 
-@Composable
-private fun ColumnScope.Editor(state: ImagesState, model: ImagesModel, mode: ImagesLayoutMode, widthDp: Int, heightDp: Int, split: ImagesTabletopSplit?,
-                               askSheet: Boolean, onAddImage: (Boolean) -> Unit) {
-    val wide = mode == ImagesLayoutMode.WIDE
-    // Move's Position & size lives here, above the layouts, so it stays open (with its typed values) across rotation,
-    // folding and the switch between the compact bar and the wide panel.
-    var positioning by rememberSaveable(stateSaver = ImagesMovePositionRequest.Saver) { mutableStateOf<ImagesMovePositionRequest?>(null) }
-    val position = { positioning = ImagesMovePositionRequest.of(model.state.value) }
-    positioning?.let { request -> ImagesMovePositionDialog(state, model, request) { positioning = null } }
-    LaunchedEffect(state.inspector) { if (state.inspector != ImagesTools.Inspector.MOVE) positioning = null }
-    // So do the image's Rename (the title is in the bar on wide, in its own row on the phone), the colour sheet and the tab.
-    var renamingImage by rememberSaveable { mutableStateOf(false) }
-    // Photos' rename: the kit's dialog with Photos' heading, field label and tags.
-    // A name field (at most the header's title limit, counted by grapheme); Rename is off until the name is valid.
-    if (renamingImage) {
-        var name by rememberSaveable { mutableStateOf(state.project?.title.orEmpty()) }
-        val valid = ImagesChrome.validTitle(name)
-        SenkoDialog(
-            title = stringResource(R.string.images_rename_title),
-            text = null,
-            actions = listOf(
-                SenkoDialogAction(stringResource(R.string.editor_cancel), Icons.Outlined.Close, onClick = { renamingImage = false }),
-                SenkoDialogAction(stringResource(R.string.editor_rename), Icons.Outlined.Check, SenkoActionKind.Primary,
-                    enabled = valid != null && !state.busy, tag = "images.rename.confirm") { valid?.let { model.rename(it); renamingImage = false } },
-            ),
-            onDismiss = { renamingImage = false },
-        ) {
-            SenkoField(stringResource(R.string.images_rename_field), name,
-                { name = com.usesenko.app.ui.editor.EditorHeaderRules.cut(it, com.usesenko.app.ui.editor.EditorHeaderRules.TITLE_LIMIT) },
-                testTag = "images.rename.field")
-        }
-    }
-    var colorSlot by rememberSaveable { mutableStateOf<ImagesColorSlot?>(null) }
-    colorSlot?.let { slot -> ImagesColorSheet(model, slot) { colorSlot = null } }
-    var tab by rememberSaveable { mutableStateOf(ImagesPanelTab.PROPERTIES) }
-    // Image Size (⋯ and the no-tool Properties' row) with the size and revision it opened on; an open one survives rotation.
-    var sizing by rememberSaveable(stateSaver = ImageSizeRequest.Saver) { mutableStateOf<ImageSizeRequest?>(null) }
-    val imageSize = { model.state.value.let { now -> now.preview?.let { sizing = ImageSizeRequest(it.width, it.height, now.identity) } }; Unit }
-    sizing?.let { request ->
-        ImageSizeDialog(request, state.busy, onDismiss = { sizing = null }) { w, h -> model.resize(w, h, request.identity); sizing = null }
-    }
-    // A layer rename in progress moves between the two layouts' Layers panels; it commits when the panel really goes away.
-    val layersShown = ImagesEditorLayout.layersShown(mode, state.inspector)
-    LaunchedEffect(layersShown) { if (!layersShown) model.commitLayerRename() }
-    // The hardware keyboard (P3 Task 11, ImagesKeys) reaches the editor through a focus target at its root (Slides' rule): it
-    // takes the focus when the editor opens, when something that held the keys goes away, and on a canvas touch. While a text
-    // field in the window has the focus (the view is the input method's editor) or a layer rename is open, every key is the
-    // field's. The canvas keeps the focus while Move's transform, Crop's frame or the eyedropper is open (its Return and Esc).
-    val keys = remember { FocusRequester() }
-    var ownsKeys by remember { mutableStateOf(false) }
-    val view = LocalView.current
-    val canvasKeys = model.sampling != null || (state.inspector == ImagesTools.Inspector.MOVE && state.pending != null) ||
-        (state.inspector == ImagesTools.Inspector.CROP && state.crop != null)
-    // While Ask Senko's panel is open the editor doesn't take the keys back on its own: its field may have them (ImagesKeys
-    // also treats a focused field as typing). A canvas touch still takes them.
-    val holding = canvasKeys || model.layerRename.current != null || model.textEditing || positioning != null || renamingImage ||
-        colorSlot != null || model.commandFormOpen || model.askOpen
-    // A canvas touch leaves a field that has the keys alone (iOS: a text input on screen keeps them).
-    val reclaim = { if (!canvasKeys && !view.onCheckIsTextEditor()) runCatching { keys.requestFocus() } }
-    LaunchedEffect(state.project?.id, holding, state.inspector) { if (!holding) runCatching { keys.requestFocus() } }
-    Column(Modifier.weight(1f).fillMaxWidth().onKeyEvent { event ->
-        event.type == KeyEventType.KeyDown && ImagesKeys.handle(event.nativeKeyEvent, model, mode,
-            ownsFocus = ownsKeys, typing = !ownsKeys && view.onCheckIsTextEditor()) != ImagesKeys.Outcome.Pass
-    }.focusRequester(keys).onFocusChanged { ownsKeys = it.isFocused }.focusTarget().testTag("images.editor.keys")) {
-        EditorBar(state, model, widthDp, wide, { renamingImage = true }, onAddImage, imageSize)
-        if (!wide) EditorTitleRow(state) { renamingImage = true }
-        EditorBanners(state, model)
-        state.exportWarnings.forEach { warning -> Text(warning, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        // Ask Senko's sheet (phone windows) over the tool strip and panel: the strip under it steps aside, keeping its room,
-        // so the canvas doesn't resize (Slides' S4 #16). Its chat lives on the model, so a layout switch keeps it.
-        val askCovers = !wide && askSheet
-        // One Row in both layouts, the canvas in the same place in it: a switch keeps the canvas (its zoom, pan and any
-        // stroke in flight) rather than building a new one.
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-        Row(Modifier.fillMaxSize()) {
-            if (wide) Column(Modifier.width(ImagesEditorLayout.TOOL_COLUMN.dp).fillMaxHeight().testTag("images.tools")) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Tools(state, model, compact = false)
-                }
-                ImagesColorPair(model) { colorSlot = it }
-            }
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                // The canvas and the bar under it are one rounded panel, a hairline between them.
-                val panel = RoundedCornerShape(SenkoRadius.md)
-                Column(Modifier.weight(1f).fillMaxWidth().padding(start = if (wide) 4.dp else 0.dp, top = 4.dp, bottom = 8.dp).clip(panel)
-                    .testTag("images.canvas.panel")) {
-                    ImageCanvas(state, model, Modifier.weight(1f).fillMaxWidth(), onAddImage, onTouch = reclaim)
-                    // A phone with Layers open: the bar steps aside (the panel has its own +), the canvas takes its room.
-                    if (ImagesCanvasBarRules.shows(mode, state.inspector)) {
-                        HorizontalDivider()
-                        ImagesCanvasBar(state, model, wide, onAddImage)
-                    }
-                }
-                // The phone's panel, or on tabletop the flat half (below the crease, a hairline at it): the same slot, so a
-                // posture change keeps the panel, its scroll and a rename being typed in it.
-                if (!wide) Column(Modifier.fillMaxWidth().then(if (split == null) Modifier
-                    else Modifier.height(split.flatDp.dp).background(MaterialTheme.colorScheme.surface).testTag("images.tabletop.flat"))) {
-                    CompactPanel(state, model, heightDp, position, onAddImage, imageSize, split, stripShown = !askCovers)
-                }
-            }
-            if (wide) WidePanel(state, model, mode, heightDp, tab, { tab = it }, position, onAddImage, imageSize)
-        }
-        // The phone's sheet, hung from the bottom of the editor below its bar (the bar's Done and Undo stay reachable).
-        if (askSheet) ImagesAskPanelView(model, verticalHinge = null)
-        }
-    }
-}
-
-/** The phone's panel under the canvas (Move's and Crop's bars, or the open tool's inspector), then the tool strip. */
-@Composable
-private fun ColumnScope.CompactPanel(state: ImagesState, model: ImagesModel, heightDp: Int, position: () -> Unit, onAddImage: (Boolean) -> Unit,
-                                     onImageSize: () -> Unit, split: ImagesTabletopSplit? = null, stripShown: Boolean = true) {
-    val tabletop = split != null
-    val density = LocalDensity.current
-    // The tool strip as laid out (hairline included), for the Layers panel's cap; an estimate until it is measured.
-    var stripDp by remember { mutableFloatStateOf(ImagesEditorLayout.PHONE_STRIP) }
-    val panel = state.inspector != ImagesTools.Inspector.NONE && state.inspector != ImagesTools.Inspector.MOVE && state.inspector != ImagesTools.Inspector.CROP
-    // Tabletop: a hairline at the crease; with no tool open the flat half's room above the strip holds Properties' no-tool
-    // pane (Add and Image), scrolling and fading at the bottom when it doesn't fit.
-    if (tabletop) {
-        HorizontalDivider()
-        if (!panel) Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (ImagesNoToolPane.shows(ImagesLayoutMode.TABLETOP, state.inspector)) {
-                val scroll = rememberScrollState()
-                ImagesNoToolPane(state, model, onAddImage, onImageSize,
-                    Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp))
-                ImagesScrollFade(scroll.canScrollForward)
-            }
-        }
-    }
-    // Move keeps the canvas: its context bar stands in for the panel.
-    if (state.inspector == ImagesTools.Inspector.MOVE) { HorizontalDivider(); ImagesMoveBar(state, model, compact = true, onPosition = position) }
-    else if (state.inspector == ImagesTools.Inspector.CROP) { HorizontalDivider(); ImagesCropBar(state, model, compact = true) }
-    else if (state.inspector != ImagesTools.Inspector.NONE) {
-        // The header (and its close button) stays put above the controls, which scroll under it (spec §4.4).
-        // The scrolling part is tall enough for a control row and a full slider, and ends in a margin so its
-        // last control never sits cut against the tool strip.
-        val inspectorScroll = key(state.inspector) { rememberScrollState() }
-        // Layers: P3's wide arrangement (Blend + Opacity, the rows in their own scroller, the icon toolbar), header
-        // included at most 45% of the editor yet three rows in view while the canvas keeps 30%; the layer's extras scroll
-        // in under it. Others: 232dp.
-        val layers = state.inspector == ImagesTools.Inspector.LAYERS
-        val cap = if (layers) (ImagesEditorLayout.phoneLayersMaxHeight(heightDp.toFloat(), stripDp) - 48f).coerceAtLeast(48f).dp else 232.dp
-        // Always a bound: the rows scroll inside the inspector's scroll. On tabletop, what the flat half leaves over the
-        // strip (none while it steps aside for typing).
-        val rowsMax = (if (split != null) maxOf(ImagesEditorLayout.LAYER_ROW * 3,
-                split.flatDp - ImagesEditorLayout.PHONE_LAYERS_CHROME - (if (split.strip) stripDp else 0f))
-            else ImagesEditorLayout.phoneLayersRowsMaxHeight(heightDp.toFloat(), stripDp)).dp
-        // Tabletop's Adjust: the flat half's room under the header, over the strip (its looks row joins the dials when it fits).
-        val adjustRoom = split?.let { it.flatDp - 48f - (if (it.strip) stripDp else 0f) - 24f } ?: Float.POSITIVE_INFINITY
-        Column(Modifier.fillMaxWidth().then(if (tabletop) Modifier.weight(1f) else Modifier)) {
-        InspectorHeader(state, state.inspector, model, wide = false, tabletop = tabletop, available = adjustRoom)
-        // On tabletop the panel takes the flat half above the strip.
-        Box(Modifier.fillMaxWidth().then(if (tabletop) Modifier.weight(1f) else Modifier)) {
-            Column(Modifier.fillMaxWidth().then(if (tabletop) Modifier.fillMaxHeight() else Modifier.heightIn(max = cap))
-                .verticalScroll(inspectorScroll).padding(bottom = 12.dp).testTag("images.inspector")) { Inspector(state, model, state.inspector, position, onAddImage, onImageSize, rowsMax, wide = false, tabletop = tabletop, available = adjustRoom) }
-            // More below: the last visible control fades out rather than ending in a hard cut.
-            if (inspectorScroll.canScrollForward) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surface))))
-        }
-        }
-    }
-    // Typing on tabletop with the soft keyboard up: the strip steps aside so the field stays above the keyboard. Its scroll
-    // position is kept for when it comes back.
-    val strip = rememberScrollState()
-    if (split?.strip != false) {
-        HorizontalDivider()
-        // Under Ask Senko's card the strip steps aside but keeps its room, so the canvas doesn't resize (Slides' S4 #16).
-        Row(Modifier.fillMaxWidth().onSizeChanged { stripDp = it.height / density.density + 1f }.holdsPlace(stripShown).background(MaterialTheme.colorScheme.surface).horizontalScroll(strip)
-            .padding(vertical = 4.dp).testTag("images.tools.strip")) { Tools(state, model, compact = true) }
-    }
-}
-
-/**
- * The wide layout's right panel (mockup 5), 300dp: Properties | History over the Layers panel, which is always open. The
- * Layers part is as tall as its content up to 40% of the editor (at least 200dp); Properties gets the rest. Both scroll
- * and fade at the bottom when there is more. iOS twin: the wide body's panel in ImagesEditorView.
- */
-@Composable
-private fun WidePanel(state: ImagesState, model: ImagesModel, mode: ImagesLayoutMode, heightDp: Int, tab: ImagesPanelTab, onTab: (ImagesPanelTab) -> Unit,
-                      position: () -> Unit, onAddImage: (Boolean) -> Unit, onImageSize: () -> Unit) {
-    BoxWithConstraints(Modifier.width(300.dp).fillMaxHeight().padding(start = 12.dp)) {
-    val panelHeight = maxHeight
-    Column(Modifier.fillMaxSize().testTag("images.panel")) {
-        ImagesPanelTabs(tab, onTab)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (tab) {
-                ImagesPanelTab.PROPERTIES -> {
-                    // Layers chosen on the phone shows no tool here: the panel below is Layers (the choice is kept).
-                    val tool = ImagesEditorLayout.properties(mode, state.inspector)
-                    val scroll = key(tool) { rememberScrollState() }
-                    Column(Modifier.fillMaxSize()) {
-                        InspectorHeader(state, tool, model, wide = true)
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
-                            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 16.dp).testTag("images.inspector")) {
-                                Inspector(state, model, tool, position, onAddImage, onImageSize, wide = true)
-                                // The selected layer's extras (adjustment settings, mask view, Smart Object) are its properties,
-                                // under their own header.
-                                if (state.activeLayer() != null) Text(stringResource(R.string.images_param_layer),
-                                    Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                LayerProperties(state, model)
-                            }
-                            ImagesScrollFade(scroll.canScrollForward)
-                        }
-                    }
-                }
-                ImagesPanelTab.HISTORY -> Box(Modifier.fillMaxSize().padding(top = 8.dp).testTag("images.panel.history")) { ImagesHistoryPanel(state, model, Modifier.fillMaxSize()) }
-            }
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(toolIcon("layers"), null, Modifier.size(SenkoIconSize.control), tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(SenkoSpace.s8))
-            Text(stringResource(R.string.images_tool_layers), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-        }
-        // Blend and Opacity, the rows (at least three when there are), the icon toolbar: about half the panel at most.
-        ImagesLayersPanel(state, model, onAddImage,
-            modifier = Modifier.heightIn(max = maxOf(panelHeight * 0.5f - 48.dp, 48.dp + LAYER_ROW_HEIGHT * 3 + 80.dp)).padding(bottom = 8.dp))
-    }
-    }
-}
-
-@Composable
-private fun Tools(state: ImagesState, model: ImagesModel, compact: Boolean) {
-    // The phone strip leaves out the wide-only tools (Erase: Brush has its own erase mode there).
-    ImagesTools.visible(compact).forEach { tool ->
-        // Brush and Erase share the Paint panel: only the one in use is chosen (wide layouts show both).
-        val selected = ImagesTools.selected(tool, state.inspector, model.erasing, compact)
-        // The phone strip's tiles are at least 64 × 56, each label on one line: at a large text size the strip scrolls
-        // rather than squeeze its tools. The wide column's tiles are 52 wide and at least 52 tall: a long translation
-        // (Verschieben, Zuschneiden) takes the tile's second line, and a larger text size grows the tile, never clips it.
-        val tile = ImagesEditorLayout.TOOL_TILE.dp
-        val label = stringResource(tool.labelRes)
-        SenkoStackedToolButton(toolIcon(tool.id), label, label, enabled = !state.busy,
-            modifier = (if (compact) Modifier.heightIn(min = 56.dp).widthIn(min = 64.dp) else Modifier.padding(vertical = SenkoSpace.s2).width(tile).heightIn(min = tile))
-                .testTag("images.tool.${tool.id}"),
-            // Unchosen tools in `secondary` (onSurfaceVariant), as before; the chosen one ember.
-            tint = MaterialTheme.colorScheme.onSurfaceVariant, selected = selected, singleLine = compact,
-            sidePadding = if (compact) SenkoSpace.s8 else SenkoSpace.s2) {
-            val pick = ImagesTools.press(tool, state.inspector, model.erasing, compact)
-            model.erasing = pick.erasing
-            if (pick.inspector != state.inspector) model.inspector(pick.inspector)
-        }
-    }
-}
-
 /** The glyph for a layer row, from what the layer data exposes. */
 internal fun layerKindIcon(layer: JSONObject): ImageVector {
     val kind = layer.optString("kind").lowercase()
@@ -773,196 +508,6 @@ fun toolIcon(id: String): ImageVector = when (toolIconName(id)) {
     else -> Icons.Outlined.Image
 }
 
-/**
- * Ask Senko in the header: the Senko mark on phones (a 48dp button), a pill with its name on wide windows. It opens the panel
- * with the selection on its chip when there is one (P4 ruling; Slides' bar opens it empty). Tag `images.ask`.
- */
-@Composable
-// style: exception (Style composition: composes SenkoAskButton with Photos' tag, selection and working state; draws no control look of its own)
-private fun AskButton(model: ImagesModel, wide: Boolean) {
-    val label = stringResource(R.string.deck_ask)
-    // The panel minimized while Senko works: a ring turns around the mark.
-    val working = askSenkoWorking(model.askPanel)
-    SenkoAskButton(label, { model.openAsk(withSelection = true) },
-        Modifier.testTag("images.ask").semantics { selected = model.askOpen }.askSenkoWorkingState(working),
-        label = if (wide) label else null, working = working, promoted = wide)
-}
-
-/**
- * Office's editor bar: Done on the left; Undo, Redo, Ask Senko, Share and one actions menu on the right, 48dp buttons side by
- * side in one capsule (the kit's EditorHeaderCapsule), as on iOS (ImagesChrome's header rule: narrower than REDO_MIN_WIDTH_DP Redo moves into ⋯; Done keeps its label only
- * where it fits, else its checkmark described "Done").
- */
-@Composable
-private fun EditorBar(state: ImagesState, model: ImagesModel, widthDp: Int, wide: Boolean, onRename: () -> Unit, onAddImage: (Boolean) -> Unit,
-                      onImageSize: () -> Unit) {
-    val items = ImagesChrome.headerItems(widthDp)
-    var menu by remember { mutableStateOf(false) }
-    var imageMenu by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(false) }
-    var formatMenu by remember { mutableStateOf(false) }
-    var actionMenu by remember { mutableStateOf(false) }
-    var format by remember { mutableStateOf("png") }
-    // Open dialogs survive rotation and folding (the Activity is recreated on a configuration change). Image Size's lives in
-    // the editor (Properties opens it too).
-    var deleting by rememberSaveable { mutableStateOf(false) }
-    var history by rememberSaveable { mutableStateOf(false) }
-    val title = state.project?.title.orEmpty()
-
-    @Composable fun shareMenus() {
-        SenkoMenu(formatMenu, { formatMenu = false }) {
-            ImagesChrome.shareFormats.forEach { extension ->
-                SenkoMenuItem(
-                    extension.uppercase(),
-                    onClick = { formatMenu = false; format = extension; actionMenu = true },
-                    modifier = Modifier.testTag("images.share.$extension"),
-                    icon = Icons.Outlined.Image,
-                )
-            }
-        }
-        SenkoMenu(actionMenu, { actionMenu = false }) {
-            SenkoMenuItem(
-                stringResource(R.string.images_share),
-                onClick = { actionMenu = false; model.export(ImagesExportKind.SHARE, format) },
-                modifier = Modifier.testTag("images.share.send"),
-                icon = Icons.Outlined.IosShare,
-                enabled = !state.busy,
-            )
-            SenkoMenuItem(
-                stringResource(R.string.images_save_to_files),
-                onClick = { actionMenu = false; model.export(ImagesExportKind.SAVE, format) },
-                modifier = Modifier.testTag("images.share.save"),
-                icon = Icons.Outlined.SaveAlt,
-                enabled = !state.busy,
-            )
-        }
-    }
-
-    // Usable while Ask Senko holds the image: close() stops it and waits for its squash first.
-    val doneOn = !state.busy || state.askHolding
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        // The suite's circle X (Docs, Sheets, Slides, Videos), in the 48dp slot the header rules reserve for it.
-        SenkoCloseButton(onClick = model::close, enabled = doneOn, modifier = Modifier.testTag("images.editor.done"))
-        // Wide: the title row joins the bar (title · save state · W × H px · zoom).
-        if (wide) Row(Modifier.weight(1f).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { EditorTitle(state, onRename, scale = model.canvasScale) }
-        else Spacer(Modifier.weight(1f).widthIn(min = ImagesChrome.HEADER_GAP_DP.dp))
-        EditorHeaderCapsule(Modifier.testTag("images.editor.capsule")) { items.forEach { item ->
-            when (item) {
-                ImagesHeaderItem.UNDO -> {
-                    // Undo also clears Adjust's pending values (Reset); Redo waits while any are pending.
-                    val on = !state.busy && state.canUndoNow
-                    SenkoIconButton(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.images_undo), { model.apply("""{"op":"undo"}""") },
-                        selected = null, enabled = on, modifier = Modifier.testTag("images.editor.undo"), tone = SenkoIconTone.Ember)
-                }
-                ImagesHeaderItem.REDO -> {
-                    val on = !state.busy && state.canRedoNow
-                    SenkoIconButton(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.images_redo), { model.apply("""{"op":"redo"}""") },
-                        selected = null, enabled = on, modifier = Modifier.testTag("images.editor.redo"), tone = SenkoIconTone.Ember)
-                }
-                ImagesHeaderItem.ASK -> AskButton(model, wide)
-                ImagesHeaderItem.SHARE -> Box {
-                    SenkoIconButton(Icons.Outlined.IosShare, stringResource(R.string.images_share), { formatMenu = true }, selected = null,
-                        enabled = !state.busy, modifier = Modifier.testTag("images.editor.share"), tone = SenkoIconTone.Ember)
-                    shareMenus()
-                }
-                ImagesHeaderItem.MORE -> Box {
-                    SenkoIconButton(Icons.Outlined.MoreHoriz, stringResource(R.string.images_more), { menu = true }, selected = null,
-                        enabled = !state.busy, modifier = Modifier.testTag("images.editor.more"), tone = SenkoIconTone.Ember)
-                    SenkoMenu(menu, { menu = false }) {
-                        // The narrowest bars keep Redo here (ImagesChrome.REDO_MIN_WIDTH_DP), as Slides' phone bar does.
-                        if (ImagesHeaderItem.REDO !in items) SenkoMenuItem(
-                            stringResource(R.string.images_redo),
-                            onClick = { menu = false; model.apply("""{"op":"redo"}""") },
-                            modifier = Modifier.testTag("images.menu.redo"),
-                            icon = Icons.AutoMirrored.Outlined.Redo,
-                            enabled = !state.busy && state.canRedoNow,
-                        )
-                        SenkoMenuItem(
-                            stringResource(R.string.editor_rename_menu),
-                            onClick = { menu = false; onRename() },
-                            modifier = Modifier.testTag("images.menu.rename"),
-                            icon = Icons.Outlined.Edit,
-                        )
-                        SenkoMenuItem(
-                            stringResource(R.string.images_image_size_menu),
-                            onClick = { menu = false; onImageSize() },
-                            modifier = Modifier.testTag("images.menu.imageSize"),
-                            icon = Icons.Outlined.AspectRatio,
-                            enabled = !state.busy && state.preview != null,
-                        )
-                        SenkoMenuItem(stringResource(R.string.images_image_menu), onClick = { menu = false; imageMenu = true },
-                            modifier = Modifier.testTag("images.menu.image"), icon = Icons.Outlined.Image, trailing = SenkoMenuTrailing.Submenu)
-                        SenkoMenuItem(stringResource(R.string.images_add_image), onClick = { menu = false; adding = true },
-                            modifier = Modifier.testTag("images.menu.addImage"), icon = Icons.Outlined.AddPhotoAlternate, trailing = SenkoMenuTrailing.Submenu)
-                        // Wide layouts have History as a panel tab.
-                        if (!wide) SenkoMenuItem(
-                            stringResource(R.string.images_history_menu),
-                            onClick = { menu = false; history = true },
-                            modifier = Modifier.testTag("images.menu.history"),
-                            icon = Icons.Outlined.History,
-                        )
-                        if (state.dirty) SenkoMenuItem(
-                            stringResource(R.string.images_save),
-                            onClick = { menu = false; model.save() },
-                            modifier = Modifier.testTag("images.menu.save"),
-                            icon = Icons.Outlined.Save,
-                        )
-                        SenkoMenuDivider()
-                        SenkoMenuItem(
-                            stringResource(R.string.images_delete_menu),
-                            onClick = { menu = false; deleting = true },
-                            modifier = Modifier.testTag("images.menu.delete"),
-                            icon = Icons.Outlined.Delete,
-                            tone = SenkoMenuTone.Destructive,
-                        )
-                    }
-                    SenkoMenu(imageMenu, { imageMenu = false }) {
-                        data class ImageOp(val tag: String, val label: Int, val icon: ImageVector, val json: String)
-                        listOf(
-                            ImageOp("rotate90", R.string.images_rotate_cw, Icons.AutoMirrored.Outlined.RotateRight, """{"op":"rotate","degrees":90}"""),
-                            ImageOp("rotate270", R.string.images_rotate_ccw, Icons.AutoMirrored.Outlined.RotateLeft, """{"op":"rotate","degrees":270}"""),
-                            ImageOp("rotate180", R.string.images_rotate_180, Icons.Outlined.Replay, """{"op":"rotate","degrees":180}"""),
-                            ImageOp("flipH", R.string.images_flip_horizontal, Icons.Outlined.Flip, """{"op":"flip_horizontal"}"""),
-                            ImageOp("flipV", R.string.images_flip_vertical, Icons.Outlined.SwapVert, """{"op":"flip_vertical"}"""),
-                        ).forEach { op ->
-                            SenkoMenuItem(
-                                stringResource(op.label),
-                                onClick = { imageMenu = false; model.apply(op.json) },
-                                modifier = Modifier.testTag("images.menu.${op.tag}"),
-                                icon = op.icon,
-                                enabled = !state.busy,
-                            )
-                        }
-                    }
-                    SenkoMenu(adding, { adding = false }) {
-                        SenkoMenuItem(
-                            stringResource(R.string.images_from_photos),
-                            onClick = { adding = false; onAddImage(true) },
-                            modifier = Modifier.testTag("images.menu.addImage.photos"),
-                            icon = Icons.Outlined.PhotoLibrary,
-                        )
-                        SenkoMenuItem(
-                            stringResource(R.string.images_from_files),
-                            onClick = { adding = false; onAddImage(false) },
-                            modifier = Modifier.testTag("images.menu.addImage.files"),
-                            icon = Icons.Outlined.FileOpen,
-                        )
-                    }
-                }
-            }
-        } }
-    }
-
-    if (history) ImagesHistorySheet(state, model, onDismiss = { history = false })
-    if (deleting) SenkoDialog(stringResource(R.string.images_delete_title), stringResource(R.string.images_delete_message, title),
-        listOf(
-            SenkoDialogAction(stringResource(R.string.images_cancel), Icons.Outlined.Close, SenkoActionKind.Secondary) { deleting = false },
-            SenkoDialogAction(stringResource(R.string.images_delete_action), Icons.Outlined.Delete, SenkoActionKind.Destructive, enabled = !state.busy,
-                tag = "images.delete.confirm") { deleting = false; model.delete() },
-        ),
-        onDismiss = { deleting = false })
-}
-
 /** Width, height and revision captured when Image Size is opened. */
 internal data class ImageSizeRequest(val width: Int, val height: Int, val identity: ImageIdentity?) {
     companion object {
@@ -1006,197 +551,6 @@ internal fun ImageSizeDialog(request: ImageSizeRequest, busy: Boolean, onDismiss
             draft.message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = SenkoType.footnote, modifier = Modifier.testTag("images.imageSize.message")) }
         }
     }
-}
-
-/** Title (tap to rename) and save state on the left, the canvas size trailing. */
-@Composable
-private fun EditorTitleRow(state: ImagesState, onRename: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { EditorTitle(state, onRename, scale = null) }
-}
-
-/** The title (tap to rename), its save state, then the canvas size (and on wide, [scale]: the canvas's real zoom after it). */
-@Composable
-private fun RowScope.EditorTitle(state: ImagesState, onRename: () -> Unit, scale: Float?) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val title = state.project?.title.orEmpty()
-    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.weight(1f, fill = false).heightIn(min = SenkoControl.hitArea).clip(RoundedCornerShape(SenkoRadius.md)).clickable(enabled = !state.busy, onClick = onRename)
-            .semantics { contentDescription = title }.testTag("images.editor.title"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = if (scale != null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Icon(Icons.Outlined.Edit, null, Modifier.size(SenkoIconSize.inline), tint = muted)
-        }
-        Text(stringResource(ImagesChrome.saveState(state.busy, !state.dirty, state.saveFailed)), style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1,
-            modifier = Modifier.testTag("images.editor.saveState"))
-    }
-    Spacer(Modifier.width(8.dp))
-    state.preview?.let { Text(imagesSizeText(it.width, it.height), style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1,
-        modifier = Modifier.testTag("images.editor.dimensions")) }
-    if (scale != null && !scale.isNaN() && state.preview != null) {
-        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-        Text("· " + ImagesCanvasZoom.percent(scale, locale), Modifier.padding(start = 4.dp).testTag("images.zoomPercent"),
-            style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1)
-    }
-}
-
-@Composable
-private fun EditorBanners(state: ImagesState, model: ImagesModel) {
-    state.document?.optString("contentsParent")?.takeIf { it.isNotEmpty() && it != "null" }?.let { parent ->
-        SenkoBanner(stringResource(R.string.images_contents_banner, parent), { Icon(Icons.Outlined.Layers, null, Modifier.size(SenkoIconSize.control)) }, "images.editor.banner.contents") {
-            SenkoBannerAction(stringResource(R.string.images_back_to_image), Icons.AutoMirrored.Outlined.ArrowBack, !state.busy, "images.contents.back") { model.run("senko.closeContents") }
-        }
-    }
-    val mask = state.document?.optJSONObject("layerMaskView")
-    if (mask != null) {
-        val mode = stringResource(if (mask.optString("mode") == "gray") R.string.images_mask_gray else R.string.images_mask_overlay)
-        SenkoBanner(stringResource(R.string.images_mask_banner, mode), { Icon(Icons.Outlined.FilterCenterFocus, null, Modifier.size(SenkoIconSize.control)) }, "images.editor.banner.mask") {
-            SenkoBannerAction(stringResource(R.string.images_image), Icons.Outlined.Image, !state.busy, "images.mask.exit") { model.run("view.layerMask", JSONObject().put("mode", "off")) }
-        }
-    } else {
-        val channels = state.document?.optJSONObject("channels")
-        val target = channels?.optJSONObject("target")
-        val kind = target?.optString("kind")
-        val quick = state.document?.optBoolean("quickMask") == true
-        // What the banner says is being edited, localized; an alpha channel keeps the name it was given.
-        val label = when (kind) {
-            "composite" -> if (quick) stringResource(R.string.images_quick_mask) else null
-            "color" -> channels?.optJSONArray("colors")?.optJSONObject(target?.optInt("index") ?: -1)?.optString("name")
-                ?.let { stringResource(R.string.images_channel_target, channelDisplayName(it)) }
-            "alpha" -> channels?.optJSONArray("alpha")?.optJSONObject(target?.optInt("index") ?: -1)?.optString("name")
-            "layerMask" -> stringResource(R.string.images_layer_mask_target)
-            else -> null
-        }
-        if (label != null) {
-            val finishing = quick && kind == "composite"
-            SenkoBanner(if (finishing) stringResource(R.string.images_quick_mask_banner) else stringResource(R.string.images_editing_target, label),
-                { Icon(if (finishing) Icons.Outlined.HighlightAlt else Icons.Outlined.ViewWeek, null, Modifier.size(SenkoIconSize.control)) }, "images.editor.banner.channel") {
-                SenkoBannerAction(stringResource(if (finishing) R.string.images_finish_selection else if (quick) R.string.images_composite else R.string.images_image),
-                    if (finishing) Icons.Outlined.Check else Icons.Outlined.Image, !state.busy, "images.channel.exit") {
-                    if (finishing) model.run("select.editInQuickMaskMode", JSONObject().put("on", false))
-                    else model.run("channel.target", JSONObject().put("channel", "composite"))
-                }
-            }
-        }
-    }
-    if (state.updatedBySenko) {
-        // Auto-dismisses 6 s after the latest Senko update, like iOS: a second update restarts the countdown.
-        LaunchedEffect(state.identity) { kotlinx.coroutines.delay(6_000); model.dismissUpdate() }
-        SenkoBanner(stringResource(R.string.images_updated_by_senko), { Icon(painterResource(R.drawable.senko_mark), null, Modifier.size(SenkoIconSize.control)) }, "images.editor.banner.senko") {
-            SenkoBannerAction(stringResource(R.string.images_undo), Icons.AutoMirrored.Outlined.Undo, !state.busy, "images.agentNotice.undo") { model.apply("""{"op":"undo"}""") }
-            SenkoIconButton(Icons.Outlined.Close, stringResource(R.string.images_dismiss_update), model::dismissUpdate, selected = null,
-                modifier = Modifier.testTag("images.agentNotice.dismiss"))
-        }
-    }
-}
-
-@Composable
-private fun InspectorHeader(state: ImagesState, inspector: ImagesTools.Inspector, model: ImagesModel, wide: Boolean, tabletop: Boolean = false,
-                            available: Float = Float.POSITIVE_INFINITY) {
-    // Adjust's header carries the Looks toggle, Reset and Done (phone) or Apply (wide).
-    if (inspector == ImagesTools.Inspector.ADJUST) { ImagesAdjustHeader(state, model, wide, tabletop, available); return }
-    ImagesTools.all.firstOrNull { it.inspector == inspector }?.let { tool ->
-        ImagesPanelHeader(tool.id, stringResource(tool.labelRes)) { model.inspector(ImagesTools.Inspector.NONE) }
-    }
-}
-
-/** The selected layer's extras under the Layers panel: its adjustment's settings, its mask view, Smart Object. */
-@Composable
-private fun LayerProperties(state: ImagesState, model: ImagesModel) {
-    fun flattened(array: JSONArray?): List<JSONObject> = buildList {
-        if (array != null) for (i in 0 until array.length()) { val layer = array.getJSONObject(i); add(layer); addAll(flattened(layer.optJSONArray("children"))) }
-    }
-    val active = flattened(state.document?.optJSONArray("layers")).firstOrNull { it.getLong("id") == state.document?.optLong("activeLayer") }
-    if (active != null) {
-        ImagesAdjustmentControls(state,model,active)
-        if (active.optBoolean("hasMask")) {
-            Text(stringResource(R.string.images_mask_view), style = MaterialTheme.typography.labelMedium)
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                listOf(Triple(R.string.images_image,"off",Icons.Outlined.Image),Triple(R.string.images_mask_view_mask,"gray",Icons.Outlined.Gradient),
-                    Triple(R.string.images_blend_overlay,"overlay",Icons.Outlined.Opacity)).forEach { (label,mode,icon) ->
-                    // One line each: the row scrolls rather than break a label inside a word (iOS ImagesChipLabel).
-                    ImagesTextAction(stringResource(label), icon, { model.run("view.layerMask",JSONObject().put("layer",active.getLong("id")).put("mode",mode)) },
-                        Modifier.testTag("images.maskView.$mode"), singleLine = true)
-                }
-            }
-            Text(stringResource(R.string.images_mask_hint), style = MaterialTheme.typography.bodySmall)
-        }
-        val smart = active.getString("kind") == "Smart Object"
-        ImagesTextAction(stringResource(if (smart) R.string.images_edit_contents else R.string.images_convert_smart), if (smart) Icons.Outlined.Edit else Icons.Outlined.Transform,
-            { model.run(if (smart) "layer.smartObjects.editContents" else "layer.smartObjects.convertToSmartObject",JSONObject().put("layer",active.getLong("id"))) })
-    }
-}
-
-/** The open tool's controls ([inspector]: the phone's panel, or what the wide Properties tab shows). */
-@Composable
-private fun Inspector(state: ImagesState, model: ImagesModel, inspector: ImagesTools.Inspector, onPosition: () -> Unit, onAddImage: (Boolean) -> Unit,
-                      onImageSize: () -> Unit, layersRowsMax: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
-                      wide: Boolean = false, tabletop: Boolean = false, available: Float = Float.POSITIVE_INFINITY) {
-    when (inspector) {
-        // The phone's Layers (the wide layout's is always open under Properties): the panel, then the layer's extras.
-        ImagesTools.Inspector.LAYERS -> { ImagesLayersPanel(state, model, onAddImage, rowsMaxHeight = layersRowsMax); LayerProperties(state, model) }
-        ImagesTools.Inspector.CHANNELS -> {
-            // As iOS: the hint first, the actions drawn as its panel actions (raised, icon then label, full width).
-            Text(stringResource(R.string.images_channels_hint),style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            val mask = state.document?.optJSONObject("layerMaskView") != null
-            if (mask) ImagesPanelAction(stringResource(R.string.images_return_to_image), Icons.Outlined.Image, { model.run("view.layerMask",JSONObject().put("mode","off")) },
-                Modifier.padding(bottom = 8.dp))
-            val channels = state.document?.optJSONObject("channels")
-            SenkoChoiceRow(channels?.optString("composite") ?: stringResource(R.string.images_image), { model.run("channel.target",JSONObject().put("channel","composite")) },
-                // The document's composite name is its content, as the per-channel names are (the fallback is ours).
-                icon = Icons.Outlined.ViewWeek, userContent = channels != null, enabled = !mask)
-            listOf("colors" to false,"alpha" to true).forEach { (key,alpha) ->
-                val array = channels?.optJSONArray(key)
-                if (array != null) for (i in 0 until array.length()) {
-                    val item = array.getJSONObject(i)
-                    val name = item.getString("name")
-                    val channel:Any = if (alpha) item.getInt("index") else name
-                    val visible = item.getBoolean("visible")
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SenkoIconButton(if (visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, stringResource(if (visible) R.string.images_hide_channel else R.string.images_show_channel),
-                            { model.run("channel.setVisible",JSONObject().put("channel",channel).put("visible",!visible)) }, selected = null, enabled = !mask)
-                        // A list row that acts at once (target this channel): the choice row's action form.
-                        SenkoChoiceRow(name, { model.run("channel.target",JSONObject().put("channel",channel)) }, Modifier.weight(1f),
-                            icon = Icons.Outlined.Tonality, userContent = true, enabled = !mask)
-                    }
-                }
-            }
-            val quick = state.document?.optBoolean("quickMask") == true
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ImagesPanelAction(stringResource(R.string.images_new_alpha), Icons.Outlined.Add, { model.run("channel.new") },
-                    Modifier.weight(1f).testTag("images.channels.new"), enabled = !mask)
-                ImagesPanelAction(stringResource(if (quick) R.string.images_finish_selection else R.string.images_quick_mask), if (quick) Icons.Outlined.Check else Icons.Outlined.HighlightAlt,
-                    { model.run("select.editInQuickMaskMode",JSONObject().put("on",!quick)) }, Modifier.weight(1f).testTag("images.channels.quickMask"), enabled = !mask)
-            }
-        }
-        ImagesTools.Inspector.PAINT -> ImagesBrushControls(model)
-        ImagesTools.Inspector.SELECTION -> {
-            Text(stringResource(R.string.images_select_hint))
-            // As iOS: All and None side by side, Invert below, drawn as its panel actions.
-            Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ImagesPanelAction(stringResource(R.string.images_select_all), Icons.Outlined.SelectAll, { model.run("select.all") },
-                        Modifier.weight(1f).testTag("images.select.all"))
-                    ImagesPanelAction(stringResource(R.string.images_select_none), Icons.Outlined.Deselect, { model.run("select.deselect") },
-                        Modifier.weight(1f).testTag("images.select.none"))
-                }
-                ImagesPanelAction(stringResource(R.string.images_select_invert), Icons.Outlined.FlipToBack, { model.run("select.inverse") },
-                    Modifier.testTag("images.select.invert"))
-            }
-        }
-        ImagesTools.Inspector.TEXT -> {
-            key(state.inspectorVersion) {ImagesTextControls(state,model)}
-        }
-        ImagesTools.Inspector.PATHS -> ImagesPathControls(state,model)
-        ImagesTools.Inspector.MOVE -> ImagesMoveBar(state, model, compact = false, onPosition = onPosition)
-        ImagesTools.Inspector.CROP -> ImagesCropBar(state, model, compact = false)
-        // The dials and looks first; "All adjustments" opens today's list (Invert and every adjustment's form).
-        ImagesTools.Inspector.ADJUST -> ImagesAdjustPanel(state, model, wide = wide, tabletop = tabletop, available = available)
-        ImagesTools.Inspector.EFFECTS, ImagesTools.Inspector.COMMANDS -> ImagesCommandCatalog(state,model,if (inspector == ImagesTools.Inspector.EFFECTS) "filter." else "")
-        // No tool open (only the wide Properties reaches here; the phone's panel needs a tool): Add and Image.
-        ImagesTools.Inspector.NONE -> ImagesNoToolPane(state, model, onAddImage, onImageSize)
-    }
-
 }
 
 /** Per-canvas input memory that outlives a gesture: the last tap (double tap) and stroke ids. */
@@ -1269,7 +623,7 @@ private fun pinchStep(changes: List<androidx.compose.ui.input.pointer.PointerInp
 }
 
 @Composable
-private fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modifier, onAddImage: (Boolean) -> Unit = {},
+internal fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modifier, onAddImage: (Boolean) -> Unit = {},
                         onTouch: () -> Unit = {}) {
     // Zoom and pan live on the model (the bar under the canvas and the zoom keys set them too); another image or canvas
     // starts at Fit (ImagesModel.canvasShown).
@@ -1736,7 +1090,7 @@ private fun ImagesMoveBox(move: ImagesMoveFrame, f: ImagesCanvasFrame) {
 
 /** An engine colour-channel name ("Red") as people read it; other names (CMYK, Lab) stay as the engine gives them. */
 @Composable
-private fun channelDisplayName(name: String): String = when (name) {
+internal fun channelDisplayName(name: String): String = when (name) {
     "Red" -> stringResource(R.string.images_channel_red)
     "Green" -> stringResource(R.string.images_channel_green)
     "Blue" -> stringResource(R.string.images_channel_blue)

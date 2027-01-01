@@ -10,9 +10,6 @@
     <string name="images_share">Condividi</string>
     <string name="images_save_to_files">Salva in File</string>
     <string name="images_share_image">Condividi immagine</string>
-    <string name="images_more">Azioni immagine</string>
-    <string name="images_rename_title">Rinomina immagine</string>
-    <string name="images_rename_field">Nome</string>
     <string name="images_image_size_menu">Dimensione immagine…</string>
     <string name="images_image_size_title">Dimensione immagine</string>
     <string name="images_width">Larghezza</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">Ruota di 180°</string>
     <string name="images_flip_horizontal">Rifletti orizzontalmente</string>
     <string name="images_flip_vertical">Rifletti verticalmente</string>
-    <string name="images_add_image">Aggiungi immagine</string>
     <string name="images_from_photos">Foto</string>
     <string name="images_from_files">File</string>
     <string name="images_save">Salva</string>
-    <string name="images_delete_menu">Elimina immagine…</string>
     <string name="images_delete_title">Eliminare l’immagine?</string>
     <string name="images_delete_message">«%1$s» verrà eliminato definitivamente.</string>
     <string name="images_delete_action">Elimina</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">Aree non definite</string>
     <string name="images_cmd_filter_distort_ripple">Increspatura</string>
     <string name="images_param_size">Dimensione</string>
+    <string name="images_info_file_size">Dimensione del file</string>
     <string name="images_cmd_filter_distort_polar_coordinates">Coordinate polari</string>
     <string name="images_cmd_filter_other_high_pass">Passa-alto</string>
     <string name="images_cmd_filter_other_minimum">Minimo</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">Porta indietro</string>
     <string name="images_send_to_back">Porta in fondo</string>
     <string name="images_preview">Anteprima</string>
-    <string name="images_history_menu">Cronologia…</string>
     <string name="images_history_title">Cronologia</string>
     <string name="images_history_accented_edges">Bordi accentuati</string>
     <string name="images_history_adaptive_wide_angle">Grandangolo adattivo</string>

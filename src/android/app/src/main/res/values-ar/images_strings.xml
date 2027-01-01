@@ -10,9 +10,6 @@
     <string name="images_share">مشاركة</string>
     <string name="images_save_to_files">الحفظ في الملفات</string>
     <string name="images_share_image">مشاركة الصورة</string>
-    <string name="images_more">إجراءات الصورة</string>
-    <string name="images_rename_title">إعادة تسمية الصورة</string>
-    <string name="images_rename_field">الاسم</string>
     <string name="images_image_size_menu">حجم الصورة…</string>
     <string name="images_image_size_title">حجم الصورة</string>
     <string name="images_width">العرض</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">تدوير 180°</string>
     <string name="images_flip_horizontal">قلب أفقي</string>
     <string name="images_flip_vertical">قلب عمودي</string>
-    <string name="images_add_image">إضافة صورة</string>
     <string name="images_from_photos">الصور</string>
     <string name="images_from_files">الملفات</string>
     <string name="images_save">حفظ</string>
-    <string name="images_delete_menu">حذف الصورة…</string>
     <string name="images_delete_title">حذف الصورة؟</string>
     <string name="images_delete_message">سيتم حذف «%1$s» نهائيًا.</string>
     <string name="images_delete_action">حذف</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">المناطق غير المحددة</string>
     <string name="images_cmd_filter_distort_ripple">تموّج</string>
     <string name="images_param_size">الحجم</string>
+    <string name="images_info_file_size">حجم الملف</string>
     <string name="images_cmd_filter_distort_polar_coordinates">إحداثيات قطبية</string>
     <string name="images_cmd_filter_other_high_pass">تمرير عالٍ</string>
     <string name="images_cmd_filter_other_minimum">الحد الأدنى</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">إرسال للخلف</string>
     <string name="images_send_to_back">إرسال إلى الخلفية</string>
     <string name="images_preview">معاينة</string>
-    <string name="images_history_menu">السجل…</string>
     <string name="images_history_title">المحفوظات</string>
     <string name="images_history_accented_edges">حواف مُبرزة</string>
     <string name="images_history_adaptive_wide_angle">زاوية عريضة متكيفة</string>

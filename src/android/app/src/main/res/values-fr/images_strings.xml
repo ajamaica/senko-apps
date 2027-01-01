@@ -10,9 +10,6 @@
     <string name="images_share">Partager</string>
     <string name="images_save_to_files">Enregistrer dans Fichiers</string>
     <string name="images_share_image">Partager l’image</string>
-    <string name="images_more">Actions sur l’image</string>
-    <string name="images_rename_title">Renommer l’image</string>
-    <string name="images_rename_field">Nom</string>
     <string name="images_image_size_menu">Taille de l’image…</string>
     <string name="images_image_size_title">Taille de l’image</string>
     <string name="images_width">Largeur</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">Pivoter de 180°</string>
     <string name="images_flip_horizontal">Retourner horizontalement</string>
     <string name="images_flip_vertical">Retourner verticalement</string>
-    <string name="images_add_image">Ajouter une image</string>
     <string name="images_from_photos">Photos</string>
     <string name="images_from_files">Fichiers</string>
     <string name="images_save">Enregistrer</string>
-    <string name="images_delete_menu">Supprimer l’image…</string>
     <string name="images_delete_title">Supprimer l’image ?</string>
     <string name="images_delete_message">« %1$s » sera définitivement supprimé.</string>
     <string name="images_delete_action">Supprimer</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">Zones non définies</string>
     <string name="images_cmd_filter_distort_ripple">Ondulation</string>
     <string name="images_param_size">Taille</string>
+    <string name="images_info_file_size">Taille du fichier</string>
     <string name="images_cmd_filter_distort_polar_coordinates">Coordonnées polaires</string>
     <string name="images_cmd_filter_other_high_pass">Passe-haut</string>
     <string name="images_cmd_filter_other_minimum">Minimum</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">Reculer</string>
     <string name="images_send_to_back">Mettre à l’arrière-plan</string>
     <string name="images_preview">Aperçu</string>
-    <string name="images_history_menu">Historique…</string>
     <string name="images_history_title">Historique</string>
     <string name="images_history_accented_edges">Contours accentués</string>
     <string name="images_history_adaptive_wide_angle">Grand-angle adaptatif</string>

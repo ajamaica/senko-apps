@@ -109,6 +109,10 @@ class ImagesStore(private val root: File, private val openFolder: (() -> DocsFol
         regular(folder,filename(id,"pcraft"))
         folder.read(filename(id,"pcraft"),MAX_BYTES.toLong())
     }
+    /** The project file's size in bytes; null when it isn't there. */
+    fun size(id: UUID): Long? = folder { folder ->
+        filename(id,"pcraft").takeIf { folder.kind(it) == DocsFolder.Kind.FILE }?.let { File(root,it).length() }
+    }
     fun save(identity: ImageIdentity, bytes: ByteArray, expectedFingerprint: String? = null): ImageSaveReceipt = folder { folder ->
         regular(folder,filename(identity.project,"pcraft"))
         replace(folder,filename(identity.project,"pcraft"),bytes) {
