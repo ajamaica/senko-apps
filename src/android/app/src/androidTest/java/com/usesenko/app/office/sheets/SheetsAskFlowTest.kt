@@ -387,15 +387,19 @@ class SheetsAskFlowTest {
         assertEquals("both of Senko's edits were saved", "two", stored(file, "C2"))
     }
 
-    /** Android's Back with the panel open closes it, which is Stop; the editor stays. */
-    @Test fun backWithThePanelOpenStopsAskAndKeepsTheEditor() {
+    /** Android's Back with the panel open puts it away as Minimize does: Senko goes on, and Ask Senko brings its Stop back. */
+    @Test fun backWithThePanelOpenMinimizesAskAndKeepsTheEditor() {
         val file = workbook("Ask back.xlsx")
         launch(file, holdScript)
         holdTheSheet()
         instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-        waitFor(20_000) { true.takeIf { node("sheets.ask.panel") == null && !model.askHolding && !answering } }
-            ?: throw AssertionError("Back didn't stop Ask")
+        waitFor { true.takeIf { node("sheets.ask.panel") == null } } ?: throw AssertionError("Back didn't put the panel away")
         assertNotNull("the editor stays", node("sheets.grid"))
+        assertTrue("Senko goes on", panel.isMinimized && model.askHolding)
+        click("office.ask")
+        waitFor { node("sheets.ask.stop") } ?: throw AssertionError("no Stop")
+        click("sheets.ask.stop")
+        waitFor(20_000) { true.takeIf { !model.askHolding && !answering } } ?: throw AssertionError("Stop never let go")
         assertNotNull("the host stays for Undo", panel.host)
     }
 
