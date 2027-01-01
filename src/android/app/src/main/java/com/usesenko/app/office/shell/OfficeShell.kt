@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Constraints
@@ -106,7 +107,7 @@ fun OfficeShell(
                     Row(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             if (topStrip != null) { topStrip(); line() }
-                            Box(Modifier.weight(1f).fillMaxWidth(), content = canvas)
+                            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), content = canvas)
                             if (bottomStrip != null) { line(); bottomStrip() }
                             if (tools != null && OfficeShellRules.showsDock(form, isEditingText, commands.askOpen)) Dock(tools, action)
                         }

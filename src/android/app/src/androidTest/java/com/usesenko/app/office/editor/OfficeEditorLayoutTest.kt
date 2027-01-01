@@ -37,7 +37,6 @@ import kotlin.math.abs
 @RunWith(AndroidJUnit4::class)
 class OfficeEditorLayoutTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private lateinit var root: File
     private lateinit var store: DocumentStore
     private var opened: OpenedEditor? = null
     /** Files a test put in the app's real Documents folder, removed afterwards. */
@@ -47,18 +46,16 @@ class OfficeEditorLayoutTest {
         resetWindow()
         showDocsTab()
         OfficeChromeProbe.last = null
-        root = File(instrumentation.targetContext.cacheDir, "office-editor-layout-test").apply { deleteRecursively() }
-        store = DocumentStore(root)
+        // The editor saves through the app's own store, which takes only files in its folder.
+        store = OfficeEnvironment.store(instrumentation.targetContext)
     }
 
     @After fun tearDown() {
         resetWindow()
         opened?.close()
         opened = null
-        val real = OfficeEnvironment.store(instrumentation.targetContext)
-        realDocuments.forEach { runCatching { real.delete(it) } }
+        realDocuments.forEach { runCatching { store.delete(it) } }
         realDocuments.clear()
-        root.deleteRecursively()
     }
 
     // Helpers
@@ -80,8 +77,9 @@ class OfficeEditorLayoutTest {
     }
 
     private fun resize(size: String, density: Int) {
-        shell("wm size $size")
+        // The density first: a wide size at the device's own density can be the page view for a moment.
         shell("wm density $density")
+        shell("wm size $size")
         idle(1_000)
     }
 
@@ -95,7 +93,7 @@ class OfficeEditorLayoutTest {
         return openEditorScreen(file, landscapeSection = landscape, hardwareKeyboard = hardwareKeyboard).also { opened = it }
     }
 
-    private fun blank(): File = store.create("Layout", OfficeTestAssets.file("templates/blank.docx").readBytes())
+    private fun blank(): File = store.create("Layout", OfficeTestAssets.file("templates/blank.docx").readBytes()).also { realDocuments += it }
 
     /** The body as WordCraft's Markdown, after its queued edits. */
     private fun shown(editor: OpenedEditor): String = runBlocking(Dispatchers.Main) { editor.model.shownMarkdown() }
@@ -251,10 +249,10 @@ class OfficeEditorLayoutTest {
         for ((keyboard, shown) in listOf("on" to false, "off" to true)) {
             val editor = openEditor(blank(), hardwareKeyboard = keyboard)
             resized("2208x1840", 420) {
-                main { editor.canvas.requestFocus() }
+                main { editor.canvas.focusAndShowKeyboard() }
                 val chrome = chromeAt(OfficeLayout.Mode.PAGE)
                 assertEquals(keyboard, shown, chrome.showsKeyboardBar)
-                idle(300)
+                waitFor { true.takeIf { shown == (node("office.editor.keyboardButtons") != null) } }
                 assertEquals(keyboard, shown, node("office.editor.keyboardButtons") != null)
             }
             opened?.close()
