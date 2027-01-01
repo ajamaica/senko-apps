@@ -56,5 +56,6 @@
     <string name="editor_chat_close">Close Ask Senko</string>
     <!-- What a tap on an editor's title opens, read by TalkBack ("double tap to Document menu"): its menu. -->
     <string name="shell_document_menu">Document menu</string>
+    <string name="shell_project">Project</string>
     <string name="shell_project_menu">Project menu</string>
 </resources>

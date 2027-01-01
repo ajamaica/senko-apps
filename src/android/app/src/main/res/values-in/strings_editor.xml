@@ -48,5 +48,6 @@
     <string name="editor_chat_full">Tinggi penuh</string>
     <string name="editor_chat_close">Tutup \"Tanya Senko\"</string>
     <string name="shell_document_menu">Menu dokumen</string>
+    <string name="shell_project">Proyek</string>
     <string name="shell_project_menu">Menu proyek</string>
 </resources>

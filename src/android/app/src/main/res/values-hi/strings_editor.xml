@@ -50,5 +50,6 @@
     <string name="editor_chat_full">पूरी ऊँचाई</string>
     <string name="editor_chat_close">\"Senko से पूछें\" बंद करें</string>
     <string name="shell_document_menu">दस्तावेज़ मेनू</string>
+    <string name="shell_project">प्रोजेक्ट</string>
     <string name="shell_project_menu">प्रोजेक्ट मेनू</string>
 </resources>

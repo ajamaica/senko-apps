@@ -48,5 +48,6 @@
     <string name="editor_chat_full">全高</string>
     <string name="editor_chat_close">關閉「詢問 Senko」</string>
     <string name="shell_document_menu">文件選單</string>
+    <string name="shell_project">專案</string>
     <string name="shell_project_menu">專案選單</string>
 </resources>
