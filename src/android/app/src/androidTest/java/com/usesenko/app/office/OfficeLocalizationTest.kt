@@ -49,6 +49,7 @@ import com.usesenko.app.office.editor.click
 import com.usesenko.app.office.editor.idle
 import com.usesenko.app.office.editor.node
 import com.usesenko.app.office.editor.openTools
+import com.usesenko.app.office.editor.reach
 import com.usesenko.app.office.editor.putKeyboardAway
 import com.usesenko.app.office.editor.resetWindow
 import com.usesenko.app.office.editor.showDocsTab
@@ -206,8 +207,7 @@ class OfficeLocalizationTest {
                 "office.ribbon.table.columnRight", "office.ribbon.table.deleteRow", "office.ribbon.table.deleteColumn",
                 "office.ribbon.table.deleteTable")) {
             // The sheet scrolls: each command is brought on screen first, then must show whole.
-            node(tag)?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
-            idle(200)
+            reach(tag, inside = "office.docs.panel")
             problems += fits(tag)
         }
         instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)

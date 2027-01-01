@@ -260,10 +260,34 @@ fun closeTools() {
 /** Opens the Document menu and clicks its row or tile [id] (`office.menu.find`). */
 fun clickInDocumentMenu(id: String) {
     click("office.title")
-    // The row may be under the sheet's fold.
-    val row = waitFor { node(id) } ?: throw AssertionError("no $id in the Document menu")
-    row.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+    reach(id, inside = "office.menu") ?: throw AssertionError("no $id in the Document menu")
     click(id)
+}
+
+/**
+ * The node tagged [tag], brought whole into view: what is scrolled away has no node, so the list in (or around) the node
+ * tagged [inside] is scrolled down and then back up until it has one. Null when it never does.
+ */
+fun reach(tag: String, inside: String): AccessibilityNodeInfo? {
+    fun below(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isScrollable && node.className?.endsWith("HorizontalScrollView") != true) return node
+        for (i in 0 until node.childCount) node.getChild(i)?.let { child -> below(child)?.let { return it } }
+        return null
+    }
+    fun list(): AccessibilityNodeInfo? {
+        val start = node(inside) ?: return null
+        return below(start) ?: generateSequence(start.parent) { it.parent }.firstOrNull { it.isScrollable }
+    }
+    waitFor { node(inside) } ?: return null
+    for (action in listOf(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
+        for (page in 0 until 12) {
+            if (node(tag) != null || list()?.performAction(action) != true) break
+            idle(250)
+        }
+    }
+    node(tag)?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+    idle(200)
+    return node(tag)
 }
 
 /** The display's density now (`wm density` changes it), in pixels per dp. */

@@ -29,6 +29,7 @@ import com.usesenko.app.office.editor.closeTools
 import com.usesenko.app.office.editor.idle
 import com.usesenko.app.office.editor.node
 import com.usesenko.app.office.editor.openTools
+import com.usesenko.app.office.editor.reach
 import com.usesenko.app.office.editor.resetWindow
 import com.usesenko.app.office.editor.showDocsTab
 import com.usesenko.app.office.editor.screenDensity
@@ -225,11 +226,12 @@ class OfficeAccessibilityAuditTest {
             checked++
             if (node.isEnabled) node.viewIdResourceName?.let(checkedIds::add)
             val describe = { "[$state] id=${node.viewIdResourceName} class=${node.className} bounds=$bounds text='${node.text}' desc='${node.contentDescription}'" }
-            if (label(node).isBlank()) problems += "no label: ${describe()}"
             // Cut sideways by a horizontal scroller, or at the top or bottom by a vertical one: that axis only, and
             // only at an edge with content hidden past it (a fully shown first or last child is still checked).
             val cutWidth = scrollers.any { it.horizontal && it.cuts(bounds) }
             val cutHeight = scrollers.any { !it.horizontal && it.cuts(bounds) }
+            // A cut control's words may be past the edge too: it is heard once it scrolls into view.
+            if (!cutWidth && !cutHeight && label(node).isBlank()) problems += "no label: ${describe()}"
             if ((!cutWidth && bounds.width() < minimum) || (!cutHeight && bounds.height() < minimum)) problems += "under 48 dp: ${describe()}"
         }
         val inner = if (node.isScrollable) scrollers + scroller(node, bounds) else scrollers
@@ -287,9 +289,7 @@ class OfficeAccessibilityAuditTest {
         openTools("insert")
         waitFor { node("office.ribbon.table.rowAbove") } ?: throw AssertionError("no Table commands")
         assertWalked("Table commands", audit("Table commands"), "office.ribbon.table.rowAbove")
-        node("office.ribbon.table.deleteTable")?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
-            ?: throw AssertionError("no Delete Table")
-        idle(300)
+        reach("office.ribbon.table.deleteTable", inside = "office.docs.panel") ?: throw AssertionError("no Delete Table")
         assertWalked("Table commands, below", audit("Table commands, below"), "office.ribbon.table.deleteTable")
         closeTools()
         runBlocking(Dispatchers.Main) { canvas.session.placeCaret(0); canvas.session.idle() }

@@ -68,23 +68,8 @@ class OfficeDocsToolsScreenTest {
 
     private fun text(editor: OpenedEditor): String = runBlocking(Dispatchers.Main) { editor.model.shownMarkdown() }
 
-    private fun scrollable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        if (node.isScrollable) return node
-        for (i in 0 until node.childCount) node.getChild(i)?.let { child -> scrollable(child)?.let { return it } }
-        return null
-    }
-
-    /** Scrolls the tool panel until the node tagged [tag] is there: down its list, then back up it. */
-    private fun reach(tag: String) {
-        for (action in listOf(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
-            repeat(12) {
-                if (node(tag) != null) return
-                val list = node("office.docs.panel")?.let(::scrollable) ?: return
-                if (!list.performAction(action)) return@repeat
-                idle(250)
-            }
-        }
-    }
+    /** Scrolls the tool panel until the node tagged [tag] is there. */
+    private fun reach(tag: String) { reach(tag, inside = "office.docs.panel") }
 
     /** Clicks the tool [id] (a tile, or an open menu's entry), then waits for WordCraft. */
     private fun tool(editor: OpenedEditor, id: String) {
