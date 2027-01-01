@@ -1457,7 +1457,14 @@ struct SenkoIntroduction: View {
     static let skipSymbol = "arrow.forward.to.line"
     let onDone: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var step = 0
+    /// iPhone Duo's outer display (see `tracksSideRail`): Skip moves to the side rail and the examples pair up.
+    @State private var sideRail = WindowMetrics.hasSideRail()
+
+    /// Whether the two examples of a page sit side by side: on the Duo's short outer display, so both show above
+    /// the controls, and only up to the default text size, where every language's example name fits half the width.
+    static func pairsExamples(sideRail: Bool, at size: DynamicTypeSize) -> Bool { sideRail && size <= .large }
 
     private var title: LocalizedStringKey {
         switch step {
@@ -1490,8 +1497,10 @@ struct SenkoIntroduction: View {
                 Spacer()
                 // Skip leaves the steps for good: a navigation glyph that points where "Keep going" does (the end of the
                 // line, so it mirrors), not a transport one.
-                Button(action: onDone) { Label("Skip", systemImage: Self.skipSymbol) }
-                    .buttonStyle(.senko(.secondary, size: .compact)).fixedSize(horizontal: true, vertical: false)
+                if !sideRail {
+                    Button(action: onDone) { Label("Skip", systemImage: Self.skipSymbol) }
+                        .buttonStyle(.senko(.secondary, size: .compact)).fixedSize(horizontal: true, vertical: false)
+                }
             }.padding(.horizontal, 28).frame(maxWidth: 600)
             ScrollView {
                 VStack(spacing: 24) {
@@ -1502,7 +1511,7 @@ struct SenkoIntroduction: View {
                         Text(subtitle).senkoType(.headline, plain: true).foregroundStyle(SenkoColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }.frame(maxWidth: .infinity, alignment: .leading).multilineTextAlignment(.leading)
-                    IdentityIntroductionScene(page: step)
+                    IdentityIntroductionScene(page: step, paired: Self.pairsExamples(sideRail: sideRail, at: dynamicTypeSize))
                 }.padding(.horizontal, 28).padding(.vertical, 20)
                     .frame(maxWidth: 600).frame(maxWidth: .infinity)
             }
@@ -1531,8 +1540,14 @@ struct SenkoIntroduction: View {
                     .accessibilityIdentifier("onboarding.next")
             }.padding(.horizontal, 28).padding(.bottom, 16).frame(maxWidth: 600)
         }
+        // On the Duo's outer display top actions sit in the side rail, under the clock.
+        .sideRailActions(sideRail) {
+            Button(action: onDone) { SenkoCircleLabel(symbol: Self.skipSymbol) }
+                .buttonStyle(.senkoCircle).accessibilityLabel("Skip")
+        }
         .foregroundStyle(SenkoColor.ink).tint(SenkoColor.ember)
         .background(SenkoColor.paper.ignoresSafeArea())
+        .tracksSideRail($sideRail)
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -1544,18 +1559,28 @@ struct SenkoIntroduction: View {
 /// Clearly labeled examples, not live tasks or simulated progress.
 private struct IdentityIntroductionScene: View {
     let page: Int
+    /// Side by side instead of stacked (`SenkoIntroduction.pairsExamples`).
+    var paired = false
     var body: some View {
-        VStack(spacing: 14) {
-            IdentityExample(kind: page * 2)
-                .modifier(IdentityReveal(delay: 0))
-            IdentityExample(kind: page * 2 + 1)
-                .modifier(IdentityReveal(delay: 0.12))
+        if paired {
+            // One height for both, so the pictures line up when one name takes two lines.
+            HStack(alignment: .top, spacing: SenkoSpace.s14) { examples }.fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(spacing: 14) { examples }
         }
+    }
+
+    @ViewBuilder private var examples: some View {
+        IdentityExample(kind: page * 2, paired: paired)
+            .modifier(IdentityReveal(delay: 0))
+        IdentityExample(kind: page * 2 + 1, paired: paired)
+            .modifier(IdentityReveal(delay: 0.12))
     }
 }
 
 private struct IdentityExample: View {
     let kind: Int
+    var paired = false
     private var title: LocalizedStringKey {
         ["identity_sheets", "identity_docs", "identity_photos", "identity_slides", "identity_websites", "identity_organize"][kind]
     }
@@ -1563,22 +1588,49 @@ private struct IdentityExample: View {
         [SenkoColor.sage, SenkoColor.sand, SenkoColor.lilac, SenkoColor.peach, SenkoColor.peach, SenkoColor.sage][kind]
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).senkoType(.title)
-                    .fixedSize(horizontal: false, vertical: true)
+        card
+            .background(surface, in: RoundedRectangle(cornerRadius: SenkoRadius.lg))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("onboarding.example.\(kind)")
+    }
+
+    @ViewBuilder private var card: some View {
+        if paired {
+            // Half the width: the name above its label, and a square picture that holds the whole model.
+            VStack(alignment: .leading, spacing: SenkoSpace.s0) {
+                VStack(alignment: .leading, spacing: SenkoSpace.s2) {
+                    Text(title).senkoType(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    example
+                }
+                // The shorter card of a pair grows here, which keeps both pictures on one line.
                 Spacer(minLength: SenkoSpace.s12)
-                Text("EXAMPLE").senkoType(.micro)
-                    .foregroundStyle(SenkoColor.ink.opacity(0.7))
+                picture(shape: IdentityPictureCrop.pairedShape)
             }
-            IdentityPicture(kind: kind)
-                .clipShape(RoundedRectangle(cornerRadius: SenkoRadius.sm))
-                .accessibilityHidden(true)
+            .padding(SenkoSpace.s16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title).senkoType(.title)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: SenkoSpace.s12)
+                    example
+                }
+                picture(shape: IdentityPictureCrop.shape)
+            }
+            .padding(22).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(22).frame(maxWidth: .infinity, alignment: .leading)
-        .background(surface, in: RoundedRectangle(cornerRadius: SenkoRadius.lg))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("onboarding.example.\(kind)")
+    }
+
+    private var example: some View {
+        Text("EXAMPLE").senkoType(.micro)
+            .foregroundStyle(SenkoColor.ink.opacity(0.7))
+    }
+
+    private func picture(shape: CGFloat) -> some View {
+        IdentityPicture(kind: kind, shape: shape)
+            .clipShape(RoundedRectangle(cornerRadius: SenkoRadius.sm))
+            .accessibilityHidden(true)
     }
 }
 
@@ -1586,13 +1638,15 @@ private struct IdentityExample: View {
 /// around it enters. Both pictures of a page share one shape, so the cards match at any width.
 private struct IdentityPicture: View {
     let kind: Int
+    /// Width over height of the box.
+    let shape: CGFloat
     @Environment(\.colorScheme) private var colorScheme
     private var name: String {
         ["OnboardingSheets", "OnboardingDocs", "OnboardingPhotos", "OnboardingSlides", "OnboardingWebsites", "OnboardingOrganize"][kind]
     }
 
     var body: some View {
-        Color.clear.aspectRatio(IdentityPictureCrop.shape, contentMode: .fit)
+        Color.clear.aspectRatio(shape, contentMode: .fit)
             .overlay {
                 GeometryReader { box in
                     if let picture = UIImage(named: name) {
@@ -1612,8 +1666,10 @@ private struct IdentityPicture: View {
 /// Where an onboarding picture sits in its box: it covers the box and is cropped around the paper model, not around
 /// the middle of the file.
 enum IdentityPictureCrop {
-    /// Width over height of the picture box.
+    /// Width over height of the picture box when the examples are stacked.
     static let shape: CGFloat = 2
+    /// The same when they sit side by side: a square, which holds every model whole.
+    static let pairedShape: CGFloat = 1
     /// The model's vertical centre in each picture, as a share of the picture's height from the top, in the order
     /// Sheets, Docs, Photos, Slides, Websites, Organize. Every model is centred across the width.
     static let focus: [CGFloat] = [624, 577, 593, 624, 672, 687].map { $0 / 1250 }
