@@ -185,10 +185,15 @@ class ImagesModel(internal val application: Application, private val storageRoot
     var selectMode by mutableStateOf("replace")
     /** The armed eyedropper, if any (iOS twin: ImagesEditorModel.sampling). */
     var sampling by mutableStateOf<ImagesSampling?>(null)
-    /** A command form is open (its live preview, when shown, hides the canvas's selection and handle overlays). */
-    var commandFormOpen by mutableStateOf(false)
-    /** The top of the open command form's sheet, in screen pixels (null: none): the canvas fits its image and toolbar above it. */
-    var formSheetTop by mutableStateOf<Float?>(null)
+    /** The open command's settings; null with none open. Only [openCommand] and [closeCommand] change it. */
+    var commandSettings by mutableStateOf<ImagesCommandSettings?>(null)
+        private set
+    /** The open settings hold a change that isn't in the image: what would leave them behind or close them waits for Cancel or Apply. */
+    val formChangeWaits: Boolean get() = commandSettings?.changed == true
+    /** What the tool search says; another tool starts it empty. */
+    var commandSearch by mutableStateOf("")
+    /** The command whose settings just closed: its list shows its row again. */
+    var commandToReveal: String? = null
     /** Where Ask Senko's phone sheet rests, in window pixels (null: no sheet): the image fits above it, so its result stays in view. */
     var askSheetTop by mutableStateOf<Float?>(null)
     private val store by lazy {
@@ -278,6 +283,7 @@ class ImagesModel(internal val application: Application, private val storageRoot
      */
     fun close(then: (() -> Unit)? = null) {
         // A second close while one runs joins it: its [then] runs once that close has finished.
+        closeCommand()
         then?.let { afterClose += it }
         if (askClosing) return
         askClosing = true
@@ -455,7 +461,7 @@ class ImagesModel(internal val application: Application, private val storageRoot
         val blank = ImagesBlankRule.isBlank(layerIds.size, canUndo, canRedo, uniform = layerIds.size == 1 && !canUndo && !canRedo && uniform(image))
         canvasShown(otherCanvas)
         // Another canvas's layer ids are other layers: nothing cached or collapsed applies.
-        if (otherCanvas) { thumbnails.reset(); adjustTiles.reset() }
+        if (otherCanvas) { thumbnails.reset(); adjustTiles.reset(); closeCommand() }
         // Deleted or merged layers drop out of the thumbnail cache.
         else thumbnails.retain(layerIds)
         // A rename whose layer went away (undo, a Senko edit, another canvas) has nothing left to name.
@@ -600,6 +606,7 @@ class ImagesModel(internal val application: Application, private val storageRoot
         // Adjust's pending values land first, on the layer they were set for.
         commitAdjustNow()
         native.place(bytes,name,checkNotNull(mutable.value.identity).revision)
+        closeCommand()
         mutable.update { it.copy(inspector = ImagesTools.Inspector.LAYERS, updatedBySenko = false) }
         publish(checkNotNull(current.project),native,false)
         saveNow()
@@ -891,6 +898,8 @@ class ImagesModel(internal val application: Application, private val storageRoot
         if (state.busy || state.identity == null || index == steps - 1 || index !in 0 until steps + redo) { done?.invoke(null); return }
         // Adjust's values pending (or landing): a History jump waits, as Redo does.
         if (state.adjust.isPending || adjustCommits.get() > 0) { done?.invoke(null); return }
+        // So does one with a command's settings open: it would leave them behind.
+        if (commandSettings != null) { done?.invoke(null); return }
         // A name being typed is dropped, as Undo drops it: applied after the jump it would wipe the redo steps.
         endLayerRename(commit = false)
         if (state.cropDirty()) cancelCrop()
@@ -933,6 +942,7 @@ class ImagesModel(internal val application: Application, private val storageRoot
         }
         // Nothing of this image's rename reaches the next one.
         layerRename.cancel(); textEditing = false
+        closeCommand()
         refresh()
     }
     fun rename(project: ImageProject, name: String) = work {
@@ -1011,6 +1021,7 @@ class ImagesModel(internal val application: Application, private val storageRoot
         session?.close(); session = null; diskFingerprint = null
         mutable.update { ImagesState(busy = true, export = it.export, exportKind = it.exportKind, exportPending = it.exportPending) }
         layerRename.cancel(); textEditing = false
+        closeCommand()
         refresh()
     }
     fun delete(project: ImageProject) = work { require(session == null); store.delete(project.id); refresh() }
@@ -1062,8 +1073,11 @@ class ImagesModel(internal val application: Application, private val storageRoot
     fun error(message: String?) { mutable.update { it.copy(error = message?.take(240)) } }
     fun inspector(value: ImagesTools.Inspector) {
         val leaving = mutable.value.inspector
+        // An open command is cancelled first; a tool opened anew starts its list at the top.
+        closeCommand()
+        commandToReveal = null
         // The eyedropper belongs to the panel that armed it; an open layer rename ends (commits) with another tool.
-        if (value != leaving) { sampling = null; commitLayerRename(); adjustListOpen = false }
+        if (value != leaving) { sampling = null; commitLayerRename(); adjustListOpen = false; commandSearch = "" }
         // Leaving Adjust (another tool, or closing it) keeps the work: its pending values commit as one step (or a Done
         // still in flight lands). The new panel then opens on the committed image, as after Move.
         if (leaving == ImagesTools.Inspector.ADJUST && value != ImagesTools.Inspector.ADJUST) commitAdjust {
@@ -1584,12 +1598,71 @@ class ImagesModel(internal val application: Application, private val storageRoot
         run(action.command, params, done = done)
     }
 
-    // MARK: Command-form live preview (iOS twin: ImagesEditorModel.previewCommand / cancelCommandPreview)
+    // MARK: A command's settings (iOS twin: ImagesEditorModel.openCommand / previewCommand)
 
     /**
-     * A command form's live preview: [id] with [params] rendered on the worker as a staged frame. No revision, history or
-     * saved state changes until Apply runs the command; a new revision clears it. Never while a free transform is open
-     * (opening a form commits it), so only one staged frame is ever shown.
+     * Opens [command]'s settings over the open tool; with [layer], that adjustment layer's own. What is pending (a layer name,
+     * Move's transform, Adjust's values) is committed first: the settings are another edit, and only one staged frame shows.
+     * Main thread.
+     */
+    fun openCommand(command: JSONObject, layer: JSONObject? = null) {
+        closeCommand()
+        sampling = null
+        val settings = ImagesCommandSettings(this, command, layer)
+        commandSettings = settings
+        val now = mutable.value
+        if (layerRename.current == null && now.pending == null && !now.cropDirty() && !adjustUnsettled) { settings.opened(now.identity); return }
+        askScope.launch {
+            prepareForAsk()
+            if (commandSettings === settings) settings.opened(mutable.value.identity)
+        }
+    }
+    /** The panel's Cancel. While Apply runs the command there is nothing to cancel any more. */
+    fun cancelCommand() { if (commandSettings?.applying != true) closeCommand() }
+    /**
+     * The panel's Apply: the settings close when the command ran, and stay with what went wrong when it didn't. A tool or Ask
+     * Senko tapped meanwhile closes them; the command still lands, and the editor's notice says it if it fails.
+     */
+    fun applyCommand() {
+        val settings = commandSettings ?: return
+        settings.apply { if (commandSettings === settings) closeCommand() }
+    }
+    /** The one way a command's settings go: the canvas shows the image as it is, and the tool the command was picked from is there again. */
+    fun closeCommand() {
+        val settings = commandSettings ?: return
+        commandSettings = null
+        commandToReveal = settings.id
+        commandPreview?.cancel()
+        cancelCommandPreview()
+    }
+    /** The settings' Apply. [done] on the main thread, with what went wrong: the form says it, so the editor's notice doesn't. */
+    internal fun runSettings(id: String, params: JSONObject, draft: ImageIdentity?, done: (String?) -> Unit) {
+        val settings = commandSettings
+        run(id, params, draft) { result ->
+            val error = if (result != null) null else mutable.value.error ?: stillWorking()
+            askScope.launch {
+                if (error != null && commandSettings === settings) error(null)
+                done(error)
+            }
+        }
+    }
+    private var commandPreview: kotlinx.coroutines.Job? = null
+    /**
+     * [settings]' live preview with [params], 200 ms after the last change (a slider drag renders when it pauses); null for
+     * none. Apply keeps the frame up until its revision replaces it, so the canvas never flashes the image without it.
+     */
+    internal fun previewSettings(settings: ImagesCommandSettings, params: JSONObject?) {
+        commandPreview?.cancel()
+        if (params == null) { cancelCommandPreview(); return }
+        commandPreview = askScope.launch {
+            kotlinx.coroutines.delay(200)
+            if (commandSettings === settings && !settings.applying && !settings.isStale(mutable.value.identity)) previewCommand(settings.id, params)
+        }
+    }
+    /**
+     * [id] with [params] rendered on the worker as a staged frame. No revision, history or saved state changes until the
+     * command runs; a new revision clears it. Never while a free transform is open (opening a command's settings commits
+     * it), so only one staged frame is ever shown.
      */
     fun previewCommand(id: String, params: JSONObject) {
         val state = mutable.value
@@ -1598,7 +1671,7 @@ class ImagesModel(internal val application: Application, private val storageRoot
         val pixels = state.snapshot?.bitmap?.let { it.width * it.height } ?: 0
         staged.request(JSONArray().put(JSONObject().put("id", id).put("params", params)).toString(), identity.revision, pixels, final = true)
     }
-    /** Cancel, close or Preview off: the canvas goes back to the live pixels (never Move's open transform's frame). */
+    /** The canvas goes back to the live pixels (never Move's open transform's frame). */
     fun cancelCommandPreview() {
         if (mutable.value.pending != null) return
         staged.cancel()
@@ -1883,6 +1956,8 @@ class ImagesModel(internal val application: Application, private val storageRoot
         val project = state.project?.id ?: return
         if (state.identity == null || askClosing) return
         commitLayerRename()
+        // Senko's changes would leave a command's settings behind; its panel is where they were.
+        closeCommand()
         askPanel.open(project, withSelection) {
             com.usesenko.app.images.ask.ImagesEditorHost.forOpenProject(this, askPicturesOverride ?: askPictures())
         }

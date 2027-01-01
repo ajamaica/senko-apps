@@ -61,8 +61,10 @@ internal fun imagesDocument(state: ImagesState) = ShellDocument(SenkoEditorApp.P
 internal fun imagesCommands(state: ImagesState, model: ImagesModel) = ShellCommands(
     close = model::close,
     undo = { model.apply("""{"op":"undo"}""") }, redo = { model.apply("""{"op":"redo"}""") },
-    // Undo also clears Adjust's pending values (Reset); Redo waits while any are pending.
-    canUndo = !state.busy && state.canUndoNow, canRedo = !state.busy && state.canRedoNow,
+    // Undo also clears Adjust's pending values (Reset); Redo waits while any are pending. Both would leave a command's open
+    // settings behind: its Cancel and Apply come first.
+    canUndo = !state.busy && state.canUndoNow && model.commandSettings == null,
+    canRedo = !state.busy && state.canRedoNow && model.commandSettings == null,
     // With the selection on its chip when there is one.
     ask = { model.openAsk(withSelection = true) },
     canClose = !state.busy || state.askHolding,
@@ -90,10 +92,11 @@ internal fun ImagesModel.shellMenu(context: Context, state: ImagesState, mode: I
     )
 }
 
+/** They change the image: not under a command's settings that hold a change. */
 private fun ImagesModel.imageRows(context: Context, state: ImagesState, free: Boolean, actions: ImagesShellActions): List<ShellMenuRow> {
     val size = ShellMenuRow("images.menu.imageSize", context.getString(R.string.images_image_size_menu), Icons.Outlined.AspectRatio,
         value = state.preview?.let { context.getString(R.string.editor_dimensions, it.width, it.height) },
-        enabled = free && state.preview != null) { whenAvailable(command = actions.imageSize) }
+        enabled = free && !formChangeWaits && state.preview != null) { whenAvailable(command = actions.imageSize) }
     return listOf(size) + listOf(
         Triple("rotate90", R.string.images_rotate_cw, Icons.AutoMirrored.Outlined.RotateRight) to """{"op":"rotate","degrees":90}""",
         Triple("rotate270", R.string.images_rotate_ccw, Icons.AutoMirrored.Outlined.RotateLeft) to """{"op":"rotate","degrees":270}""",
@@ -101,14 +104,14 @@ private fun ImagesModel.imageRows(context: Context, state: ImagesState, free: Bo
         Triple("flipH", R.string.images_flip_horizontal, Icons.Outlined.Flip) to """{"op":"flip_horizontal"}""",
         Triple("flipV", R.string.images_flip_vertical, Icons.Outlined.SwapVert) to """{"op":"flip_vertical"}""",
     ).map { (row, operation) ->
-        ShellMenuRow("images.menu.${row.first}", context.getString(row.second), row.third, enabled = free) { whenAvailable { apply(operation) } }
+        ShellMenuRow("images.menu.${row.first}", context.getString(row.second), row.third, enabled = free && !formChangeWaits) { whenAvailable { apply(operation) } }
     }
 }
 
 /** History where the inspector doesn't have it, and Save while there is something to save. */
 private fun ImagesModel.projectRows(context: Context, state: ImagesState, mode: ImagesLayoutMode, free: Boolean, actions: ImagesShellActions) = buildList {
     if (mode != ImagesLayoutMode.WIDE) add(ShellMenuRow("images.menu.history", context.getString(R.string.images_history_title), Icons.Outlined.History,
-        action = actions.history))
+        enabled = !formChangeWaits, action = actions.history))
     if (state.dirty) add(ShellMenuRow("images.menu.save", context.getString(R.string.images_save), Icons.Outlined.Save, enabled = free) { whenAvailable { save() } })
 }
 
@@ -122,15 +125,15 @@ private suspend fun ImagesModel.infoLines(context: Context): List<ShellInfoLine>
     )
 }
 
-/** The strip's tools ([compact]) or the wide column's. */
+/** The strip's tools ([compact]) or the wide column's. All off while a command's settings hold a change another tool would lose. */
 @Composable
 internal fun imagesTools(state: ImagesState, model: ImagesModel, compact: Boolean): List<SenkoToolStripItem> = ImagesTools.visible(compact).map { tool ->
     // Brush and Erase share the Paint panel: only the one in use is chosen (wide shows both).
     SenkoToolStripItem("images.tool.${tool.id}", stringResource(tool.labelRes), toolIcon(tool.id),
-        selected = ImagesTools.selected(tool, state.inspector, model.erasing, compact), enabled = !state.busy) {
+        selected = ImagesTools.selected(tool, state.inspector, model.erasing, compact), enabled = !state.busy && !model.formChangeWaits) {
         val pick = ImagesTools.press(tool, state.inspector, model.erasing, compact)
         model.erasing = pick.erasing
-        if (pick.inspector != state.inspector) model.inspector(pick.inspector)
+        if (pick.inspector != state.inspector || model.commandSettings != null) model.inspector(pick.inspector)
     }
 }
 

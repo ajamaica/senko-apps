@@ -68,11 +68,11 @@ private fun List<ImagesHistoryRow>.editorRows(): List<EditorHistoryRow> = map { 
  */
 @Composable
 fun ImagesHistoryPanel(state: ImagesState, model: ImagesModel, modifier: Modifier = Modifier) {
-    EditorHistoryList(state.historyRows().editorRows(), "images.history", Icons.Outlined.Image, { model.jumpHistory(it) }, modifier, enabled = !state.busy)
+    EditorHistoryList(state.historyRows().editorRows(), "images.history", Icons.Outlined.Image, { model.jumpHistory(it) }, modifier, enabled = !state.busy && model.commandSettings == null)
 }
 
 /** The phone's History sheet (⋯ › History…): the panel over a sheet, the canvas live behind it. */
 @Composable
 fun ImagesHistorySheet(state: ImagesState, model: ImagesModel, onDismiss: () -> Unit) {
-    EditorHistorySheet(state.historyRows().editorRows(), "images.history", Icons.Outlined.Image, { model.jumpHistory(it) }, onDismiss, enabled = !state.busy)
+    EditorHistorySheet(state.historyRows().editorRows(), "images.history", Icons.Outlined.Image, { model.jumpHistory(it) }, onDismiss, enabled = !state.busy && model.commandSettings == null)
 }

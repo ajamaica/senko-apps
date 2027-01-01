@@ -3,16 +3,19 @@ package com.usesenko.app.images
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
+import com.usesenko.app.R
 import com.usesenko.app.images.ui.ImagesScreen
 import com.usesenko.app.ui.theme.SenkoTheme
 import org.junit.After
@@ -101,5 +104,58 @@ class ImagesShellTest {
         rule.onNodeWithTag("images.tool.move").performScrollTo().performClick(); flush()
         rule.onNodeWithTag("images.move.bar").assertIsDisplayed()
         assertTrue(!exists("images.inspector.move"))
+    }
+
+    private val blur = "filter.blur.gaussianBlur"
+    private fun openBlur() {
+        rule.onNodeWithTag("images.tool.effects").performScrollTo().performClick(); flush()
+        rule.onNodeWithTag("images.command.$blur").performScrollTo().performClick(); flush()
+        rule.onNodeWithTag("images.inspector.settings").assertIsDisplayed()
+    }
+    private fun change() { rule.runOnUiThread { checkNotNull(model.commandSettings)["radius"] = "4" }; flush() }
+
+    @Test fun anEffectsSettingsAreInThePanelAndCancelGoesBackToItsRow() {
+        openBlur()
+        // Undo and Redo would leave them behind, even as they opened; another tool only once they hold a change.
+        rule.onNodeWithTag("images.undo").assertIsNotEnabled()
+        rule.onNodeWithTag("images.tool.text").performScrollTo().assertIsEnabled()
+        change()
+        rule.onNodeWithTag("images.tool.text").assertIsNotEnabled()
+        rule.onNodeWithTag("images.bar.add").assertIsNotEnabled()
+        rule.waitUntil(5_000) { model.staged.image.value != null }
+        rule.onNodeWithTag("studio.panel.cancel").performClick(); flush()
+        assertNull(model.commandSettings)
+        rule.waitUntil(5_000) { model.staged.image.value == null }
+        rule.onNodeWithTag("images.command.$blur").assertIsDisplayed()
+        assertEquals("nothing ran", 0, model.state.value.undo)
+    }
+
+    @Test fun applyRunsTheEffectAsOneStep() {
+        openBlur(); change()
+        rule.onNodeWithTag("studio.panel.apply").performClick()
+        rule.waitUntil(5_000) { model.commandSettings == null && !model.state.value.busy }
+        assertNull(model.state.value.error)
+        assertEquals(1, model.state.value.undo)
+        rule.onNodeWithTag("images.inspector.effects").assertIsDisplayed()
+        rule.onNodeWithTag("images.undo").assertIsEnabled()
+    }
+
+    @Test fun whatApplyCantReadIsSaidInThePanel() {
+        openBlur()
+        rule.runOnUiThread { checkNotNull(model.commandSettings)["radius"] = "wide" }; flush()
+        rule.onNodeWithTag("studio.panel.apply").performClick(); flush()
+        rule.onNodeWithText(checkNotNull(model.commandSettings?.validation)).assertIsDisplayed()
+        assertEquals(0, model.state.value.undo)
+        // Back cancels them and stays in the editor.
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; flush()
+        assertNull(model.commandSettings)
+        assertEquals(ImagesTools.Inspector.EFFECTS, model.state.value.inspector)
+    }
+
+    @Test fun anImageChangedUnderThemCantBeAppliedTo() {
+        openBlur()
+        model.run("layer.duplicate"); flush()
+        rule.onNodeWithText(rule.activity.getString(R.string.images_settings_stale)).assertExists()
+        rule.onNodeWithTag("studio.panel.apply").assertIsNotEnabled()
     }
 }

@@ -25,9 +25,7 @@ import com.usesenko.app.ui.components.SenkoMenuDivider
 import com.usesenko.app.ui.direction.startsOnRight
 import com.usesenko.app.ui.components.SenkoCloseButton
 import com.usesenko.app.ui.components.SenkoEmptyState
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.layout.positionOnScreen
 import android.content.ClipData
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -642,17 +640,13 @@ internal fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modif
     val canvasDescription = stringResource(R.string.images_canvas_description)
     val density = LocalDensity.current
     val touchRadius = with(density) {24.dp.toPx()}
-    // The toolbar's band, plus what an open command form's sheet covers of the canvas: the image fits above both and
-    // the toolbar rides on the sheet's top edge, so the live preview stays in view. A State, so gesture handlers read it live.
-    var canvasBottom by remember { mutableFloatStateOf(Float.NaN) }
-    val covered = model.formSheetTop?.takeIf { model.commandFormOpen && !canvasBottom.isNaN() }?.let { (canvasBottom - it).coerceAtLeast(0f) } ?: 0f
     // The band is the toolbar's only while it shows (a tool with options): with none the image fits the whole canvas.
     val optionsShown = hasOptions(state, model)
     // Ask Senko's sheet covers the bottom of the canvas: the image fits above it too (window px, as the panel reports).
     var canvasWindow by remember { mutableStateOf(0f to 0f) }
     val askCovered = model.askSheetTop?.let { (canvasWindow.first + canvasWindow.second - it).coerceAtLeast(0f) } ?: 0f
     val bandState = rememberUpdatedState(ImagesCanvasZoom.band(
-        with(density) { ImagesCanvasZoom.bandDp(optionsShown).dp.toPx() } + covered, askCovered, canvasWindow.second,
+        with(density) { ImagesCanvasZoom.bandDp(optionsShown).dp.toPx() }, askCovered, canvasWindow.second,
         with(density) { ImagesCanvasZoom.LEAST_SHOWN_DP.dp.toPx() }))
     // The band's last state as the Fit was published with it: when it comes or goes, a chosen zoom keeps its real scale.
     val bandMemory = remember { booleanArrayOf(optionsShown) }
@@ -674,11 +668,13 @@ internal fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modif
     // The canvas menu: where it was pressed (canvas pixels) once the model prepared it, and this canvas's presses.
     var menuAt by remember { mutableStateOf<Offset?>(null) }
     val presses = remember { ImagesMenuPresses() }
-    // A command form's live preview is on the canvas: the selection and handle overlays step aside for it.
-    val formPreview = model.commandFormOpen && stagedImage != null
+    // A command's settings are open: the canvas pans and zooms, and no tool draws on it. With their live preview on it, the
+    // selection and handle overlays step aside.
+    val settling = model.commandSettings != null
+    val formPreview = settling && stagedImage != null
     // Not while Ask Senko holds the image: nothing in the menu could run, and its preparation would wait out the request.
-    val menuOk by rememberUpdatedState(!model.commandFormOpen && !state.askHolding)
-    LaunchedEffect(state.project?.id, state.inspector, model.commandFormOpen) { menuAt = null; presses.invalidate() }
+    val menuOk by rememberUpdatedState(!settling && !state.askHolding)
+    LaunchedEffect(state.project?.id, state.inspector, settling) { menuAt = null; presses.invalidate() }
     // The gesture handler lives across commits (keyed on the project and tool only), so it reads the latest state here:
     // restarting it on every busy/revision change would drop a resting palm or cut a quick second stroke.
     val latest by rememberUpdatedState(state)
@@ -770,7 +766,6 @@ internal fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modif
     val cropping = state.inspector == ImagesTools.Inspector.CROP && state.crop != null
     LaunchedEffect(sampling, transforming, cropping) { if (sampling || transforming || cropping) runCatching { focus.requestFocus() } }
     BoxWithConstraints(modifier.onGloballyPositioned {
-        canvasBottom = it.positionOnScreen().y + it.size.height
         canvasWindow = it.positionInWindow().y to it.size.height.toFloat()
     }.clipToBounds()
         // Any touch on the canvas ends an open layer rename (commits it), before the touch does anything else.
@@ -826,6 +821,7 @@ internal fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modif
                     // This gesture's view of the tool, taken as it lands; each stroke captures the model itself (begin).
                     val inspector=latest.inspector
                     val sample=armed
+                    val settings=model.commandSettings!=null
                     // A new press closes the menu and overtakes a menu press still being prepared.
                     presses.invalidate();menuAt=null
                     // Long press and secondary click open the canvas menu, except where a press draws (Brush, Select, Paths,
@@ -839,8 +835,8 @@ internal fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modif
                     // While the eyedropper is armed every tool's tap samples (a drag pans instead).
                     // Crop only edits where the touch lands on its frame (elsewhere it pans and pinches like any other canvas).
                     val grabsCrop=inspector!=ImagesTools.Inspector.CROP||cropGrab(latest,point(down.position),frame(box())?.let {(it.scale/density.density).toDouble()}?:1.0)!=null
-                    val edits=sample||tool&&grabsCrop
-                    val fits=ImagesCanvasZoom.doubleTapFits(inspector,sample)
+                    val edits=!settings&&(sample||tool&&grabsCrop)
+                    val fits=settings||ImagesCanvasZoom.doubleTapFits(inspector,sample)
                     val radius=frame(box())?.let {touchRadius.toDouble()/it.scale.coerceAtLeast(0.0001f)}?:24.0
                     // Dp per document pixel: the shared geometry's handle sizes and slop are in points (dp).
                     val scale=frame(box())?.let {(it.scale/density.density).toDouble()}?:1.0
@@ -994,7 +990,7 @@ internal fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modif
                         } else null
                         // The blank slot takes only a single tap, with no canvas tool open (iOS: its tap waits for the double
                         // tap to fail): once no second tap came, the Add menu opens. Every other gesture on it is the canvas's.
-                        if(tap&&!second&&!sample&&ImagesBlankRule.slotTakesTouches(inspector)&&slotBounds.rect?.contains(down.position)==true) {
+                        if(tap&&!second&&!sample&&!settings&&ImagesBlankRule.slotTakesTouches(inspector)&&slotBounds.rect?.contains(down.position)==true) {
                             slotBounds.pending=scope.launch {
                                 kotlinx.coroutines.delay(viewConfiguration.doubleTapTimeoutMillis)
                                 slotBounds.pending=null
@@ -1053,8 +1049,7 @@ internal fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modif
             }
         }
         ImagesCanvasTools(state, model, compact = maxWidth < 440.dp,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, top = 12.dp,
-                bottom = 12.dp + with(density) { covered.toDp() }))
+            modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp))
     }
 }
 

@@ -226,7 +226,7 @@ private fun Capped(content: @Composable () -> Unit) {
 private fun AddPill(state: ImagesState, model: ImagesModel, onAddImage: (Boolean) -> Unit) {
     val filled = ImagesCanvasBarRules.addFilled(state.blank)
     val scheme = MaterialTheme.colorScheme
-    val enabled = !state.busy
+    val enabled = !state.busy && !model.formChangeWaits
     val tint = (if (filled) scheme.onPrimary else scheme.primary).let { if (enabled) it else it.copy(alpha = .38f) }
     val shape = RoundedCornerShape(50)
     var open by remember { mutableStateOf(false) }
@@ -253,7 +253,8 @@ private fun Chip(state: ImagesState, model: ImagesModel, layer: BarLayer, showsN
     SenkoChip(layer.name, null, selected = open, onClick = { model.inspector(if (open) ImagesTools.Inspector.NONE else ImagesTools.Inspector.LAYERS) },
         // TalkBack reads the layer's name as the chip's description whether or not the name is drawn (as before).
         modifier = modifier.semantics { contentDescription = layer.name }.testTag("images.bar.layer"), leading = { LayerThumbnail(layer.thumbnail, layer.adjustment, side = LAYER_THUMB) },
-        trailing = Icons.Outlined.KeyboardArrowDown, showsLabel = showsName, onClickLabel = stringResource(R.string.images_open_layers))
+        trailing = Icons.Outlined.KeyboardArrowDown, showsLabel = showsName, onClickLabel = stringResource(R.string.images_open_layers),
+        enabled = !model.formChangeWaits)
 }
 
 /** The bar's layer thumbnail (content: the layer itself, not a glyph). */
