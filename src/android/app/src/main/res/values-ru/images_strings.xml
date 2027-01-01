@@ -10,9 +10,6 @@
     <string name="images_share">Поделиться</string>
     <string name="images_save_to_files">Сохранить в Файлы</string>
     <string name="images_share_image">Поделиться изображением</string>
-    <string name="images_more">Действия с изображением</string>
-    <string name="images_rename_title">Переименовать изображение</string>
-    <string name="images_rename_field">Имя</string>
     <string name="images_image_size_menu">Размер изображения…</string>
     <string name="images_image_size_title">Размер изображения</string>
     <string name="images_width">Ширина</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">Повернуть на 180°</string>
     <string name="images_flip_horizontal">Отразить слева направо</string>
     <string name="images_flip_vertical">Отразить сверху вниз</string>
-    <string name="images_add_image">Добавить изображение</string>
     <string name="images_from_photos">Фото</string>
     <string name="images_from_files">Файлы</string>
     <string name="images_save">Сохранить</string>
-    <string name="images_delete_menu">Удалить изображение…</string>
     <string name="images_delete_title">Удалить изображение?</string>
     <string name="images_delete_message">«%1$s» будет удалено без возможности восстановления.</string>
     <string name="images_delete_action">Удалить</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">Неопределённые области</string>
     <string name="images_cmd_filter_distort_ripple">Рябь</string>
     <string name="images_param_size">Размер</string>
+    <string name="images_info_file_size">Размер файла</string>
     <string name="images_cmd_filter_distort_polar_coordinates">Полярные координаты</string>
     <string name="images_cmd_filter_other_high_pass">Высокие частоты</string>
     <string name="images_cmd_filter_other_minimum">Минимум</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">Переместить назад</string>
     <string name="images_send_to_back">На задний план</string>
     <string name="images_preview">Предпросмотр</string>
-    <string name="images_history_menu">История…</string>
     <string name="images_history_title">История</string>
     <string name="images_history_accented_edges">Акцентированные края</string>
     <string name="images_history_adaptive_wide_angle">Адаптивный широкий угол</string>

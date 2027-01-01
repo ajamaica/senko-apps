@@ -10,9 +10,6 @@
     <string name="images_share">Partajează</string>
     <string name="images_save_to_files">Salvează în Fișiere</string>
     <string name="images_share_image">Distribuie imaginea</string>
-    <string name="images_more">Acțiuni pentru imagine</string>
-    <string name="images_rename_title">Redenumește imaginea</string>
-    <string name="images_rename_field">Nume</string>
     <string name="images_image_size_menu">Dimensiunea imaginii…</string>
     <string name="images_image_size_title">Dimensiunea imaginii</string>
     <string name="images_width">Lățime</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">Rotește cu 180°</string>
     <string name="images_flip_horizontal">Întoarce orizontal</string>
     <string name="images_flip_vertical">Întoarce vertical</string>
-    <string name="images_add_image">Adaugă imagine</string>
     <string name="images_from_photos">Poze</string>
     <string name="images_from_files">Fișiere</string>
     <string name="images_save">Salvează</string>
-    <string name="images_delete_menu">Șterge imaginea…</string>
     <string name="images_delete_title">Ștergi imaginea?</string>
     <string name="images_delete_message">„%1$s” va fi șters definitiv.</string>
     <string name="images_delete_action">Șterge</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">Zone nedefinite</string>
     <string name="images_cmd_filter_distort_ripple">Ondulare</string>
     <string name="images_param_size">Dimensiune</string>
+    <string name="images_info_file_size">Dimensiunea fișierului</string>
     <string name="images_cmd_filter_distort_polar_coordinates">Coordonate polare</string>
     <string name="images_cmd_filter_other_high_pass">Trece-sus</string>
     <string name="images_cmd_filter_other_minimum">Minimum</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">Trimitere în spate</string>
     <string name="images_send_to_back">Trimitere în ultimul plan</string>
     <string name="images_preview">Previzualizare</string>
-    <string name="images_history_menu">Istoric…</string>
     <string name="images_history_title">Istoric</string>
     <string name="images_history_accented_edges">Margini accentuate</string>
     <string name="images_history_adaptive_wide_angle">Unghi larg adaptiv</string>

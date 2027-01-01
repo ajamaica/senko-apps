@@ -2136,10 +2136,11 @@ only for an action.
 | Inspector tabs | `EditorPanelTabs` | `SenkoPanelTabs` |
 | Hairline beside the rail | `screenRightAlignment(in:)` from the direction helpers | no rail |
 
-**Android** has the same zones and the same command homes. Its `StudioShell` (package `ui/shell/studio`) is ready; Photos,
+**Android** has the same zones and the same command homes. Photos is on its `StudioShell` (package `ui/shell/studio`);
 Videos and Code move onto it one at a time. It has no side rail, so the forms are `Compact`, `Wide`, `Landscape` and
 `Tabletop`, and on a hinge each app keeps its current fold handling. The app passes the window's `insets` for the edges it
-touches, and draws Ask Senko's panel in `over`. The inspector is drawn on wide only, so what it must keep when the window
+touches, and draws Ask Senko's panel in `over`; while that sheet covers the strip, Back is the sheet's and a panel under it
+stays. The system's share sheet has no way to save a file, so an Export row of Photos asks: Save to Files or Share. The inspector is drawn on wide only, so what it must keep when the window
 folds lives in the app's model.
 
 #### How to put an app on the studio shell
@@ -2168,7 +2169,8 @@ folds lives in the app's model.
     right-to-left, and compare them with the gallery's shell states.
 
 The style check (`studio-shell`) refuses `sideRailActions`, `ToolbarItem`, `SenkoModeControl` and `SenkoToolStrip` in the
-editors' files, which it lists by name. A sheet of the editor's own keeps its navigation bar's buttons with a marker that
+editors' files, which it lists by name; on Android, in the files of the editors that have moved, `SenkoNavigationBar`,
+`SenkoEditorTitleButton`, `SenkoToolStrip`, `EditorHeaderCapsule` and Material's app bars. A sheet of the editor's own keeps its navigation bar's buttons with a marker that
 says so.
 
 ### iPhone Duo side rail (iOS)
@@ -2358,7 +2360,9 @@ Material app bar under `office/` or `decks/`, outside `office/shell/` and `offic
 own style is `.plain`; use `.buttonStyle(.senkoCircle)`, or `SenkoCircleButton`. A style set on a container around the
 button or given through a helper, a ternary or a variable, `PlainButtonStyle.plain`, a qualified `SwiftUI.Button`, and a
 label built by a helper are not seen), `studio-shell` (iOS: `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(`,
-`SenkoModeControl(` or `SenkoToolStrip(` in an editor's file of Photos, Videos or Code; the checker lists the files),
+`SenkoModeControl(` or `SenkoToolStrip(` in an editor's file of Photos, Videos or Code; Android:
+`SenkoNavigationBar(`, `SenkoEditorTitleButton(`, `SenkoToolStrip(`, `EditorHeaderCapsule(` or a Material app bar in
+Photos' editor; the checker lists the files),
 `bad-marker` (a marker that is not valid) and `padding` (off the space scale;
 report only, with `--report-padding`). The glyph-size rule reads a call across lines to its closing parenthesis; a marker on the
 call's first line or on the size's own line excuses it. The exact patterns are in

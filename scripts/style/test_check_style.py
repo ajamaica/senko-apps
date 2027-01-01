@@ -1207,6 +1207,9 @@ class StudioShellChrome(unittest.TestCase):
     CHROME = (".sideRailActions(true) {", "ToolbarItem(placement: .topBarTrailing) {", "ToolbarItemGroup(placement: .bottomBar) {",
               "ToolbarItem {", "ToolbarItemGroup {",
               "SenkoModeControl(modes: modes, selection: $mode)", "SenkoToolStrip(items: items, axis: .horizontal)")
+    ANDROID = tuple("src/android/app/src/main/java/com/usesenko/app/images/ui/" + name for name in ("ImagesEditor.kt", "ImagesShell.kt", "ImagesWideChrome.kt"))
+    ANDROID_CHROME = ("SenkoNavigationBar(title = {})", "SenkoEditorTitleButton(title, state)", "SenkoToolStrip(items, label, tag)",
+                      "EditorHeaderCapsule(Modifier) {", "CenterAlignedTopAppBar(title = {})", "BottomAppBar(actions = {})")
 
     def hits(self, rel, text):
         self.write(rel, text)
@@ -1221,12 +1224,23 @@ class StudioShellChrome(unittest.TestCase):
                 self.assertEqual(self.run_check().returncode, 1)
             self.write(rel, "let a = 1\n")
 
+    def test_studio_shell_flags_android_editor_chrome(self):
+        for rel in self.ANDROID:
+            for text in self.ANDROID_CHROME:
+                found = self.hits(rel, f"val a = 1\n    {text}\n")
+                self.assertEqual(len(found), 1, f"{rel} {text}: {found}")
+            # A tool's item, and a name that only ends like one, are not chrome.
+            self.assertEqual(self.hits(rel, "val a = SenkoToolStripItem(id, label, icon)\n"), [])
+        library = "src/android/app/src/main/java/com/usesenko/app/images/ui/ImagesScreen.kt"
+        self.assertEqual(self.hits(library, self.ANDROID_CHROME[0] + "\n"), [])
+
     def test_studio_shell_reads_files_that_exist(self):
         # A file that moves would leave the rule without a word.
         sys.path.insert(0, str(SCRIPT.parent))
         import check_style
         self.assertEqual(check_style.STUDIO_EDITORS, self.EDITORS)
-        for rel in check_style.STUDIO_EDITORS:
+        self.assertEqual(check_style.STUDIO_EDITORS_ANDROID, self.ANDROID)
+        for rel in check_style.STUDIO_EDITORS + check_style.STUDIO_EDITORS_ANDROID:
             self.assertTrue((SCRIPT.parents[2] / rel).is_file(), rel)
 
     def test_studio_shell_leaves_the_shell_and_the_libraries(self):

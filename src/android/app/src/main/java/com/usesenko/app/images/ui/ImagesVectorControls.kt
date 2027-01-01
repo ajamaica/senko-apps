@@ -116,7 +116,6 @@ fun ImagesTextControls(state:ImagesState,model:ImagesModel) {
         saved?.optJSONArray("colorRGBA")?.takeIf {it.length()==4}?.let {a->"#"+(0..3).joinToString("") {i->"%02x".format(a.getInt(i))}}?:model.brushColor
     }
     var color by remember {mutableStateOf(ImagesHex.parse(originalColor))}
-    Text(stringResource(if(layer==null)R.string.images_text_add else R.string.images_text_edit),style=MaterialTheme.typography.labelLarge)
     if(opening!=state.identity)Text(stringResource(R.string.images_text_stale),style=MaterialTheme.typography.bodySmall)
     SenkoField(stringResource(R.string.images_text_field),text,{text=it},singleLine=false,modifier=Modifier.fillMaxWidth())
     ImagesColorRow(color,allowsAlpha=true,sampling=model.sampling?.id=="text",

@@ -10,9 +10,6 @@
     <string name="images_share">共有</string>
     <string name="images_save_to_files">ファイルに保存</string>
     <string name="images_share_image">画像を共有</string>
-    <string name="images_more">画像アクション</string>
-    <string name="images_rename_title">画像名を変更</string>
-    <string name="images_rename_field">名前</string>
     <string name="images_image_size_menu">画像サイズ…</string>
     <string name="images_image_size_title">画像サイズ</string>
     <string name="images_width">幅</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">180° 回転</string>
     <string name="images_flip_horizontal">左右反転</string>
     <string name="images_flip_vertical">上下反転</string>
-    <string name="images_add_image">画像を追加</string>
     <string name="images_from_photos">写真</string>
     <string name="images_from_files">ファイル</string>
     <string name="images_save">保存</string>
-    <string name="images_delete_menu">画像を削除…</string>
     <string name="images_delete_title">画像を削除しますか？</string>
     <string name="images_delete_message">「%1$s」は完全に削除されます。</string>
     <string name="images_delete_action">削除</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">未定義領域</string>
     <string name="images_cmd_filter_distort_ripple">波紋</string>
     <string name="images_param_size">サイズ</string>
+    <string name="images_info_file_size">ファイルサイズ</string>
     <string name="images_cmd_filter_distort_polar_coordinates">極座標</string>
     <string name="images_cmd_filter_other_high_pass">ハイパス</string>
     <string name="images_cmd_filter_other_minimum">最小値</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">背面へ移動</string>
     <string name="images_send_to_back">最背面へ移動</string>
     <string name="images_preview">プレビュー</string>
-    <string name="images_history_menu">履歴…</string>
     <string name="images_history_title">履歴</string>
     <string name="images_history_accented_edges">エッジの強調</string>
     <string name="images_history_adaptive_wide_angle">アダプティブ広角</string>

@@ -44,7 +44,8 @@ or Files, or start drawing** where it fits.
 
 ## The bar under the canvas
 
-The canvas and a bar below it are one panel: radius 12, inset 8, a hairline between canvas and bar. The floating bar
+The canvas is a rounded panel (radius 12, inset 8) on the stage of the studio app shell, and this bar is the shell's
+stage bar. The floating bar
 at the canvas's foot keeps only the open tool's options and is not shown when the tool has none. Zoom moved from it
 to the bar under the canvas.
 
@@ -72,7 +73,7 @@ its 8 pt inset below the canvas while Layers is open, so the canvas is still a r
 The bar shows the selected layer's thumbnail and name leading (not a button: Layers is always open), and trailing
 zoom out, a zoom slider (log scale, 25 % to 1600 %), zoom in, the percentage and Fit. It drops the slider under 420
 wide and the steps under 280, keeping the steps in the percentage's menu. There is no Add pill in wide; Properties and
-Layers hold Add. The wide header keeps its zoom text ("· 38%") beside the size.
+Layers hold Add.
 
 ### Floating tool bar
 

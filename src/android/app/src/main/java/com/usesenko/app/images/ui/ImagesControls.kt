@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.usesenko.app.R
 import com.usesenko.app.ui.editor.EditorColorRow
 import com.usesenko.app.ui.editor.EditorHex
-import com.usesenko.app.ui.editor.EditorPanelHeader
 import com.usesenko.app.ui.editor.EditorPrimaryAction
 import com.usesenko.app.ui.editor.EditorSliderRow
 import com.usesenko.app.ui.editor.EditorTextAction
@@ -66,11 +65,6 @@ internal fun ImagesSliderRowCore(
 @Composable
 fun ImagesColorRow(color: Color, allowsAlpha: Boolean, sampling: Boolean? = null, onSampling: (Boolean) -> Unit = {}, onColor: (Color) -> Unit) =
     EditorColorRow(color, allowsAlpha, sampling, onSampling, tagPrefix = "images", onColor = onColor)
-
-/** The panel's title row with the tool's icon (`images.panel.header`, close `images.panel.close`). */
-@Composable
-fun ImagesPanelHeader(toolId: String?, title: String, onClose: () -> Unit) =
-    EditorPanelHeader(toolId?.let { toolIcon(it) }, title, headerTag = "images.panel.header", closeTag = "images.panel.close", onClose = onClose)
 
 /** A panel action: icon and label, 48dp tall. Destructive actions take the error colour. */
 @Composable

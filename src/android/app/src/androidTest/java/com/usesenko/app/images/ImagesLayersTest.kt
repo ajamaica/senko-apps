@@ -330,8 +330,8 @@ class ImagesLayersTest {
         phoneLayers()
         shot("images-phone-layers")
         val window = rule.onRoot().getBoundsInRoot()
-        // The phone panel: its header down to the inspector's bottom (the Layers panel and the layer's extras).
-        val panel = (bounds("images.inspector").bottom - bounds("images.panel.header").top).value
+        // The phone panel: its header, the Layers panel and the layer's extras.
+        val panel = bounds("images.inspector.layers").let { it.bottom - it.top }.value
         assertTrue("panel $panel ≤ 45% of ${window.bottom - window.top}", panel <= (window.bottom - window.top).value * 0.45f + 0.5f)
         rule.onNodeWithTag("images.panel.layers").assertIsDisplayed()
         rule.onNodeWithTag("images.panel.layers.blend").assertIsDisplayed()

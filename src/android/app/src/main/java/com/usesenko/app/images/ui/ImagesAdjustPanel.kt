@@ -1,10 +1,8 @@
 package com.usesenko.app.images.ui
 
-import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoBorder
-import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoAdjustDialReadout
 import com.usesenko.app.ui.components.SenkoAdjustRuler
 import com.usesenko.app.ui.components.SenkoAdjustRulerForm
@@ -40,7 +38,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.InvertColors
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.PhotoFilter
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Tune
@@ -532,70 +529,32 @@ private fun AdjustSlider(model: ImagesModel, dial: ImagesAdjustDial, value: Doub
         nudge = ImagesAdjustPanelRules.nudge(dial), tag = tag, key = dial, latestValue = { model.state.value.adjust.values[dial] })
 }
 
-// MARK: Header
+// MARK: Actions
 
 /**
- * Adjust's panel header: the tool's icon and title, then (on an eligible layer) the Looks toggle on a phone or a tabletop
- * whose looks row waits behind it, Reset, and Done (phone) or Apply (wide), then the existing close chevron. One row when it
- * fits; else the title and close on the first row and the actions right-aligned on a second. Tags: `images.panel.header`,
- * `images.panel.close`, `images.adjust.looks`, `images.adjust.reset`, `images.adjust.done`.
+ * What follows Adjust's title in the panel's header on an eligible layer: the Looks toggle on a phone or a tabletop whose
+ * looks row waits behind it, Reset, and Done (phone) or Apply (wide). Tags: `images.adjust.looks`, `images.adjust.reset`,
+ * `images.adjust.done`.
  */
 @Composable
-fun ImagesAdjustHeader(state: ImagesState, model: ImagesModel, wide: Boolean, tabletop: Boolean = false, available: Float = Float.POSITIVE_INFINITY) {
-    val eligible = state.adjustEligible
+internal fun ImagesAdjustActions(state: ImagesState, model: ImagesModel, wide: Boolean, tabletop: Boolean, available: Float) {
     val idle = !state.adjust.isPending || state.busy
     val line = with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp().value }
-    val looks = !wide && !model.adjustListOpen && eligible && !ImagesAdjustPanelRules.phoneLooksInline(tabletop, available, line)
-    val title = stringResource(R.string.images_tool_adjust)
-    Layout(contents = listOf(
-        {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(toolIcon("adjustments"), null, Modifier.size(SenkoIconSize.control), tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(SenkoSpace.s8))
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val looks = !wide && !model.adjustListOpen && !ImagesAdjustPanelRules.phoneLooksInline(tabletop, available, line)
+    CappedFont {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (looks) {
+                val open = model.adjustLooksOpen
+                val on = stringResource(R.string.images_on); val off = stringResource(R.string.images_off)
+                SenkoChip(stringResource(R.string.images_adjust_looks), Icons.Outlined.PhotoFilter, selected = open,
+                    onClick = { model.adjustLooksOpen = !open },
+                    modifier = Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(open); stateDescription = if (open) on else off; selected = open }
+                        .testTag("images.adjust.looks"))
             }
-        },
-        {
-            if (eligible) CappedFont {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (looks) {
-                        val open = model.adjustLooksOpen
-                        val on = stringResource(R.string.images_on); val off = stringResource(R.string.images_off)
-                        SenkoChip(stringResource(R.string.images_adjust_looks), Icons.Outlined.PhotoFilter, selected = open,
-                            onClick = { model.adjustLooksOpen = !open },
-                            modifier = Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(open); stateDescription = if (open) on else off; selected = open }
-                                .testTag("images.adjust.looks"))
-                    }
-                    SenkoActionButton(stringResource(R.string.images_adjust_reset), Icons.Outlined.RestartAlt, { model.resetAdjust() }, SenkoActionKind.Secondary,
-                        SenkoActionSize.Compact, enabled = !idle, modifier = Modifier.testTag("images.adjust.reset"), dense = true)
-                    SenkoActionButton(stringResource(if (wide) R.string.images_apply else R.string.images_adjust_done), Icons.Outlined.Check, { model.commitAdjust() },
-                        SenkoActionKind.Primary, SenkoActionSize.Compact, enabled = !idle, modifier = Modifier.testTag("images.adjust.done"), dense = true)
-                }
-            }
-        },
-        {
-            SenkoIconButton(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.editor_close_panel), { model.inspector(ImagesTools.Inspector.NONE) },
-                selected = null, modifier = Modifier.testTag("images.panel.close"))
-        },
-    ), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("images.panel.header")) { (titleM, actionsM, closeM), constraints ->
-        val width = constraints.maxWidth
-        val close = closeM.map { it.measure(Constraints()) }
-        val closeW = close.maxOfOrNull { it.width } ?: 0
-        val actions = actionsM.map { it.measure(Constraints(maxWidth = width)) }
-        val actionsW = actions.maxOfOrNull { it.width } ?: 0
-        val titleMin = titleM.maxOfOrNull { it.minIntrinsicWidth(Constraints.Infinity) } ?: 0
-        val oneRow = titleMin + 8 + actionsW + closeW <= width
-        val titles = titleM.map { it.measure(Constraints(maxWidth = max(0, width - closeW - (if (oneRow) actionsW + 8 else 0)))) }
-        val titleH = titles.maxOfOrNull { it.height } ?: 0
-        val closeH = close.maxOfOrNull { it.height } ?: 0
-        val actionsH = actions.maxOfOrNull { it.height } ?: 0
-        val minH = 48.dp.roundToPx()
-        val firstRow = maxOf(minH, titleH, closeH, if (oneRow) actionsH else 0)
-        val height = if (oneRow || actionsW == 0) firstRow else firstRow + actionsH
-        layout(width, height) {
-            titles.forEach { it.placeRelative(0, (firstRow - it.height) / 2) }
-            close.forEach { it.placeRelative(width - closeW, (firstRow - it.height) / 2) }
-            if (oneRow) actions.forEach { it.placeRelative(width - closeW - actionsW, (firstRow - it.height) / 2) }
-            else actions.forEach { it.placeRelative(width - actionsW, firstRow) }
+            SenkoActionButton(stringResource(R.string.images_adjust_reset), Icons.Outlined.RestartAlt, { model.resetAdjust() }, SenkoActionKind.Secondary,
+                SenkoActionSize.Compact, enabled = !idle, modifier = Modifier.testTag("images.adjust.reset"), dense = true)
+            SenkoActionButton(stringResource(if (wide) R.string.images_apply else R.string.images_adjust_done), Icons.Outlined.Check, { model.commitAdjust() },
+                SenkoActionKind.Primary, SenkoActionSize.Compact, enabled = !idle, modifier = Modifier.testTag("images.adjust.done"), dense = true)
         }
     }
 }

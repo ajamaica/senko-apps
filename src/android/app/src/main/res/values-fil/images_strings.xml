@@ -10,9 +10,6 @@
     <string name="images_share">Ibahagi</string>
     <string name="images_save_to_files">I-save sa Files</string>
     <string name="images_share_image">I-share ang larawan</string>
-    <string name="images_more">Mga aksyon sa larawan</string>
-    <string name="images_rename_title">Palitan ang pangalan ng larawan</string>
-    <string name="images_rename_field">Pangalan</string>
     <string name="images_image_size_menu">Laki ng larawan…</string>
     <string name="images_image_size_title">Laki ng larawan</string>
     <string name="images_width">Lapad</string>
@@ -26,11 +23,9 @@
     <string name="images_rotate_180">I-rotate ng 180°</string>
     <string name="images_flip_horizontal">I-flip nang Pahalang</string>
     <string name="images_flip_vertical">I-flip nang Patayo</string>
-    <string name="images_add_image">Magdagdag ng larawan</string>
     <string name="images_from_photos">Mga Larawan</string>
     <string name="images_from_files">Mga File</string>
     <string name="images_save">I-save</string>
-    <string name="images_delete_menu">Burahin ang larawan…</string>
     <string name="images_delete_title">Burahin ang larawan?</string>
     <string name="images_delete_message">Permanenteng buburahin ang “%1$s”.</string>
     <string name="images_delete_action">Burahin</string>
@@ -255,6 +250,7 @@
     <string name="images_param_undefined_areas">Mga hindi natukoy na lugar</string>
     <string name="images_cmd_filter_distort_ripple">Ripple</string>
     <string name="images_param_size">Laki</string>
+    <string name="images_info_file_size">Laki ng file</string>
     <string name="images_cmd_filter_distort_polar_coordinates">Polar coordinates</string>
     <string name="images_cmd_filter_other_high_pass">High pass</string>
     <string name="images_cmd_filter_other_minimum">Minimum</string>
@@ -683,7 +679,6 @@
     <string name="images_send_backward">Iusad Paatras</string>
     <string name="images_send_to_back">Ipadala sa Likod</string>
     <string name="images_preview">Preview</string>
-    <string name="images_history_menu">History…</string>
     <string name="images_history_title">History</string>
     <string name="images_history_accented_edges">Mga may-diin na gilid</string>
     <string name="images_history_adaptive_wide_angle">Adaptive na wide angle</string>

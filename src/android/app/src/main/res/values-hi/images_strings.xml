@@ -9,9 +9,6 @@
     <string name="images_share">शेयर करें</string>
     <string name="images_save_to_files">फ़ाइलें में सहेजें</string>
     <string name="images_share_image">इमेज शेयर करें</string>
-    <string name="images_more">इमेज एक्शन</string>
-    <string name="images_rename_title">इमेज का नाम बदलें</string>
-    <string name="images_rename_field">नाम</string>
     <string name="images_image_size_menu">इमेज का आकार…</string>
     <string name="images_image_size_title">इमेज का आकार</string>
     <string name="images_width">चौड़ाई</string>
@@ -25,11 +22,9 @@
     <string name="images_rotate_180">180° घुमाएँ</string>
     <string name="images_flip_horizontal">क्षैतिज रूप से पलटें</string>
     <string name="images_flip_vertical">लंबवत रूप से पलटें</string>
-    <string name="images_add_image">इमेज जोड़ें</string>
     <string name="images_from_photos">फ़ोटो</string>
     <string name="images_from_files">फ़ाइलें</string>
     <string name="images_save">सहेजें</string>
-    <string name="images_delete_menu">इमेज हटाएँ…</string>
     <string name="images_delete_title">इमेज हटाएँ?</string>
     <string name="images_delete_message">“%1$s” हमेशा के लिए हटा दी जाएगी।</string>
     <string name="images_delete_action">हटाएँ</string>
@@ -254,6 +249,7 @@
     <string name="images_param_undefined_areas">अपरिभाषित क्षेत्र</string>
     <string name="images_cmd_filter_distort_ripple">तरंग</string>
     <string name="images_param_size">आकार</string>
+    <string name="images_info_file_size">फ़ाइल का आकार</string>
     <string name="images_cmd_filter_distort_polar_coordinates">पोलर निर्देशांक</string>
     <string name="images_cmd_filter_other_high_pass">हाई पास</string>
     <string name="images_cmd_filter_other_minimum">न्यूनतम</string>
@@ -682,7 +678,6 @@
     <string name="images_send_backward">एक स्तर पीछे भेजें</string>
     <string name="images_send_to_back">सबसे पीछे भेजें</string>
     <string name="images_preview">प्रीव्यू</string>
-    <string name="images_history_menu">इतिहास…</string>
     <string name="images_history_title">इतिहास</string>
     <string name="images_history_accented_edges">उभरे हुए किनारे</string>
     <string name="images_history_adaptive_wide_angle">अडैप्टिव वाइड एंगल</string>

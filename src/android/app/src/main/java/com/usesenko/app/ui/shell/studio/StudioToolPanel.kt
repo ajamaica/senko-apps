@@ -73,12 +73,12 @@ class StudioPanel(
  * The studio shell's tool panel (docs/design/senko-style.md, "Studio app shell", zone 7), in place over the tool strip: a
  * pinned header over the app's content, which scrolls, as tall as they are up to the room it is given. Where the header
  * would leave less than a control row, the title leads the scrolling content and only the buttons stay pinned. Back closes
- * it. iOS twin: SenkoShell/Studio/StudioToolPanel.swift.
+ * it, unless a sheet is over it ([closesOnBack]). iOS twin: SenkoShell/Studio/StudioToolPanel.swift.
  */
 @Composable
-internal fun StudioToolPanel(panel: StudioPanel, modifier: Modifier = Modifier) {
+internal fun StudioToolPanel(panel: StudioPanel, modifier: Modifier = Modifier, closesOnBack: Boolean = true) {
     val colors = MaterialTheme.colorScheme
-    BackHandler { (panel.back ?: panel.close)() }
+    BackHandler(closesOnBack) { (panel.back ?: panel.close)() }
     BoxWithConstraints(modifier.fillMaxWidth().background(colors.surfaceContainer).semantics { paneTitle = panel.title }.testTag(panel.id)) {
         var header by remember(panel.id) { mutableIntStateOf(0) }
         val row = with(LocalDensity.current) { SenkoControl.hitArea.roundToPx() }

@@ -35,7 +35,6 @@ import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.FitScreen
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -148,11 +147,11 @@ object ImagesCanvasBarRules {
 }
 
 /**
- * The bar under the canvas (the canvas and it are one rounded panel; the editor draws the hairline between them). Phone
+ * The canvas's bar, in the shell's stage bar. Phone
  * and tabletop: + Add (the one Add menu), the layer chip (the selected layer's thumbnail, name and a chevron; opens
  * Layers), then the zoom as a percentage of actual pixels (tap: Fit ↔ 100%; long press: Fit, 50%, 100%, 200%, Zoom in,
  * Zoom out) and Fit. Wide: the selected layer's thumbnail and name as plain text (Layers is always open there), then Zoom
- * out, a zoom slider, Zoom in, the percentage and Fit; no + Add (Properties and Layers hold it). `surface`, 48dp high,
+ * out, a zoom slider, Zoom in, the percentage and Fit; no + Add (Properties and Layers hold it). 48dp high,
  * 48dp targets. iOS twin: ImagesCanvasBar.swift (same tags).
  */
 @Composable
@@ -167,7 +166,7 @@ internal fun ImagesCanvasBar(state: ImagesState, model: ImagesModel, wide: Boole
     val layer = BarLayer(ImagesCanvasBarRules.chipTitle(active?.optString("name")) ?: stringResource(R.string.images_tool_layers),
         id?.let { images[it] }, adjustment)
     val largeFont = ImagesEditorLayout.largeFont(LocalDensity.current.fontScale)
-    BoxWithConstraints(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).testTag("images.bar")) {
+    BoxWithConstraints(modifier.fillMaxWidth().testTag("images.bar")) {
         val width = maxWidth.value
         if (wide) Capped {
             val arrangement = ImagesCanvasBarRules.wideArrangement(width)

@@ -89,23 +89,22 @@ class ImagesTabletopLayoutTest {
         ImagesEditorLayout.debugTabletopAnyWindow = true
         show()
         val crease = crease()
-        // The upright half: title and canvas (with its floating toolbar) above the crease; the flat half: the strip.
+        // The upright half: title and canvas (with its floating toolbar) above the crease; the flat half: the canvas's bar, the pane and the strip.
         val canvas = bounds("images.canvas")
         assertTrue("the canvas ends at the crease (${canvas.bottom} > $crease)", canvas.bottom <= crease + 1)
         assertTrue("the canvas keeps room (${canvas.height})", canvas.height >= 120)
         assertTrue("the title is above the crease", bounds("images.editor.title").bottom <= crease + 1)
-        assertTrue("the bar under the canvas is above the crease", bounds("images.canvas.tool.zoom").bottom <= crease + 1)
-        assertTrue("+ Add is above the crease", bounds("images.bar.add").bottom <= crease + 1)
-        assertEquals("the flat half starts at the crease", crease, bounds("images.tabletop.flat").top, 1.5f)
-        assertTrue("the tool strip is below the crease", bounds("images.tools.strip").top >= crease - 1)
+        assertEquals("the canvas's bar leads the flat half", crease, bounds("images.bar").top, 2f)
+        assertEquals("the pane follows it", bounds("images.bar").bottom, bounds("images.tabletop.flat").top, 1.5f)
+        assertTrue("the tool strip is below the crease", bounds("images.tools").top >= crease - 1)
         // No tool: the flat half holds Properties' no-tool pane (Add and Image) between the crease and the strip.
         assertTrue("the pane is below the crease", bounds("images.inspector.none").top >= crease - 1)
         val photos = bounds("images.properties.add.photos")
-        assertTrue("Photos is on the flat half, above the strip", photos.top >= crease - 1 && photos.bottom <= bounds("images.tools.strip").top + 1)
+        assertTrue("Photos is on the flat half, above the strip", photos.top >= crease - 1 && photos.bottom <= bounds("images.tools").top + 1)
         rule.onNodeWithTag("images.properties.add.text").performScrollTo().assertExists()
         shot("images-tabletop-no-tool")
-        // ⋯ keeps History (not wide).
-        rule.onNodeWithTag("images.editor.more").performClick(); flush()
+        // The menu keeps History (not wide).
+        rule.onNodeWithTag("images.editor.title").performClick(); flush()
         rule.onNodeWithTag("images.menu.history").assertExists()
         rule.onNodeWithTag("images.menu.history").performClick(); flush()
         rule.onNodeWithTag("images.history.sheet").assertExists()
@@ -146,7 +145,7 @@ class ImagesTabletopLayoutTest {
         // Tabletop beats wide (a fold half-open on its side): with the width rule lowered, still tabletop.
         ImagesEditorLayout.wideMinWidthOverride = 300f; flush()
         rule.onNodeWithTag("images.tabletop.flat").assertExists()
-        rule.onNodeWithTag("images.tools").assertDoesNotExist()
+        rule.onNodeWithTag("images.panel.tab.properties").assertDoesNotExist()
     }
 
     @Test fun tabletopRenameSurvivesABlurAndCommitsOnce() {
@@ -166,7 +165,7 @@ class ImagesTabletopLayoutTest {
             val ime = ViewCompat.getRootWindowInsets(view)!!.getInsets(WindowInsetsCompat.Type.ime()).bottom / view.resources.displayMetrics.density
             val screen = view.rootView.height / view.resources.displayMetrics.density
             assertTrue("the field stays above the keyboard (${field.bottom} > ${screen - ime})", field.bottom <= screen - ime + 1)
-            rule.onNodeWithTag("images.tools.strip").assertDoesNotExist()
+            rule.onNodeWithTag("images.tools").assertDoesNotExist()
             // The window resizes rather than pans: the bar and the canvas stay on screen above the panel.
             assertTrue("the bar stays on screen", bounds("images.editor.done").top >= bounds("images.editor.area").top - 1)
             assertTrue("the canvas keeps some room", bounds("images.canvas").height > 40)
@@ -192,7 +191,7 @@ class ImagesTabletopLayoutTest {
         assertFalse(model.textEditing)
         // The keyboard goes away with the field: the split comes back, the strip below the crease.
         waitForKeyboard(false)
-        assertTrue("the strip is back below the crease", bounds("images.tools.strip").top >= crease - 1)
+        assertTrue("the strip is back below the crease", bounds("images.tools").top >= crease - 1)
 
         // Another tool commits a rename too (one step). Layers is still open.
         rule.onNodeWithTag("images.layers.row.$layer").performScrollTo().performClick(); flush()
