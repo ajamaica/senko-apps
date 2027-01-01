@@ -105,7 +105,6 @@
     <string name="code_tab_files">फ़ाइलें</string>
     <string name="code_tabs_close">%1$s बंद करें</string>
     <string name="code_tabs_limit">ज़्यादा से ज़्यादा %1$d टैब खुले रह सकते हैं, और बाकी में बिना सहेजे बदलाव हैं। दूसरा खोलने के लिए किसी एक को सहेजें या बंद करें।</string>
-    <string name="code_breadcrumb">पाथ</string>
     <string name="code_go_to_file">फ़ाइल पर जाएँ</string>
     <string name="code_quick_open_field">फ़ाइल का नाम</string>
     <string name="code_new_file">नई फ़ाइल</string>
@@ -228,7 +227,6 @@
     </plurals>
     <string name="code_replace_include">%1$s शामिल करें</string>
     <string name="code_replace_truncated">पहले 10,000 मिलान दिखाए जा रहे हैं। बदलने के लिए खोज को सीमित करें।</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">चलाएँ</string>
     <string name="code_git_title">Git जल्द आ रहा है</string>
@@ -954,4 +952,7 @@
     <string name="code_server_card_senko_asked">Senko ने यह लैंग्वेज सर्वर माँगा है। जब तक आप यह न देख लें कि वह कैसे शुरू होगा और शुरू करें पर टैप न करें, कुछ शुरू नहीं होगा।</string>
     <string name="code_server_review">दिखाएँ कि यह कैसे शुरू होगा</string>
     <string name="code_server_card_not_set_up">Senko ने %1$s माँगा है, जो इस प्रोजेक्ट के लिए सेट अप नहीं है। लैंग्वेज सर्वर में इसके लिए एक बिल्ड मशीन चुनें, फिर उसे वहीं से शुरू करें।</string>
+    <string name="code_show_in_files">फ़ाइलें में दिखाएँ</string>
+    <string name="code_info_folder">फ़ोल्डर</string>
+    <string name="code_still_working">Code अभी काम कर रहा है। थोड़ी देर बाद फिर से कोशिश करें।</string>
 </resources>

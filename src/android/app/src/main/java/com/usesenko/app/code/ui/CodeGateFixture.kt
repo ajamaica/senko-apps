@@ -18,13 +18,13 @@ import com.usesenko.app.code.core.CodeQuery
 import com.usesenko.app.code.core.CodeSearchModel
 import com.usesenko.app.code.core.CodeSel
 import com.usesenko.app.code.core.CodeStore
+import java.io.File
+import kotlin.coroutines.resume
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import kotlin.coroutines.resume
 
 /**
  * Debug builds only (every entry returns at once unless [BuildConfig.DEBUG]): `am start -n …/.MainActivity
@@ -82,7 +82,7 @@ internal object CodeGateFixture {
 
         // Tree: the request to the root's rows on screen in the Files tab.
         while (model.loading || model.tree.rows.isEmpty()) delay(1)
-        model.phoneTab = CodePhoneTab.FILES
+        model.choose(CodePhoneTab.FILES)
         frames()
         out.put("tree_shown_ms", ms(start)).put("tree_root_rows", model.tree.rows.size)
 
@@ -123,7 +123,7 @@ internal object CodeGateFixture {
             .put("search_files", search.results.size)
 
         // Typing: 200 keystrokes in the middle of the 5,000-line file through an input connection, as the IME's.
-        model.phoneTab = CodePhoneTab.CODE
+        model.choose(CodePhoneTab.CODE)
         model.show(TYPE_PATH, CodeSel.caret(CodePos(2_500, 0)))
         while (model.editor.lineCount < 5_000) delay(1)
         frames()
@@ -172,7 +172,7 @@ internal object CodeGateFixture {
         // Leave the project as it opened (no tabs, Senko tab), so the next launch measures the same thing.
         model.flush()
         for (tab in model.tabs.toList()) model.closeTab(tab.id)
-        model.phoneTab = CodePhoneTab.SENKO
+        model.choose(CodePhoneTab.SENKO)
         delay(1_000)
         File(activity.filesDir, "code-gate.jsonl").appendText(out.toString() + "\n")
     }

@@ -143,6 +143,8 @@ MENU_ROW_NOTE = " (no class excuses an Android menu row; use SenkoMenuItem, with
 NAME_ALLOW = {
     "src/android/app/src/main/java/com/usesenko/app/images/ui/ImagesLayersPanel.kt::NameButton":
         "inline rename target, not a button style: text that turns into a field",
+    "src/android/app/src/main/java/com/usesenko/app/code/ui/CodeStatusLine.kt::PathButton":
+        "the status line's path, not a button style: the file's path as text, which shows the file in Files",
 }
 MARKER_TEXT = re.compile(r"//\s*style:\s*exception\b")
 MARKER = re.compile(r"//\s*style:\s*exception\s*\((.*)\)")
@@ -192,9 +194,11 @@ STUDIO_EDITORS = ("src/ios/Images/UI/ImagesEditorView.swift", "src/ios/Images/UI
                   "src/ios/Code/UI/CodeWorkspaceView.swift", "src/ios/Code/UI/CodeShell.swift",
                   "src/ios/Code/UI/CodePhoneTabs.swift", "src/ios/Code/UI/CodeWidePanes.swift",
                   "src/ios/Code/Git/CodeGitTabView.swift", "src/ios/Code/Run/CodeRunTabView.swift")
-# The same on Android, an app at a time as it moves onto the shell.
+# The same on Android.
 STUDIO_EDITORS_ANDROID = tuple(ANDROID_APP + path for path in ("images/ui/ImagesEditor.kt", "images/ui/ImagesShell.kt", "images/ui/ImagesWideChrome.kt",
-                                                               "videos/VideosEditor.kt", "videos/VideosShell.kt"))
+                                                               "videos/VideosEditor.kt", "videos/VideosShell.kt",
+                                                               "code/ui/CodeWorkspaceScreen.kt", "code/ui/CodeShell.kt", "code/ui/CodePhoneTabs.kt",
+                                                               "code/ui/CodeWidePanes.kt", "code/git/CodeGitTab.kt", "code/run/CodeRunTab.kt"))
 # Editor chrome only an app shell draws (docs/design/senko-style.md, "Office app shell" and "Studio app shell"):
 # (rule, the editors' files, what is not an editor among them, the chrome, the reason).
 SHELL_CHROME = (

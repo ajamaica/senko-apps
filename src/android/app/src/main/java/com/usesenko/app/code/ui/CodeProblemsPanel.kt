@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,10 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -43,19 +44,17 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
-import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.graphics.vector.ImageVector
-import com.usesenko.app.ui.components.SenkoActionSize
-import com.usesenko.app.ui.components.SenkoActionKind
-import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.code.core.CodeDiagnostic
 import com.usesenko.app.code.core.CodeLayoutMode
 import com.usesenko.app.code.core.CodeUntrustedText
 import com.usesenko.app.code.senko.cards.CodeVisibleText
+import com.usesenko.app.ui.components.SenkoActionButton
+import com.usesenko.app.ui.components.SenkoActionKind
+import com.usesenko.app.ui.components.SenkoActionSize
 import com.usesenko.app.ui.components.SenkoCloseButton
 import com.usesenko.app.ui.components.SenkoEmptyState
-import kotlinx.coroutines.launch
 import com.usesenko.app.ui.theme.SenkoIconSize
+import kotlinx.coroutines.launch
 
 /** "Error on line 41": Senko's own words for a diagnostic on the chip (never the server's text). */
 internal fun CodeDiagnostic.chipLabel(context: android.content.Context): String = context.getString(when (severity) {
@@ -167,15 +166,18 @@ fun CodeProblemsSheet(model: CodeWorkspaceModel, onDismiss: () -> Unit) {
     }
 }
 
-/** Problems on wide windows: a panel over the terminal slot, with its title and ✕. */
+/** Problems on wide windows: a panel over the terminal slot, with its title and ✕, at most [PANEL_MOST] tall. */
 @Composable
 fun CodeProblemsPanel(model: CodeWorkspaceModel, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().height(260.dp).background(MaterialTheme.colorScheme.background).testTag("code.problems")) {
+    Column(modifier.fillMaxWidth().heightIn(max = PANEL_MOST).background(MaterialTheme.colorScheme.background).testTag("code.problems")) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ProblemsHeader(onClose)
         CodeProblemsList(model, onDone = {}, Modifier.weight(1f))
     }
 }
+
+/** The most the wide panel takes from the editor. */
+private val PANEL_MOST = 260.dp
 
 @Composable
 private fun ProblemsHeader(onClose: () -> Unit, sheet: Boolean = false) {
@@ -195,7 +197,7 @@ fun CodeProblemsToggle(model: CodeWorkspaceModel) {
     val hint = stringResource(R.string.code_problems_opens)
     // The label and the count stay what is spoken; "Opens Problems" is the action's own description.
     SenkoActionButton(stringResource(R.string.code_problems) + if (counts.isEmpty) "" else " ${counts.total}", Icons.Outlined.WarningAmber,
-        { model.problemsShown = !model.problemsShown }, kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact,
+        { model.problemsShown = !model.problemsShown }, kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, dense = true,
         modifier = Modifier.testTag("code.problems.toggle"), singleLine = true, onClickLabel = hint)
 }
 
@@ -231,7 +233,7 @@ fun CodeProblemCounts(counts: CodeDiagnosticsModel.Counts, compact: Boolean, onO
     }
 }
 
-/** Problems for this layout: the phone's sheet (the wide panel is placed by [CodeWidePanes]). */
+/** Problems for this layout: the phone's sheet (the wide panel is [CodeWideWorkspace]'s). */
 @Composable
 fun CodeProblemsHost(model: CodeWorkspaceModel) {
     if (!model.problemsShown || model.layout == CodeLayoutMode.WIDE) return

@@ -160,7 +160,7 @@ class CodeCardsFlowTest {
         waitFor(15_000) { true.takeIf { !onMain { vm.isStreaming.value } } }
         val typed = onMain { host!!.session!!.wholeText(workspace.active!!.buffer) }
         assertTrue("the typing is the person's, Senko's edit waits: $typed", typed.contains("Hi ") && !typed.contains("Edited by Senko."))
-        onMain { workspace.phoneTab = CodePhoneTab.CODE }
+        onMain { workspace.choose(CodePhoneTab.CODE) }
         need("code.pending.accept")
         shot("5-pending-suggestion")
         click("code.pending.accept")
@@ -184,11 +184,11 @@ class CodeCardsFlowTest {
         assertNull("no running bar while Senko waits for the answer", node("chat.tools.running"))
         shot("3-approval-card")
 
-        onMain { workspace.phoneTab = CodePhoneTab.FILES }
+        onMain { workspace.choose(CodePhoneTab.FILES) }
         need("code.approve.banner")
         shot("4-approval-banner-files")
         click("code.approve.banner.show")
-        assertEquals(CodePhoneTab.SENKO, onMain { workspace.phoneTab })
+        assertTrue("Senko is in view", onMain { workspace.senkoOpen })
         click("code.approve.deny")
         need("code.approve.decision")
         assertNull(node("code.approve.allow"))

@@ -37,13 +37,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
-import com.usesenko.app.ui.components.SenkoBannerAction
-import com.usesenko.app.ui.components.SenkoBanner
 import com.usesenko.app.ui.components.SenkoActionButton
-import com.usesenko.app.ui.theme.SenkoSpace
-import com.usesenko.app.ui.theme.SenkoRadius
-import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.components.SenkoBanner
+import com.usesenko.app.ui.components.SenkoBannerAction
 import com.usesenko.app.ui.components.SenkoEmptyState
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoRadius
+import com.usesenko.app.ui.theme.SenkoSpace
 
 /** The Git pane until Phase 4: an empty state with the current branch (`.git/HEAD`) when the project has one. */
 @Composable
@@ -86,7 +86,7 @@ fun CodeTerminalSlot(onOpenTerminal: () -> Unit, modifier: Modifier = Modifier, 
                 problems()
                 Spacer(Modifier.width(8.dp))
             }
-            CodeOutlinedAction(stringResource(R.string.code_open_terminal), Icons.Outlined.Terminal, onOpenTerminal, "code.terminal.open")
+            CodeBarAction(stringResource(R.string.code_open_terminal), Icons.Outlined.Terminal, "code.terminal.open", circle = false, onOpenTerminal)
         }
     }
 }

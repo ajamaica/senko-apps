@@ -105,7 +105,6 @@
     <string name="code_tab_files">Bestanden</string>
     <string name="code_tabs_close">Sluit %1$s</string>
     <string name="code_tabs_limit">Er kunnen maximaal %1$d tabbladen open zijn, en de andere hebben niet-bewaarde wijzigingen. Bewaar of sluit er een om een ander te openen.</string>
-    <string name="code_breadcrumb">Pad</string>
     <string name="code_go_to_file">Ga naar bestand</string>
     <string name="code_quick_open_field">Bestandsnaam</string>
     <string name="code_new_file">Nieuw bestand</string>
@@ -228,7 +227,6 @@
     </plurals>
     <string name="code_replace_include">%1$s opnemen</string>
     <string name="code_replace_truncated">De eerste 10.000 overeenkomsten worden getoond. Verfijn de zoekopdracht om te vervangen.</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">Uitvoeren</string>
     <string name="code_git_title">Git komt binnenkort</string>
@@ -954,4 +952,7 @@
     <string name="code_server_card_senko_asked">Senko heeft om deze taalserver gevraagd. Er start niets tot je hebt bekeken hoe hij zou starten en op Starten tikt.</string>
     <string name="code_server_review">Tonen hoe hij zou starten</string>
     <string name="code_server_card_not_set_up">Senko heeft om %1$s gevraagd, maar die is niet ingesteld voor dit project. Kies er een buildmachine voor in Taalserver en start hem daar.</string>
+    <string name="code_show_in_files">Toon in Bestanden</string>
+    <string name="code_info_folder">Map</string>
+    <string name="code_still_working">Code is nog bezig. Probeer het zo opnieuw.</string>
 </resources>

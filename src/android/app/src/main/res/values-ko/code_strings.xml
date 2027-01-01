@@ -105,7 +105,6 @@
     <string name="code_tab_files">파일</string>
     <string name="code_tabs_close">%1$s 닫기</string>
     <string name="code_tabs_limit">탭은 최대 %1$d개까지 열 수 있으며, 다른 탭에는 저장하지 않은 편집 내용이 있습니다. 다른 탭을 열려면 하나를 저장하거나 닫으세요.</string>
-    <string name="code_breadcrumb">경로</string>
     <string name="code_go_to_file">파일로 이동</string>
     <string name="code_quick_open_field">파일 이름</string>
     <string name="code_new_file">새 파일</string>
@@ -219,7 +218,6 @@
     </plurals>
     <string name="code_replace_include">%1$s 포함</string>
     <string name="code_replace_truncated">처음 10,000개의 일치 항목을 표시하는 중입니다. 바꾸려면 검색 범위를 좁히세요.</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">실행</string>
     <string name="code_git_title">Git이 곧 제공됩니다</string>
@@ -939,4 +937,7 @@
     <string name="code_server_card_senko_asked">Senko가 이 언어 서버를 요청했습니다. 시작 방법을 검토하고 시작을 탭하기 전에는 아무것도 시작되지 않습니다.</string>
     <string name="code_server_review">시작 방법 보기</string>
     <string name="code_server_card_not_set_up">Senko가 %1$s을(를) 요청했지만 이 프로젝트에 설정되어 있지 않습니다. 언어 서버에서 빌드 머신을 선택한 다음 거기서 시작하세요.</string>
+    <string name="code_show_in_files">파일 앱에서 보기</string>
+    <string name="code_info_folder">폴더</string>
+    <string name="code_still_working">Code가 아직 작업 중입니다. 잠시 후 다시 시도해 보세요.</string>
 </resources>

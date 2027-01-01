@@ -103,12 +103,12 @@ class CodeLspToolsUiTest {
         scenario = ActivityScenario.launch(CodeActivity.intent(context, recent.id).putExtra(CodeActivity.EXTRA_FAKE_ASK, script()))
         waitFor(30_000) { host?.takeIf { it.chat.isOpen.value } } ?: throw AssertionError("the project's chat never attached")
         runBlocking(kotlinx.coroutines.Dispatchers.Main) { workspace.open("app.py") }
-        onMain { workspace.phoneTab = CodePhoneTab.CODE }
+        onMain { workspace.choose(CodePhoneTab.CODE) }
         // The person chooses the machine for Python (choosing starts nothing) and closes the sheet.
         clickSlow("code.status.server")
         clickSlow("code.server.machine.0")
         clickSlow("code.server.done")
-        onMain { workspace.phoneTab = CodePhoneTab.SENKO }
+        onMain { workspace.choose(CodePhoneTab.SENKO) }
         idle(800)
 
         send("Check app.py for problems")

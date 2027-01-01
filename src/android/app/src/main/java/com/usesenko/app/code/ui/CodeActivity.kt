@@ -7,8 +7,13 @@ import android.view.KeyboardShortcutGroup
 import android.view.Menu
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,21 +23,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.lifecycle.lifecycleScope
-import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.R
-import com.usesenko.app.ui.components.SenkoActionKind
-import com.usesenko.app.ui.components.SenkoDialogAction
-import com.usesenko.app.ui.components.SenkoDialog
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.Icons
 import com.usesenko.app.code.core.CodeCoordinator
 import com.usesenko.app.code.core.CodeFeature
+import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.core.CodeProjectId
 import com.usesenko.app.code.core.CodeShortcutTable
+import com.usesenko.app.ui.components.SenkoActionKind
+import com.usesenko.app.ui.components.SenkoDialog
+import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.theme.SenkoTheme
 import kotlinx.coroutines.launch
 
@@ -104,7 +104,7 @@ class CodeActivity : ComponentActivity() {
         super.onNewIntent(intent)
         val open = workspace ?: return
         when (route(open.project, intent.getStringExtra(EXTRA_PROJECT), intent.getStringExtra(EXTRA_TAB))) {
-            CodeIntentRoute.SHOW_SENKO -> if (open.loading) open.startTab = CodePhoneTab.SENKO else open.phoneTab = CodePhoneTab.SENKO
+            CodeIntentRoute.SHOW_SENKO -> if (open.loading) open.startTab = CodePhoneTab.SENKO else open.choose(CodePhoneTab.SENKO)
             CodeIntentRoute.SWITCH -> {
                 // Guarded synchronously: a second row tapped while the close runs only changes which project opens.
                 val next = Intent(intent).setClass(this, CodeActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

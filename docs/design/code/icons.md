@@ -16,11 +16,10 @@ Rules that apply to every row:
 - Circle controls use `SuiteCircleLabel` / `SenkoCircleButton` (40 visible, 18 glyph, 48 touch). On the folded Duo,
   each screen's ✕ and top actions move to `sideRailActions` with the same ids.
 - The icon-only list is exact: the keyboard bar's keys (`code.keys.*`), the circles (`code.library.add`,
-  `production.close`, `code.project.<title>.more`, `code.workspace.close`, `.quickOpen`, `.more`, `.search`,
-  `code.find.previous`, `.next`, `.close`, `code.search.close`, `code.replace.back`, `code.files.collapse`, `.expand` (Android),
-  `code.terminal.open`, and the sheets' ✕), the active tab's ✕ (`code.tabs.close`, a 44 pt glyph inside the tab,
+  `production.close`, `code.project.<title>.more`, `code.workspace.close`, `.undo`, `.redo`, `.ask`, `.quickOpen`,
+  `code.find.previous`, `.next`, `.close`, `code.search.close`, `code.replace.back`, and the sheets' ✕), the active tab's ✕ (`code.tabs.close`, a 44 pt glyph inside the tab,
   tolerated for now), and Files' Search / New file / New folder, which become compact circles when the Files pane is too
-  narrow for their labels (200 pt / dp in German or Japanese), and iOS's status line path (`code.status.path`), whose folder
+  narrow for their labels (200 pt / dp in German or Japanese), and the status line's path (`code.status.path`), whose folder
   stays alone when the text has no room. Third class: system swipe actions on file rows and
   library rows (iOS: `code.files.swipe.*`, `code.project.swipe.*`). iOS draws a swipe action's title only on rows
   taller than these (44 pt file rows, library rows), so they show their icon with an accessibility label; the plan
@@ -90,23 +89,19 @@ Rules that apply to every row:
 | Control | SF Symbol | Android | Test id |
 |---|---|---|---|
 | Close project ✕ (rail on folded Duo) | `xmark` | `Close` | `code.workspace.close` |
-| Go to file (quick open; iOS: at the end of the file tabs) | `doc.text.magnifyingglass` | `FindInPage` | `code.workspace.quickOpen` |
-| Project's name (opens the Project menu) | `chevron.down` | | `code.workspace.title` |
-| Undo / Redo (rail on folded Duo) | `arrow.uturn.backward` / `arrow.uturn.forward` | | `code.workspace.undo`, `code.workspace.redo` |
-| Ask Senko (rail on folded Duo; beside Hide keyboard while the keyboard covers it) | Senko mark | | `code.workspace.ask`, `code.keys.ask` |
-| Minimize Senko's panel | `arrow.down.right.and.arrow.up.left` | | `code.senko.minimize` |
-| Show in Files (the status line's path) | `folder` | | `code.status.path` |
-| Project menu › Problems | `exclamationmark.triangle` | | `code.workspace.menu.problems` |
-| Project menu › Language server | as in the palette | | `code.workspace.menu.languageServer` |
-| Project menu › Remove from recents | `xmark.circle` | | `code.workspace.menu.forget` |
-| More ⋯ (Android) | | `MoreHoriz` | `code.workspace.more` |
-| Search (wide top bar, Android) | | `Search` | `code.workspace.search` |
-| Phone tab: Files | `folder` | `Folder` | `code.tab.files` |
-| Phone tab: Code | `chevron.left.forwardslash.chevron.right` | `Code` | `code.tab.code` |
-| Phone tab: Senko | Senko mark | `R.drawable.senko_mark` | `code.tab.senko` |
-| Phone tab: Git | `arrow.triangle.branch` | custom `ic_code_branch` | `code.tab.git` |
-| Phone tab: Run | `play` | `PlayArrow` | `code.tab.run` |
-| Wide: Code / Git / Run (iOS: the mode column; Android: `EditorPanelTabs`) | as the phone tabs | as the phone tabs | iOS `code.tab.code`, `.git`, `.run`; Android `code.pane.code`, `.git`, `.run` |
+| Go to file (quick open; at the end of the file tabs) | `doc.text.magnifyingglass` | `FindInPage` | `code.workspace.quickOpen` |
+| Project's name (opens the Project menu) | `chevron.down` | `KeyboardArrowDown` | `code.workspace.title` |
+| Undo / Redo (rail on folded Duo) | `arrow.uturn.backward` / `arrow.uturn.forward` | `AutoMirrored.Outlined.Undo` / `Redo` | `code.workspace.undo`, `code.workspace.redo` |
+| Ask Senko (rail on folded Duo; beside Hide keyboard while the keyboard covers it) | Senko mark | `R.drawable.senko_mark` | `code.workspace.ask`, iOS `code.keys.ask` |
+| Minimize Senko's panel (over the stage) | `arrow.down.right.and.arrow.up.left` | `CloseFullscreen` | `code.senko.minimize` |
+| Show in Files (the status line's path) | `folder` | `Folder` | `code.status.path` |
+| Project menu › Problems | `exclamationmark.triangle` | `WarningAmber` | `code.workspace.menu.problems` |
+| Project menu › Language server | as in the palette | `Dns` | `code.workspace.menu.languageServer` |
+| Project menu › Remove from recents | `xmark.circle` | `RemoveCircleOutline` | `code.workspace.menu.forget` |
+| Mode: Files (on wide it shows and hides the pane) | `folder` | `Folder` | `code.tab.files` |
+| Mode: Code | `chevron.left.forwardslash.chevron.right` | `Code` | `code.tab.code` |
+| Mode: Git | `arrow.triangle.branch` | custom `ic_code_branch` | `code.tab.git` |
+| Mode: Run | `play` | `PlayArrow` | `code.tab.run` |
 | Pane divider | n/a | n/a | `code.pane.divider.files`, `code.pane.divider.senko` |
 | Terminal slot (wide, collapsed) | `terminal` | `Terminal` | `code.terminal.slot` |
 | Terminal slot › Open Terminal | `terminal` | `Terminal` | `code.terminal.open` |
@@ -125,7 +120,6 @@ Rules that apply to every row:
 | Row menu › Rename | `pencil` | `Edit` | `code.files.rename` |
 | Row menu › Move | `folder` + arrow: `arrow.forward.folder` | `DriveFileMove` | `code.files.move` |
 | Row menu › Delete (asks) | `trash` | `Delete` | `code.files.delete` |
-| Hide and show files (wide) | `folder`, Files in the mode column | `ViewSidebar` | iOS `code.tab.files`; Android `code.files.collapse`, `code.files.expand` |
 
 ## Editor
 
@@ -133,9 +127,8 @@ Rules that apply to every row:
 |---|---|---|---|
 | Tab strip / a tab | `doc` | `AutoMirrored.Outlined.InsertDriveFile` | `code.tabs`, `code.tabs.tab.<path>` |
 | Close tab (active tab only) | `xmark` | `Close` | `code.tabs.close` |
-| Breadcrumb / segment (Android; iOS has the path in the status line, `code.status.path`) | n/a | `Folder`, `AutoMirrored.Outlined.InsertDriveFile` | `code.breadcrumb`, `code.breadcrumb.<index>` |
 | Text view | n/a | n/a | `code.editor.text` |
-| Status line (language, Ln:Col, read-only; Android: saved) | `lock` when read-only | `Lock` | `code.editor.status` |
+| Status line (path, problems, server, Ln:Col, language, read-only) | `lock` when read-only | `Lock` | `code.editor.status` |
 | Read-only banner (`EditorBanner`) | `lock` | `Lock` | `code.editor.readOnly` |
 | Binary file (`SuiteEmptyState`) | `doc.questionmark` † | `AutoMirrored.Outlined.HelpOutline` | `code.editor.binary` |
 | Binary › Close tab | `xmark` | `Close` | `code.editor.binary.close` |
@@ -229,9 +222,7 @@ Controls Tasks 9 to 11 added that the tables above didn't list.
 
 | Control | SF Symbol | Android | Test id |
 |---|---|---|---|
-| Project menu (iOS), ⋯ menu (Android) › Command palette | `command` | `KeyboardCommandKey` | `code.workspace.more.palette` |
-| ⋯ menu › Search in project (Android) | | `Search` | `code.workspace.more.search` |
-| ⋯ menu › Open Terminal (Android) | | `Terminal` | `code.workspace.more.terminal` |
+| Project menu › Command palette | `command` | `KeyboardCommandKey` | `code.workspace.more.palette` |
 | Command palette field / rows / a row / no match | `magnifyingglass` | `Search` | `code.palette.field`, `code.palette.rows`, `code.palette.row.<id>`, `code.palette.empty` |
 | Palette row icons | Go to file `doc.text.magnifyingglass`, Command palette `command`, Search in project `magnifyingglass`, Find `text.magnifyingglass`, Replace `arrow.2.squarepath`, Toggle comment `text.quote`, Move line up / down `arrow.up.square` / `arrow.down.square`, Duplicate line `plus.square.on.square`, Select next match `text.cursor`, Indent / Outdent `increase.indent` / `decrease.indent`, Save now `square.and.arrow.down`, Close tab `xmark`, Next / Previous tab `arrow.right.square` / `arrow.left.square`, Undo / Redo `arrow.uturn.backward` / `.forward`, Go to definition `arrow.turn.down.right`, Code actions `lightbulb`, Ask Senko: Senko mark | `FindInPage`, `Keyboard`, `Search`, `Search`, `FindReplace`, `FormatQuote`, `KeyboardDoubleArrowUp` / `Down`, `ContentCopy`, `SelectAll`, `AutoMirrored.Outlined.FormatIndentIncrease` / `Decrease`, `Save`, `Close`, `AutoMirrored.Outlined.NavigateNext` / `NavigateBefore`, `AutoMirrored.Outlined.Undo` / `Redo`, `SubdirectoryArrowRight`, `Lightbulb`, `R.drawable.senko_mark` | (part of the row) |
 | Deleted on disk (`EditorBanner`) › Save again | `trash` › `square.and.arrow.down` | `Delete` › `Save` | `code.editor.deletedOnDisk`, `code.editor.saveAgain` |

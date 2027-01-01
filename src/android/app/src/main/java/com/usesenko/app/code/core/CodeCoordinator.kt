@@ -99,9 +99,15 @@ class CodeCoordinator(
     // Library
 
     /** The recents, after the trash's old entries are purged ([CodeStore.purgeTrash], projects open now kept). */
-    suspend fun recents(): List<CodeRecent> = withContext(io) {
-        runCatching { store.purgeTrash(keeping = live.keys.toSet()) }
-        store.recents()
+    suspend fun recents(): List<CodeRecent> {
+        val now = withContext(io) {
+            runCatching { store.purgeTrash(keeping = live.keys.toSet()) }
+            store.recents()
+        }
+        val waiting = now.filter { it.pendingName != null }
+        if (waiting.isEmpty()) return now
+        for (recent in waiting) settleName(recent.id)
+        return withContext(io) { store.recents() }
     }
 
     suspend fun create(name: String): CodeRecent = withContext(io) { store.create(name) }
@@ -175,6 +181,7 @@ class CodeCoordinator(
 
     /** Opens the project (or returns the session already open) with its saved editor state. */
     suspend fun open(id: CodeProjectId): Pair<CodeSession, CodeProjectState> {
+        settleName(id)
         awaitClosed(id)
         return withContext(io) { openOnWorker(id) }
     }
@@ -384,6 +391,23 @@ class CodeCoordinator(
         withContext(io) { store.renameProject(id, name) }
     }
 
+    /**
+     * Renames a project from its own workspace: the title now, a library project's folder once nobody holds it
+     * ([CodeStore.renameOpenProject]).
+     */
+    suspend fun renameOpenProject(id: CodeProjectId, name: String) {
+        withContext(io) { store.renameOpenProject(id, name) }
+        settleName(id)
+    }
+
+    /** The folder's waiting rename, unless a workspace holds the project or it has unsaved edits kept open. */
+    private suspend fun settleName(id: CodeProjectId) {
+        val free = withContext(io) { store.recent(id)?.pendingName != null && runCatching { closeUnheld(id, dropBuffers = false) }.isSuccess }
+        if (!free) return
+        awaitClosed(id)
+        withContext(io) { if (id !in live) store.settleName(id) }
+    }
+
     /** Deletes a project nobody holds ([CodeStore.deleteProject]); a held one is refused. The person confirmed first. */
     suspend fun deleteProject(id: CodeProjectId) {
         withContext(io) { closeUnheld(id, dropBuffers = true) }
@@ -403,8 +427,11 @@ class CodeCoordinator(
         withContext(io) { store.forget(id) }
     }
 
-    /** Releases the hold [open] took. The project stays open while unheld, until the idle limit closes it. */
-    suspend fun close(id: CodeProjectId) = withContext(io) { live[id]?.session?.release(); Unit }
+    /** Releases the hold [open] took; a name given meanwhile goes to the folder. The project stays open while unheld, until the idle limit closes it. */
+    suspend fun close(id: CodeProjectId) {
+        withContext(io) { live[id]?.session?.release() }
+        settleName(id)
+    }
 
     /** Every open project's id (tests and diagnostics). */
     suspend fun openProjects(): List<CodeProjectId> = withContext(io) { live.keys.toList() }

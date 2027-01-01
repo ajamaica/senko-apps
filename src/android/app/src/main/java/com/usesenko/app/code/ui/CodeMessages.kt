@@ -81,6 +81,7 @@ internal fun codeFailureString(failure: CodeFailure): Int = when (failure) {
 /** Any error from Code's operations as a sentence: a [CodeFailure]'s own, or a general one (a bridge error's text is for the log). */
 internal fun codeErrorString(error: Throwable): Int = when (error) {
     is CodeTabLimitException -> R.string.code_tabs_limit
+    is CodeStillWorkingException -> R.string.code_still_working
     else -> (error as? CodeFailureException)?.failure?.let(::codeFailureString) ?: R.string.code_failure_storage
 }
 

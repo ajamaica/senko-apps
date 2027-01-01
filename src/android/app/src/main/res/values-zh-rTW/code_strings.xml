@@ -105,7 +105,6 @@
     <string name="code_tab_files">文件</string>
     <string name="code_tabs_close">關閉 %1$s</string>
     <string name="code_tabs_limit">最多可開啟 %1$d 個標籤頁，其他標籤頁有未儲存的編輯。請儲存或關閉一個後再開啟新的。</string>
-    <string name="code_breadcrumb">路徑</string>
     <string name="code_go_to_file">移至檔案</string>
     <string name="code_quick_open_field">檔案名稱</string>
     <string name="code_new_file">新增檔案</string>
@@ -219,7 +218,6 @@
     </plurals>
     <string name="code_replace_include">包含 %1$s</string>
     <string name="code_replace_truncated">正在顯示前 10,000 個相符項目。請縮小搜尋範圍後再取代。</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">執行</string>
     <string name="code_git_title">Git 即將推出</string>
@@ -939,4 +937,7 @@
     <string name="code_server_card_senko_asked">Senko 請求了這個語言伺服器。在你查看它將如何啟動並點一下「啟動」之前，什麼都不會啟動。</string>
     <string name="code_server_review">查看將如何啟動</string>
     <string name="code_server_card_not_set_up">Senko 請求了 %1$s，但此專案尚未設定它。請在「語言伺服器」中為它選擇一台建置機器，然後在那裡啟動它。</string>
+    <string name="code_show_in_files">在「檔案」中顯示</string>
+    <string name="code_info_folder">資料夾</string>
+    <string name="code_still_working">Code 仍在處理中。請稍後再試。</string>
 </resources>

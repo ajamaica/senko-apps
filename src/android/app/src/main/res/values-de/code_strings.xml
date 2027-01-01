@@ -105,7 +105,6 @@
     <string name="code_tab_files">Dateien</string>
     <string name="code_tabs_close">%1$s schließen</string>
     <string name="code_tabs_limit">Es können bis zu %1$d Tabs geöffnet sein, und die anderen enthalten nicht gesicherte Änderungen. Sichere oder schließe einen, um einen weiteren zu öffnen.</string>
-    <string name="code_breadcrumb">Pfad</string>
     <string name="code_go_to_file">Gehe zu Datei</string>
     <string name="code_quick_open_field">Dateiname</string>
     <string name="code_new_file">Neue Datei</string>
@@ -228,7 +227,6 @@
     </plurals>
     <string name="code_replace_include">%1$s einbeziehen</string>
     <string name="code_replace_truncated">Die ersten 10.000 Treffer werden angezeigt. Grenze die Suche ein, um zu ersetzen.</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">Ausführen</string>
     <string name="code_git_title">Git kommt bald</string>
@@ -954,4 +952,7 @@
     <string name="code_server_card_senko_asked">Senko hat diesen Sprachserver angefragt. Nichts startet, bis du geprüft hast, wie er starten würde, und auf „Starten“ tippst.</string>
     <string name="code_server_review">Zeigen, wie er starten würde</string>
     <string name="code_server_card_not_set_up">Senko hat %1$s angefragt, aber das ist für dieses Projekt nicht eingerichtet. Wähle unter „Sprachserver“ einen Build-Rechner dafür und starte ihn dort.</string>
+    <string name="code_show_in_files">In Dateien anzeigen</string>
+    <string name="code_info_folder">Ordner</string>
+    <string name="code_still_working">Code arbeitet noch. Versuche es gleich noch einmal.</string>
 </resources>

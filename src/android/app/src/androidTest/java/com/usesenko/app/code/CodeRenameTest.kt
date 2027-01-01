@@ -2,6 +2,9 @@ package com.usesenko.app.code
 
 import android.os.SystemClock
 import android.view.KeyEvent
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.usesenko.app.R
 import com.usesenko.app.code.core.CodeKeyboardBarLayout
@@ -21,9 +24,6 @@ import com.usesenko.app.office.editor.waitFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
@@ -66,7 +66,7 @@ class CodeRenameTest {
     }
 
     private fun commands(model: CodeWorkspaceModel): CodeCommands = onMain {
-        model.phoneTab = CodePhoneTab.CODE
+        model.choose(CodePhoneTab.CODE)
         CodeCommands(model, CodeShortcutTable.shared(h.fx.context), CodeKeyboardBarLayout.shared(h.fx.context))
     }
 

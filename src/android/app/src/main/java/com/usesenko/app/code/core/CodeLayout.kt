@@ -3,12 +3,13 @@ package com.usesenko.app.code.core
 import kotlin.math.floor
 
 /**
- * The phone's workspace tabs, in the tab bar's order. On wide windows Files and Senko have panes of their own and the
- * middle column shows Code, Git or Run ([CodeLayout.middle]).
+ * The workspace's modes (Files, Code, Git, Run), in the tool strip's order. SENKO is no mode: Senko's panel is
+ * `CodeWorkspaceModel.senkoOpen`, and the entry is what earlier builds saved and what a chat-list row asks for. On wide
+ * windows Files is the pane beside the stage, not a mode: the stage shows Code, Git or Run, and Code for FILES.
  */
 enum class CodePhoneTab { FILES, CODE, SENKO, GIT, RUN }
 
-/** How the workspace arranges itself: phone tabs (Files · Code · Senko · Git · Run) or the wide panes (Files | editor | Senko). */
+/** How the workspace arranges itself: one mode at a time over the tool strip, or the mode column, then Files | the stage | Senko. */
 enum class CodeLayoutMode { PHONE, WIDE }
 
 /** A rectangle in dp, in the window's coordinates. */
@@ -28,7 +29,7 @@ data class CodeFold(val rect: CodeRect, val vertical: Boolean, val halfOpened: B
     val isTabletop: Boolean get() = !vertical && halfOpened
 }
 
-/** The widths of the wide panes. [senko] 0: the Senko column doesn't fit and Senko is a tab of the middle column. */
+/** The widths of the wide panes. [senko] 0: no Senko column; it doesn't fit, or [CodeLayout.studioColumns] has it closed. */
 data class CodeColumns(
     val files: Float,
     val editor: Float,
@@ -55,7 +56,7 @@ object CodeLayout {
     const val FILES_DEFAULT = 260f
     const val FILES_MIN = 200f
     const val FILES_MAX = 360f
-    /** Files hidden: the strip with Show files. */
+    /** Files hidden in [columns]: the strip with Show files. The studio shell has none ([studioColumns]). */
     const val RAIL = 56f
     const val SENKO_MIN = 320f
     const val EDITOR_MIN = 360f
@@ -81,9 +82,10 @@ object CodeLayout {
     /**
      * The wide panes for a window [width] wide. [files] and [senko] are the dragged widths (null: the defaults). When the
      * editor would be under [EDITOR_MIN], Files gives way to [FILES_MIN], then Senko to [SENKO_MIN]; only then does the
-     * Senko column go (Senko becomes a tab of the middle column) and Files takes its width back.
+     * Senko column go and Files takes its width back. [strip] is what hidden Files leaves of itself.
      */
-    fun columns(width: Float, filesOpen: Boolean, files: Float? = null, senko: Float? = null, fold: CodeFold? = null): CodeColumns {
+    fun columns(width: Float, filesOpen: Boolean, files: Float? = null, senko: Float? = null, fold: CodeFold? = null, strip: Float = RAIL): CodeColumns {
+        val filesGap = if (filesOpen || strip > 0) DIVIDER else 0f
         val savedFiles = (files ?: FILES_DEFAULT).coerceIn(FILES_MIN, FILES_MAX)
         val senkoWidth = (senko ?: maxOf(SENKO_MIN, floor(width / 3))).coerceIn(SENKO_MIN, maxOf(SENKO_MIN, floor(width / 2)))
         if (fold != null && fold.isBook && fold.rect.left > 0 && fold.rect.right < width) {
@@ -95,30 +97,45 @@ object CodeLayout {
                 if (editor < EDITOR_MIN) { senkoNow = 0f; editor = after }
                 return CodeColumns(fold.rect.left, editor, senkoNow, filesGap = gap, filesDrags = false)
             }
-            return CodeColumns(RAIL, fold.rect.left - RAIL - DIVIDER, width - fold.rect.left - gap, senkoGap = gap, senkoDrags = false)
+            return CodeColumns(strip, fold.rect.left - strip - filesGap, width - fold.rect.left - gap, filesGap = filesGap, senkoGap = gap,
+                filesDrags = false, senkoDrags = false)
         }
-        val start = if (filesOpen) savedFiles else RAIL
+        val start = if (filesOpen) savedFiles else strip
         var filesNow = start
         var senkoNow = senkoWidth
-        var editor = width - filesNow - senkoNow - 2 * DIVIDER
-        fun giveWay(dividers: Int) {
+        var editor = width - filesNow - senkoNow - filesGap - DIVIDER
+        fun giveWay(gaps: Float) {
             if (editor >= EDITOR_MIN || !filesOpen) return
             filesNow = maxOf(FILES_MIN, filesNow - (EDITOR_MIN - editor))
-            editor = width - filesNow - senkoNow - dividers * DIVIDER
+            editor = width - filesNow - senkoNow - gaps
         }
-        giveWay(2)
+        giveWay(filesGap + DIVIDER)
         // Then Senko gives way, down to its minimum.
         if (editor < EDITOR_MIN) {
             senkoNow = maxOf(SENKO_MIN, senkoNow - (EDITOR_MIN - editor))
-            editor = width - filesNow - senkoNow - 2 * DIVIDER
+            editor = width - filesNow - senkoNow - filesGap - DIVIDER
         }
         if (editor < EDITOR_MIN) {
             senkoNow = 0f
             filesNow = start
-            editor = width - filesNow - DIVIDER
-            giveWay(1)
+            editor = width - filesNow - filesGap
+            giveWay(filesGap)
         }
-        return CodeColumns(filesNow, editor, senkoNow, filesDrags = filesOpen, senkoDrags = senkoNow > 0f)
+        return CodeColumns(filesNow, editor, senkoNow, filesGap = filesGap, filesDrags = filesOpen, senkoDrags = senkoNow > 0f)
+    }
+
+    /**
+     * The wide panes in the studio shell, [width] wide beside its mode column: [columns] with nothing left of a hidden
+     * Files, and with Senko closed no column for it (the stage takes the room). On a book fold with Files hidden the page
+     * after the fold stays Senko's, blank while it is closed.
+     */
+    fun studioColumns(width: Float, filesOpen: Boolean, files: Float? = null, senko: Float? = null, fold: CodeFold? = null,
+                      senkoOpen: Boolean = true): CodeColumns {
+        val columns = columns(width, filesOpen, files, senko, fold, strip = 0f)
+        if (senkoOpen || columns.senko == 0f || (!columns.senkoDrags)) return columns
+        val filesNow = if (!columns.filesDrags) columns.files
+        else (files ?: FILES_DEFAULT).coerceIn(FILES_MIN, FILES_MAX).coerceAtMost(maxOf(FILES_MIN, width - columns.filesGap - EDITOR_MIN))
+        return columns.copy(files = filesNow, senko = 0f, senkoDrags = false, editor = width - filesNow - columns.filesGap)
     }
 
     /** The phone layout's width: the whole window, or the side before a book fold. */
@@ -157,15 +174,6 @@ object CodeLayout {
             listOf(0f..fold.rect.left, (fold.rect.left + maxOf(fold.rect.width, 1f))..width)
         else listOf(0f..width)
 
-    /**
-     * Which pane the middle column shows for the selected tab: Code, Git, Run, or Senko when its own column doesn't fit.
-     * Files (shown in its own pane) and Senko (with its column) show the editor.
-     */
-    fun middle(tab: CodePhoneTab, senkoInMiddle: Boolean): CodePhoneTab = when (tab) {
-        CodePhoneTab.GIT, CodePhoneTab.RUN -> tab
-        CodePhoneTab.SENKO -> if (senkoInMiddle) CodePhoneTab.SENKO else CodePhoneTab.CODE
-        CodePhoneTab.FILES, CodePhoneTab.CODE -> CodePhoneTab.CODE
-    }
 }
 
 /**

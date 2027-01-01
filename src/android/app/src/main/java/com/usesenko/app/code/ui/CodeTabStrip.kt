@@ -2,12 +2,12 @@ package com.usesenko.app.code.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -19,9 +19,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,29 +41,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
-import com.usesenko.app.ui.components.SenkoIconTone
-import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.code.core.CodeTab
+import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.components.SenkoIconTone
+import com.usesenko.app.ui.components.SenkoStageBar
 import com.usesenko.app.ui.editor.SuiteFileIcon
 import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoSpace
 import kotlinx.coroutines.launch
 
 /**
- * The open tabs across the top of the Code tab: file icon and name (italic while a preview), a dot when edited, and ✕
- * on the active tab. Tap shows a tab, tapping it twice pins it. iOS twin: Code/UI/CodeTabStrip.swift.
+ * The editor's bar ([SenkoStageBar]): the open tabs, then Go to file at its trailing end, with or without a tab open. A tab
+ * has its file icon and name (italic while a preview), a dot when edited, and ✕ on the active one. Tap shows a tab, tapping it
+ * twice pins it. iOS twin: Code/UI/CodeTabStrip.swift.
  */
 @Composable
-fun CodeTabStrip(model: CodeWorkspaceModel, modifier: Modifier = Modifier) {
+fun CodeTabStrip(model: CodeWorkspaceModel, onGoToFile: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val state = rememberLazyListState()
     val reduceMotion = LocalReduceMotion.current
-    LaunchedEffect(model.activeTab) {
-        val index = model.tabs.indexOfFirst { it.id == model.activeTab }
+    LaunchedEffect(model.activeTab, model.peekShown) {
+        val index = if (model.peekShown) model.tabs.size else model.tabs.indexOfFirst { it.id == model.activeTab }
         if (index >= 0) { if (reduceMotion) state.scrollToItem(index) else state.animateScrollToItem(index) }
     }
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-        LazyRow(Modifier.fillMaxWidth().height(48.dp).testTag("code.tabs"), state = state) {
+    SenkoStageBar(modifier, lineBelow = true) {
+        if (model.tabs.isEmpty() && model.peek == null) Spacer(Modifier.weight(1f))
+        else LazyRow(Modifier.weight(1f).height(SenkoControl.hitArea).testTag("code.tabs"), state = state) {
             items(model.tabs, key = { it.id }) { tab ->
                 TabItem(tab, selected = model.activeTab == tab.id && !model.peekShown, onShow = { model.activate(tab.id) }, onPin = { model.pin(tab.id) },
                     onClose = { scope.launch { model.closeTab(tab.id) } })
@@ -73,7 +78,8 @@ fun CodeTabStrip(model: CodeWorkspaceModel, modifier: Modifier = Modifier) {
                 item(key = "code.peek.${peek.id}") { PeekTab(peek.name, selected = model.peekShown, onShow = { model.showPeek() }, onClose = { model.closePeek() }) }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SenkoIconButton(Icons.Outlined.FindInPage, stringResource(R.string.code_go_to_file), onGoToFile, enabled = model.session != null,
+            modifier = Modifier.padding(horizontal = SenkoSpace.s4).testTag("code.workspace.quickOpen"))
     }
 }
 
@@ -83,7 +89,7 @@ private fun PeekTab(name: String, selected: Boolean, onShow: () -> Unit, onClose
     val shown = com.usesenko.app.code.senko.cards.CodeVisibleText.plain(name)
     val value = stringResource(R.string.code_peek_value)
     val color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(Modifier.background(if (selected) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background)) {
+    Box(Modifier.background(if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.heightIn(min = 48.dp).widthIn(max = 220.dp).clickable(onClick = onShow)
                 .semantics {
@@ -109,7 +115,7 @@ private fun PeekTab(name: String, selected: Boolean, onShow: () -> Unit, onClose
 private fun TabItem(tab: CodeTab, selected: Boolean, onShow: () -> Unit, onPin: () -> Unit, onClose: () -> Unit) {
     val unsaved = stringResource(R.string.code_tabs_unsaved)
     val color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(Modifier.background(if (selected) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background)) {
+    Box(Modifier.background(if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.heightIn(min = 48.dp).widthIn(max = 220.dp)
                 .combinedClickable(onClick = onShow, onDoubleClick = onPin)

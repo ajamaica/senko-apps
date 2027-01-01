@@ -27,10 +27,10 @@ import java.nio.file.Files
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -168,11 +168,12 @@ class CodeEditorHostTest {
         assertEquals("the same project, no tab asked: nothing changes", CodeIntentRoute.NOTHING, CodeActivity.route(open, open.raw, null))
         assertEquals("another project: this one closes and that one opens", CodeIntentRoute.SWITCH, CodeActivity.route(open, other.raw, CodeActivity.TAB_SENKO))
         assertEquals(CodeIntentRoute.NOTHING, CodeActivity.route(open, null, CodeActivity.TAB_SENKO))
-        // Showing Senko on an open workspace moves it to the Senko tab in place.
+        // Showing Senko on an open workspace opens its panel in place.
         val model = workspace(project())
-        model.phoneTab = CodePhoneTab.FILES
+        model.choose(CodePhoneTab.FILES)
         model.showSenko()
-        assertEquals(CodePhoneTab.SENKO, model.phoneTab)
+        assertTrue(model.senkoOpen)
+        assertEquals("over the mode it was opened on", CodePhoneTab.FILES, model.phoneTab)
     }
 
     @Test fun settingsLiveInAppDataNotTheProject() {
@@ -237,9 +238,9 @@ class CodeEditorHostTest {
         assertSame(host, vm.editorHost)
         assertTrue(host.chat.isOpen.value)
         assertSame(host, CodeEditorHost.live(project.id))
-        // Switching phone tabs never detaches.
+        // Choosing a mode never detaches.
         for (tab in CodePhoneTab.entries) {
-            model.phoneTab = tab
+            model.choose(tab)
             assertSame(host, vm.editorHost)
         }
         // A second attach while open loads nothing.

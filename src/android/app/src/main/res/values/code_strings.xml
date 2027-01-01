@@ -117,7 +117,6 @@
     <string name="code_tab_files">Files</string>
     <string name="code_tabs_close">Close %1$s</string>
     <string name="code_tabs_limit">Up to %1$d tabs can be open, and the others have unsaved edits. Save or close one to open another.</string>
-    <string name="code_breadcrumb">Path</string>
     <string name="code_go_to_file">Go to file</string>
     <string name="code_quick_open_field">File name</string>
     <string name="code_new_file">New file</string>
@@ -244,7 +243,6 @@
     <string name="code_replace_include">Include %1$s</string>
     <string name="code_replace_truncated">Showing the first 10,000 matches. Narrow the search to replace.</string>
     <!-- Workspace layouts: phone tabs, wide panes, the empty Senko, Git and Run panes (Task 11) -->
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">Run</string>
     <string name="code_git_title">Git arrives soon</string>
@@ -975,4 +973,7 @@
     <string name="code_server_card_senko_asked">Senko asked for this language server. Nothing starts until you review how it would start and tap Start.</string>
     <string name="code_server_review">Show how it would start</string>
     <string name="code_server_card_not_set_up">Senko asked for %1$s, which isn’t set up for this project. Choose a build machine for it in Language server, then start it there.</string>
+    <string name="code_show_in_files">Show in Files</string>
+    <string name="code_info_folder">Folder</string>
+    <string name="code_still_working">Code is still working. Try again in a moment.</string>
 </resources>

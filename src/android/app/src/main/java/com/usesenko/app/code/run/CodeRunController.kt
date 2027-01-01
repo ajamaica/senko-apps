@@ -122,6 +122,9 @@ class CodeRunController(
      */
     var revealed by mutableStateOf<CodeRunCommand?>(null)
 
+    /** The command in the editor sheet: a new one (the bar's Add command, a suggestion) or a saved one. */
+    var editing by mutableStateOf<CodeRunEditing?>(null)
+
     /** Shows [command] in the run panel (Open in Run). Nothing runs. */
     fun reveal(command: CodeRunCommand) {
         revealed = command

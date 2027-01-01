@@ -6,7 +6,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.usesenko.app.code.core.CodeCommandID
 import com.usesenko.app.code.core.CodeCoordinator
 import com.usesenko.app.code.core.CodePeekTab
 import com.usesenko.app.code.core.CodePhoneTab
@@ -109,7 +108,7 @@ class CodeNavigationUiTest {
         scenario = ActivityScenario.launch(CodeActivity.intent(context, recent.id))
         waitFor(20_000) { runCatching { workspace.takeIf { !it.loading } }.getOrNull() } ?: throw AssertionError("the project never opened")
         runBlocking(Dispatchers.Main) { workspace.open("app.py") }
-        onMain { workspace.phoneTab = CodePhoneTab.CODE }
+        onMain { workspace.choose(CodePhoneTab.CODE) }
         waitShown("code.status.server")
         idle(500)
     }

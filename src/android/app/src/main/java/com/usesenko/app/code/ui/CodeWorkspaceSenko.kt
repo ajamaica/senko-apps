@@ -1,14 +1,13 @@
 package com.usesenko.app.code.ui
 
 import com.usesenko.app.code.core.CodeCommandResult
-import com.usesenko.app.code.core.CodeLayoutMode
 import com.usesenko.app.code.core.CodePhoneTab
+import com.usesenko.app.code.core.CodeSaveResult
 import com.usesenko.app.code.senko.CodePendingSuggestions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.usesenko.app.code.core.CodeSaveResult
 
 // Hooks through which Senko's engine calls reach the open workspace: an edit, undo or redo Senko made, its own save, and
 // a file or folder it made. Without them a tab would keep an old revision, old drawn lines or a stale dirty mark. Main
@@ -91,7 +90,7 @@ fun CodeWorkspaceModel.refreshPendingOutline() {
 
 /** Brings the editor into view (a card's Open in Code); with [focus], it takes the keyboard too (Edit). */
 fun CodeWorkspaceModel.showCode(focus: Boolean = false) {
-    if (layout != CodeLayoutMode.WIDE || senkoInMiddle) phoneTab = CodePhoneTab.CODE
+    choose(CodePhoneTab.CODE)
     if (!focus) return
     editor.focusWhenShown = true
     editor.redraw()

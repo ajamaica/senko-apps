@@ -105,7 +105,6 @@
     <string name="code_tab_files">Pliki</string>
     <string name="code_tabs_close">Zamknij %1$s</string>
     <string name="code_tabs_limit">Można otworzyć maksymalnie %1$d kart, a pozostałe mają niezapisane zmiany. Zapisz lub zamknij jedną, aby otworzyć kolejną.</string>
-    <string name="code_breadcrumb">Ścieżka</string>
     <string name="code_go_to_file">Przejdź do pliku</string>
     <string name="code_quick_open_field">Nazwa pliku</string>
     <string name="code_new_file">Nowy plik</string>
@@ -246,7 +245,6 @@
     </plurals>
     <string name="code_replace_include">Uwzględnij %1$s</string>
     <string name="code_replace_truncated">Wyświetlane jest pierwsze 10 000 dopasowań. Zawęź wyszukiwanie, aby zamienić.</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">Uruchom</string>
     <string name="code_git_title">Git już wkrótce</string>
@@ -984,4 +982,7 @@
     <string name="code_server_card_senko_asked">Senko poprosił o ten serwer języka. Nic się nie uruchomi, dopóki nie sprawdzisz, jak zostałby uruchomiony, i nie stukniesz Uruchom.</string>
     <string name="code_server_review">Pokaż, jak zostałby uruchomiony</string>
     <string name="code_server_card_not_set_up">Senko poprosił o %1$s, który nie jest skonfigurowany w tym projekcie. Wybierz dla niego maszynę do budowania w sekcji Serwer języka, a potem uruchom go tam.</string>
+    <string name="code_show_in_files">Pokaż w Plikach</string>
+    <string name="code_info_folder">Folder</string>
+    <string name="code_still_working">Code nadal pracuje. Spróbuj ponownie za chwilę.</string>
 </resources>

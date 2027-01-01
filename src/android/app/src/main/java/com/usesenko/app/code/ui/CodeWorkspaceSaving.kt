@@ -14,8 +14,8 @@ import com.usesenko.app.code.core.CodePos
 import com.usesenko.app.code.core.CodeSaveResult
 import com.usesenko.app.code.core.CodeSel
 import com.usesenko.app.code.core.CodeSession
-import com.usesenko.app.code.core.CodeTab
 import com.usesenko.app.code.core.CodeStateSaver
+import com.usesenko.app.code.core.CodeTab
 import com.usesenko.app.code.core.CodeTabs
 
 // Saving, recovery copies and files changed on disk ([CodeWorkspaceModel]). iOS twin: Code/UI/CodeWorkspaceSaving.swift.
@@ -128,7 +128,7 @@ suspend fun CodeWorkspaceModel.reload() {
 }
 
 /** What [saver] writes (app data, never the project folder). */
-internal fun CodeWorkspaceModel.snapshot() = CodeStateSaver.snapshot(tabs, activeIndex, phoneTab, panes, tree.expanded, state.recentFiles)
+internal fun CodeWorkspaceModel.snapshot() = CodeStateSaver.snapshot(tabs, activeIndex, phoneTab, senkoOpen, panes, tree.expanded, state.recentFiles)
 
 /** The restore notice was read. */
 fun CodeWorkspaceModel.dismissRestoreNotice() { droppedAtRestore = emptyList() }

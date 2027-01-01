@@ -354,7 +354,7 @@ class CodeGitTabTest {
             workspace.open("a.txt")
             workspace.editor.select(listOf(com.usesenko.app.code.core.CodeSel.caret(com.usesenko.app.code.core.CodePos(0, 0))))
             workspace.perform(com.usesenko.app.code.core.CodeCommand.Insert(text))
-            workspace.phoneTab = CodePhoneTab.GIT
+            workspace.choose(CodePhoneTab.GIT)
         }
         waitShown("code.git.tab")
     }

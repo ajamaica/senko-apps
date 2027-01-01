@@ -105,7 +105,6 @@
     <string name="code_tab_files">Файли</string>
     <string name="code_tabs_close">Закрити %1$s</string>
     <string name="code_tabs_limit">Можна відкрити не більше %1$d вкладок, а в інших є незбережені зміни. Збережіть або закрийте одну, щоб відкрити іншу.</string>
-    <string name="code_breadcrumb">Шлях</string>
     <string name="code_go_to_file">Перейти до файлу</string>
     <string name="code_quick_open_field">Назва файлу</string>
     <string name="code_new_file">Новий файл</string>
@@ -246,7 +245,6 @@
     </plurals>
     <string name="code_replace_include">Включити %1$s</string>
     <string name="code_replace_truncated">Показано перші 10 000 збігів. Звузьте пошук, щоб замінити.</string>
-    <string name="code_tab_senko">Senko</string>
     <string name="code_tab_git">Git</string>
     <string name="code_tab_run">Запуск</string>
     <string name="code_git_title">Git незабаром</string>
@@ -984,4 +982,7 @@
     <string name="code_server_card_senko_asked">Senko запросив цей мовний сервер. Нічого не запуститься, доки ви не перевірите, як його буде запущено, і не натиснете «Запустити».</string>
     <string name="code_server_review">Показати, як його буде запущено</string>
     <string name="code_server_card_not_set_up">Senko запросив %1$s, але його не налаштовано для цього проєкту. Виберіть для нього машину збирання в розділі «Мовний сервер» і запустіть його там.</string>
+    <string name="code_show_in_files">Показати у «Файлах»</string>
+    <string name="code_info_folder">Папка</string>
+    <string name="code_still_working">Code ще працює. Спробуйте знову за мить.</string>
 </resources>

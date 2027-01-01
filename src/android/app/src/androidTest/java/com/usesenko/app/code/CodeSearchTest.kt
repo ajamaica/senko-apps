@@ -20,6 +20,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.code.core.CodeCommandID
 import com.usesenko.app.code.core.CodeCoordinator
 import com.usesenko.app.code.core.CodeKeyboardBarLayout
+import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.core.CodePos
 import com.usesenko.app.code.core.CodeProjectId
 import com.usesenko.app.code.core.CodeProjectLocation
@@ -33,7 +34,6 @@ import com.usesenko.app.code.core.CodeStore
 import com.usesenko.app.code.core.CodeTabState
 import com.usesenko.app.code.ui.CodeActivity
 import com.usesenko.app.code.ui.CodeCommands
-import com.usesenko.app.code.core.CodePhoneTab
 import com.usesenko.app.code.ui.CodeWorkspaceModel
 import com.usesenko.app.office.editor.OfficeHardwareKeyboardOverride
 import java.io.File
@@ -96,7 +96,7 @@ class CodeSearchTest {
         models += model
         model.load()
         open?.let { model.open(it) }
-        model.phoneTab = CodePhoneTab.CODE
+        model.choose(CodePhoneTab.CODE)
         val commands = CodeCommands(model, CodeShortcutTable.shared(app), CodeKeyboardBarLayout.shared(app))
         return model to commands
     }

@@ -113,7 +113,7 @@ class CodeNativeTest {
             models += model
             model.load()
             open?.let { model.open(it) }
-            model.phoneTab = CodePhoneTab.CODE
+            model.choose(CodePhoneTab.CODE)
         }
     }
 
@@ -137,6 +137,8 @@ class CodeNativeTest {
     }
 
     private fun waitFor(tag: String) = compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitGone(tag: String) = compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
 
     private fun tap(tag: String) {
         waitFor(tag)
@@ -195,7 +197,7 @@ class CodeNativeTest {
 
     /**
      * Walks every Code surface a test can reach: the library with its + menu and the New project and Clone sheets; the
-     * workspace's editor with the keyboard bar and the find bar, quick open, the ⋯ menu and the command palette; Files
+     * workspace's editor with the keyboard bar and the find bar, quick open, the Project menu and the command palette; Files
      * with a row's hold menu, its swipe actions and the name, move and delete dialogs; project search with its options,
      * Preview replace and the replace preview; Senko, Git and Run; and the wide panes with Files shown and hidden. Not
      * reached: notices that need a failure (save failed, changed or deleted on disk, restore notice, clone failures) —
@@ -240,9 +242,9 @@ class CodeNativeTest {
         seen += checkButtons()
         tap("code.find.close")
         tap("code.keys.hideKeyboard")
-        // Quick open, the ⋯ menu, the palette.
+        // Quick open, the Project menu, the palette.
         tap("code.workspace.quickOpen"); waitFor("code.quickOpen.close"); seen += checkButtons(); tap("code.quickOpen.close")
-        tap("code.workspace.more"); waitFor("code.workspace.more.palette"); seen += checkButtons()
+        tap("code.workspace.title"); waitFor("code.workspace.more.palette"); seen += checkButtons()
         tap("code.workspace.more.palette"); waitFor("code.palette.close"); seen += checkButtons(); tap("code.palette.close")
         // Files: the tools, a row's hold menu, rename / move / delete dialogs, the swipe actions.
         tap("code.tab.files")
@@ -268,24 +270,26 @@ class CodeNativeTest {
         tap("code.search.previewReplace"); waitFor("code.replace.apply"); seen += checkButtons()
         tap("code.replace.back")
         tap("code.search.close")
-        for (tab in listOf("code.tab.senko", "code.tab.git", "code.tab.run")) {
+        for (tab in listOf("code.tab.git", "code.tab.run", "code.workspace.ask")) {
             tap(tab)
             seen += checkButtons()
         }
         // Wide (an unfolded Pixel Fold): three panes.
         size = DpSize(841.dp, 701.dp)
         waitFor("code.pane.divider.files")
+        tap("code.tab.code")
         seen += checkButtons()
-        tap("code.files.collapse")
-        waitFor("code.files.expand")
+        // Files away: its divider goes, and Search is in the mode column.
+        tap("code.tab.files")
+        waitGone("code.pane.divider.files")
         seen += checkButtons()
         for (tag in listOf("code.library.add", "code.library.new", "code.library.clone", "code.create.close", "code.create.confirm",
             "code.clone.close", "code.clone.start", "code.workspace.close", "code.workspace.quickOpen", "code.quickOpen.close",
-            "code.workspace.more", "code.workspace.more.palette", "code.palette.close", "code.tab.files", "code.keys.tab",
+            "code.workspace.title", "code.workspace.ask", "code.workspace.more.palette", "code.palette.close", "code.tab.files", "code.keys.tab",
             "code.keys.hideKeyboard", "code.find.close", "code.files.newFile", "code.files.search", "code.files.rename",
             "code.files.name.confirm", "code.files.name.cancel", "code.move.here", "code.move.close", "code.files.delete.cancel",
             "code.files.swipe.rename", "code.search.case", "code.search.previewReplace", "code.replace.apply", "code.replace.back",
-            "code.search.close", "code.files.collapse", "code.files.expand")) {
+            "code.search.close", "code.terminal.open")) {
             assertTrue("the walk reached $tag (saw $seen)", tag in seen)
         }
         assertTrue("the walk reached the library row's hold menu", "code.project.menu.rename" in seen)
@@ -298,7 +302,7 @@ class CodeNativeTest {
     @Test
     fun filesToolbarAndStatusLineFitAt200dp() {
         val model = workspace(mapOf("README.md" to "# demo\n"), open = "README.md")
-        main { model.phoneTab = CodePhoneTab.FILES }
+        main { model.choose(CodePhoneTab.FILES) }
         var locale by mutableStateOf(Locale.GERMAN)
         compose.setContent {
             val outer = LocalContext.current
@@ -308,11 +312,10 @@ class CodeNativeTest {
                 SenkoTheme {
                     androidx.compose.foundation.layout.Column {
                         Box(Modifier.requiredSize(DpSize(200.dp, 400.dp))) {
-                            com.usesenko.app.code.ui.CodeFileTree(model, onSearch = {}, onOpened = {})
+                            com.usesenko.app.code.ui.CodeFileActions(model, onSearch = {})
                         }
                         Box(Modifier.requiredSize(DpSize(200.dp, 120.dp))) {
-                            com.usesenko.app.code.ui.CodeStatusLine("Markdown", CodePos(1234, 56), readOnly = true,
-                                state = com.usesenko.app.code.ui.CodeSaveState.NOT_SAVED)
+                            com.usesenko.app.code.ui.CodeStatusLine("Markdown", CodePos(1234, 56), readOnly = true, path = "docs/README.md")
                         }
                     }
                 }
@@ -331,7 +334,9 @@ class CodeNativeTest {
                 assertEquals("$tag is cut short", emptyList<String>(), overflows(tag))
             }
             waitFor("code.editor.status")
-            assertEquals("the status line is cut short [$each]", emptyList<String>(), overflows("code.editor.status"))
+            // The path alone gives way, cut at its start.
+            assertEquals("the status line is cut short [$each]", emptyList<String>(),
+                overflows("code.editor.status").filterNot { it.startsWith("docs/README.md") })
         }
     }
 
@@ -377,7 +382,7 @@ class CodeNativeTest {
         waitFor("code.tab.files")
         // The phone tabs: German labels, none cut short, none overlapping.
         assertEquals("Dateien", node("code.tab.files").text())
-        val tabs = listOf("code.tab.files", "code.tab.code", "code.tab.senko", "code.tab.git", "code.tab.run")
+        val tabs = listOf("code.tab.files", "code.tab.code", "code.tab.git", "code.tab.run")
         for (tab in tabs) assertEquals("$tab is cut short", emptyList<String>(), overflows(tab))
         val bounds = tabs.map { node(it).boundsInRoot }
         for (i in bounds.indices) for (j in i + 1 until bounds.size) {
@@ -441,7 +446,7 @@ class CodeNativeTest {
     @Test
     fun swipeActionsOpenTowardTheStartInRightToLeftAndHideWhenClosed() {
         val model = workspace(mapOf("README.md" to "# demo\n"))
-        main { model.phoneTab = CodePhoneTab.FILES }
+        main { model.choose(CodePhoneTab.FILES) }
         show(model, locale = Locale.forLanguageTag("ar"), direction = LayoutDirection.Rtl)
         waitFor("code.files.row.README.md")
         // Closed, the actions behind the row are not in the semantics tree (TalkBack can't reach hidden buttons).
@@ -462,7 +467,7 @@ class CodeNativeTest {
     @Test
     fun swipeActionsOpenTowardTheStartInLeftToRight() {
         val model = workspace(mapOf("README.md" to "# demo\n"))
-        main { model.phoneTab = CodePhoneTab.FILES }
+        main { model.choose(CodePhoneTab.FILES) }
         show(model)
         waitFor("code.files.row.README.md")
         assertTrue(compose.onAllNodesWithTag("code.files.swipe.delete").fetchSemanticsNodes().isEmpty())
@@ -479,7 +484,7 @@ class CodeNativeTest {
     @Test
     fun folderRowsAndTabsSayTheirState() {
         val model = workspace(mapOf("README.md" to "# demo\n", "src/a.kt" to "val a = 1\n"), open = "README.md")
-        main { model.phoneTab = CodePhoneTab.FILES }
+        main { model.choose(CodePhoneTab.FILES) }
         show(model)
         waitFor("code.files.row.src")
         assertEquals("Collapsed", node("code.files.row.src").state())
@@ -562,9 +567,9 @@ class CodeNativeTest {
             "code.files.row.", "code.tabs.tab.", "code.replace.include.", "code.move.folder.")
         private val COLLAPSIBLE = setOf("code.files.search", "code.files.newFile", "code.files.newFolder")
         private val CIRCLES = setOf(
-            "code.library.add", "production.close", "code.workspace.close", "code.workspace.quickOpen", "code.workspace.more",
-            "code.workspace.search", "code.find.previous", "code.find.next", "code.find.close", "code.search.close",
-            "code.replace.back", "code.files.collapse", "code.files.expand", "code.terminal.open", "code.create.close",
+            "code.library.add", "production.close", "code.workspace.close", "code.workspace.quickOpen", "code.workspace.ask",
+            "code.workspace.undo", "code.workspace.redo", "code.status.path", "code.workspace.menu.close", "code.find.previous", "code.find.next", "code.find.close", "code.search.close",
+            "code.replace.back", "code.create.close",
             "code.clone.close", "code.quickOpen.close", "code.palette.close", "code.move.close", "code.tabs.close",
         )
     }
