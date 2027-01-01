@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.usesenko.app.office.docs.editor.DocsPos
 import com.usesenko.app.office.OfficeEnvironment
 import com.usesenko.app.office.core.DocumentSession
 import com.usesenko.app.office.core.DocumentStore
@@ -86,11 +87,11 @@ class OfficeEditorLayoutTest {
     private fun activity(): Activity = opened!!.activity
 
     /** Opens the editor screen on [file] and waits until WordCraft shows it. */
-    private fun openEditor(file: File, landscape: Boolean = false, hardwareKeyboard: String? = null): OpenedEditor {
+    private fun openEditor(file: File, landscape: Boolean = false): OpenedEditor {
         opened?.close()
         // Phase 6: on a landscape Letter page the unfolded Fold (841 dp) is under the page view's 0.75 zoom, so it keeps
         // the phone layout and its side panel (plan ruling 19).
-        return openEditorScreen(file, landscapeSection = landscape, hardwareKeyboard = hardwareKeyboard).also { opened = it }
+        return openEditorScreen(file, landscapeSection = landscape).also { opened = it }
     }
 
     private fun blank(): File = store.create("Layout", OfficeTestAssets.file("templates/blank.docx").readBytes()).also { realDocuments += it }
@@ -245,19 +246,36 @@ class OfficeEditorLayoutTest {
         }
     }
 
-    @Test fun theHardwareKeyboardHidesTheKeyboardRow() {
-        for ((keyboard, shown) in listOf("on" to false, "off" to true)) {
-            val editor = openEditor(blank(), hardwareKeyboard = keyboard)
-            resized("2208x1840", 420) {
-                main { editor.canvas.focusAndShowKeyboard() }
-                val chrome = chromeAt(OfficeLayout.Mode.PAGE)
-                assertEquals(keyboard, shown, chrome.showsKeyboardBar)
-                waitFor { true.takeIf { shown == (node("office.editor.keyboardButtons") != null) } }
-                assertEquals(keyboard, shown, node("office.editor.keyboardButtons") != null)
-            }
-            opened?.close()
-            opened = null
+    @Test fun theRibbonHasTheKeyboardRowsToolsInThePageView() {
+        val editor = openEditor(blank())
+        main { editor.canvas.focusAndShowKeyboard() }
+        assertNotNull("the phone layout's row", waitFor { node("office.editor.keyboardButtons") })
+        resized("2208x1840", 420) {
+            chromeAt(OfficeLayout.Mode.PAGE)
+            main { editor.canvas.focusAndShowKeyboard() }
+            waitFor { true.takeIf { node("office.editor.keyboardButtons") == null } } ?: throw AssertionError("the row stayed with the ribbon")
+            assertNotNull(node("office.ribbon"))
         }
+    }
+
+    /** The keyboard takes the page's foot: a caret that was there stays in view. */
+    @Test fun theCaretStaysInViewWhenThePageGetsShorter() {
+        val editor = openEditor(store.create("Long", OfficeTestAssets.docx((1..40).joinToString("\n\n") { "Line $it" })).also { realDocuments += it })
+        fun caretY(): Float = main {
+            val caret = editor.canvas.session.focusCaret!!
+            editor.canvas.viewPoint(caret.x, caret.top + caret.height / 2, caret.page).second
+        }
+        val height = main { editor.canvas.height }
+        val low = (39 downTo 0).first { line ->
+            val at = DocsPos(listOf(line), 0)
+            kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main) { editor.canvas.session.select(at, at); editor.canvas.session.idle() }
+            caretY() in 0f..height * 0.9f
+        }
+        assertTrue("line $low is in the page's lower half", caretY() > height / 2)
+        main { editor.canvas.focusAndShowKeyboard() }
+        waitFor { true.takeIf { main { editor.canvas.height } < height } } ?: throw AssertionError("the keyboard took no room")
+        idle(600)
+        assertTrue("the caret at ${caretY()} of ${main { editor.canvas.height }}", caretY() in 0f..main { editor.canvas.height }.toFloat())
     }
 
     /** Review Focus 1, Android: a cell with typed text, Format open, crossing from the phone layout into the page view. */

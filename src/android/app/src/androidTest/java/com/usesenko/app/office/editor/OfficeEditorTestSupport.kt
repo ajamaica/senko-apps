@@ -285,7 +285,8 @@ fun reach(tag: String, inside: String): AccessibilityNodeInfo? {
             idle(250)
         }
     }
-    node(tag)?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+    // A menu or panel that has only just opened gets its rows a moment after itself.
+    waitFor(2_000) { node(tag) }?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
     idle(200)
     return node(tag)
 }
@@ -343,17 +344,16 @@ class OpenedEditor(val scenario: androidx.test.core.app.ActivityScenario<OfficeE
 
 /**
  * Opens the editor screen on [file] and waits until WordCraft shows it. [landscapeSection] passes the DEBUG
- * `officeTestLandscapeSection` extra (the body's page becomes a landscape Letter page); [hardwareKeyboard] the DEBUG
- * `officeHardwareKeyboard` extra ("on" / "off"). [configure] adds other extras.
+ * `officeTestLandscapeSection` extra (the body's page becomes a landscape Letter page). [configure] adds other
+ * extras.
  */
 fun openEditorScreen(
-    file: File, landscapeSection: Boolean = false, hardwareKeyboard: String? = null,
+    file: File, landscapeSection: Boolean = false,
     configure: (android.content.Intent) -> Unit = {},
 ): OpenedEditor {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val intent = OfficeEditorActivity.intent(instrumentation.targetContext, file)
     if (landscapeSection) intent.putExtra(OfficeEditorActivity.EXTRA_TEST_LANDSCAPE_SECTION, true)
-    if (hardwareKeyboard != null) intent.putExtra(OfficeEditorActivity.EXTRA_HARDWARE_KEYBOARD, hardwareKeyboard)
     configure(intent)
     val scenario = androidx.test.core.app.ActivityScenario.launch<OfficeEditorActivity>(intent)
     val canvas = waitFor(15_000) {

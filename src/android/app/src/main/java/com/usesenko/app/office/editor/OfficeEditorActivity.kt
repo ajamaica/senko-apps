@@ -149,8 +149,6 @@ class OfficeEditorActivity : ComponentActivity() {
         private const val EXTRA_ASK = "ask"
         /** DEBUG only: the panel's chat answers from a script ([fakeAskProvider]). */
         const val EXTRA_FAKE_ASK = "docsAskFake"
-        /** DEBUG only: "on" or "off" overrides whether a hardware keyboard is attached (the emulator reports the host's). */
-        const val EXTRA_HARDWARE_KEYBOARD = "officeHardwareKeyboard"
         /** DEBUG only: the opened document gets a landscape Letter page (15840 twips wide) first (plan ruling 19). */
         const val EXTRA_TEST_LANDSCAPE_SECTION = "officeTestLandscapeSection"
 

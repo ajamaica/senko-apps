@@ -68,12 +68,10 @@ class OfficeLayoutTest {
                     formatOpen = i["formatOpen"] as Boolean,
                     wideClass = i["wideClass"] as Boolean,
                     page = OfficeLayout.Page((p["width"] as Number).toLong(), (p["left"] as Number).toLong(), (p["right"] as Number).toLong()),
-                    hardwareKeyboard = i["hardwareKeyboard"] as Boolean,
                 ),
             )
             assertEquals(name, e["mode"], chrome.mode.value)
             assertEquals(name, (e["pageColumnWidth"] as Number).toDouble(), chrome.pageColumnWidth, 0.001)
-            assertEquals(name, e["showsKeyboardBar"], chrome.showsKeyboardBar)
             val expected = e["page"] as Map<String, Any?>?
             if (expected == null) {
                 assertNull(name, chrome.page)
@@ -115,7 +113,6 @@ class OfficeLayoutTest {
             )
             assertEquals(name, OfficeLayout.Mode.PHONE, chrome.mode)
             assertNull(name, chrome.page)
-            assertTrue(name, chrome.showsKeyboardBar)
         }
     }
 

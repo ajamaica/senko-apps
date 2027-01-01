@@ -59,7 +59,6 @@ object OfficeLayout {
         val wideClass: Boolean = false,
         /** The page the page view draws. */
         val page: Page = LETTER_PAGE,
-        val hardwareKeyboard: Boolean = false,
     )
 
     /**
@@ -80,8 +79,6 @@ object OfficeLayout {
         val mode: Mode = Mode.PHONE,
         /** The page view's geometry; null in the phone layout. */
         val page: PageFrame? = null,
-        /** The page's keyboard bar; hidden in the page view while a hardware keyboard is attached. */
-        val showsKeyboardBar: Boolean = true,
     )
 
     fun chrome(input: Input): Chrome {
@@ -90,12 +87,11 @@ object OfficeLayout {
         val chrome = Chrome(pageColumnWidth = pageColumnWidth(available, input.textWidthTwips))
         val zoom = zoom(input.width, input.page)
         if (!input.wideClass || zoom < MIN_PAGE_ZOOM) return chrome
-        // The page view: no tool panel, the page spans the window; the ribbon has the keyboard bar's tools.
+        // The page view: no tool panel, the page spans the window.
         return chrome.copy(
             mode = Mode.PAGE,
             page = pageFrame(input.width, input.page, zoom),
             pageColumnWidth = input.width,
-            showsKeyboardBar = !input.hardwareKeyboard,
         )
     }
 

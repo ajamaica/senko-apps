@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -59,6 +60,7 @@ import com.usesenko.app.ui.components.detectSettleDrags
 import com.usesenko.app.ui.components.senkoDisclosure
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoBorder
+import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSettle
@@ -209,11 +211,18 @@ private fun PanelSheet(
             },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            // A whole touch target at the panel's top edge; the tabs are over its lower part and keep their own touches.
             Box(
-                Modifier.padding(vertical = SenkoSpace.s8).size(GrabberWidth, GrabberHeight).clip(CircleShape).background(colors.outline)
+                Modifier.layout { measurable, constraints ->
+                    val target = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(target.width, GrabberRoom.roundToPx()) { target.place(0, 0) }
+                }.size(SenkoControl.hitArea)
                     .semantics { contentDescription = name; stateDescription = state }.senkoDisclosure(large, toggle)
                     .clickable(interactionSource = null, indication = null, onClick = toggle).testTag("office.panel.grabber"),
-            )
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(Modifier.padding(top = SenkoSpace.s8).size(GrabberWidth, GrabberHeight).clip(CircleShape).background(colors.outline))
+            }
         }
         OfficeToolPanel(groups, open, onOpen, Modifier.weight(1f).fillMaxWidth().padding(bottom = foot), body)
     }
@@ -232,5 +241,7 @@ internal fun OfficeSideTools(groups: List<OfficeToolGroup>, open: String, onOpen
 
 private val GrabberWidth = 32.dp
 private val GrabberHeight = 4.dp
+/** What the grabber takes of the panel: itself and `space.8` over and under it. */
+private val GrabberRoom = 20.dp
 /** A tab's side padding and a little air. */
 private val TabSides = 12.dp

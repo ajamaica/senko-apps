@@ -523,7 +523,7 @@ private fun Editor(model: OfficeEditorModel, onFileChanged: (File) -> Unit, askP
         val chrome = OfficeLayout.chrome(OfficeLayout.Input(
             width = width, textWidthTwips = model.textWidth, formatOpen = openGroup != null,
             // SPEC "Wide layout, ribbon, shortcuts and pointer" 1 and 3: the page view on a wide window where the page fits.
-            wideClass = OfficeLayout.isWideWindow(width, height), page = model.page, hardwareKeyboard = rememberHardwareKeyboard(),
+            wideClass = OfficeLayout.isWideWindow(width, height), page = model.page,
         ))
         // The instrumented tests run the debug build; a release build never writes the probe.
         SideEffect { if (BuildConfig.DEBUG) OfficeChromeProbe.last = chrome }
@@ -578,8 +578,8 @@ private fun Editor(model: OfficeEditorModel, onFileChanged: (File) -> Unit, askP
                     }
                 }
             },
-            // The page is typed in; in the page view with a hardware keyboard the ribbon has these.
-            bottomStrip = if (!isEditingText || (finding && findFocused) || !chrome.showsKeyboardBar) null else { { PageKeyboardBar(model) } },
+            // The page is typed in; in the page view the ribbon has these.
+            bottomStrip = if (!isEditingText || (finding && findFocused) || pageView) null else { { PageKeyboardBar(model) } },
             // "Open AI Settings": the editor closes first (every change saved), then Settings › Providers.
             over = {
                 if (askShown) DocsAskPanelView(askPanel, ask.hinge, openSettings = { done { EditorChatSettings.open(context) } }) { top ->

@@ -59,7 +59,7 @@ class OfficePointerTest {
     private fun openPageView(file: File): OpenedEditor {
         shell("wm size 2208x1840")
         shell("wm density 420")
-        val editor = openEditorScreen(file, hardwareKeyboard = "on").also { opened = it }
+        val editor = openEditorScreen(file).also { opened = it }
         idle(1_000)
         val chrome = waitFor { OfficeChromeProbe.last?.takeIf { it.mode == OfficeLayout.Mode.PAGE } } ?: throw AssertionError("no page view")
         waitFor { onMain { editor.model.pageZoom.takeIf { it == chrome.page!!.zoom.toFloat() } } } ?: throw AssertionError("zoom not applied")

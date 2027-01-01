@@ -1582,6 +1582,7 @@ otherwise.
   scrolls, cut through the middle of a button. On Duo folded that is Docs' row once two rail tools are in the bar, and
   always the row of Slides' Edit Text sheet, whose bar has all three rail tools there. The bar is plain: no glass
   capsule around the buttons (`OfficeKeyboardBarContent.fill`).
+- On Android Docs' keyboard bar shows while the page is typed in, in the phone form only: on wide the ribbon has its tools.
 - On phone the document bar always stays.
 - The side rail with the keyboard up or Ask Senko open, and the keyboard bar's trailing cluster, follow
   [App shell top](#app-shell-top). Sheets has the keyboard bar with no app buttons, as does a focused find field in
