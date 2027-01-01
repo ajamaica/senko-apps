@@ -137,7 +137,7 @@ class SheetsAskScreenshotTour {
             waitFor(15_000) { node("sheets.grid") } ?: error("no grid")
             click("sheets.cell.B3")
             val wide = layout != "phone"
-            click(if (wide && node("sheets.ribbon.ask") != null) "sheets.ribbon.ask" else "sheets.ask")
+            click(if (wide && node("sheets.ribbon.ask") != null) "sheets.ribbon.ask" else "office.ask")
             waitFor(15_000) { node("sheets.ask.field") } ?: error("no panel")
             shoot(name(if (wide) "open" else "half"), folder)
             val field = waitFor { node("sheets.ask.field") } ?: error("no field")
@@ -184,8 +184,8 @@ class SheetsAskScreenshotTour {
             val scenario = ActivityScenario.launch<Activity>(SheetsActivity.intent(context, file).putExtra(SheetsActivity.EXTRA_FAKE_ASK, script))
             try {
                 waitFor(15_000) { node("sheets.grid") } ?: error("no grid")
-                // Phones: Ask Senko leads the formula bar; Redo is in the top bar when the measured title fits, else in ⋮.
-                click("sheets.more")
+                // The Document menu, from the title.
+                click("office.title")
                 shoot("r4c-overflow-$mode")
                 instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                 idle(600)
@@ -196,7 +196,7 @@ class SheetsAskScreenshotTour {
                 shoot("r4c-menu-$mode")
                 instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                 idle(600)
-                click("sheets.ask")
+                click("office.ask")
                 waitFor(15_000) { node("sheets.ask.field") } ?: error("no panel")
                 shoot("r4c-ask-empty-$mode")
                 val field = waitFor { node("sheets.ask.field") } ?: error("no field")

@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">Akapity</string>
     <string name="office_info_size">Rozmiar</string>
     <string name="office_info_modified">Zmodyfikowano</string>
+    <string name="office_saved_copy">Zapisano kopię: %1$s</string>
     <string name="office_banner_preserved">Części zawartości nie można tu edytować, ale zostanie zachowana.</string>
     <string name="office_dismiss">Zamknij</string>
     <string name="office_format_home">Główne</string>

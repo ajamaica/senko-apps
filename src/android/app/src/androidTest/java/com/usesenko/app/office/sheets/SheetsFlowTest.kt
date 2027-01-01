@@ -442,7 +442,7 @@ class SheetsFlowTest {
 
     private val editFile: File get() = File(documents, "Sheets flow edit.xlsx")
 
-    /** Part 2, phones: Bold from the format sheet, and it is still bold after reopening. */
+    /** Part 2, phones: Bold from the Format panel, and it is still bold after reopening. */
     @Test fun boldFromTheFormatSheetShowsOnReopen() {
         val scenario = newSheetWithTwoValues()
         try {
@@ -453,7 +453,7 @@ class SheetsFlowTest {
             assertEquals("Off", node("sheets.format.bold")?.stateDescription?.toString())
             click("sheets.format.bold")
             assertNotNull("the button follows the cell", waitFor { node("sheets.format.bold")?.takeIf { it.stateDescription?.toString() == "On" } })
-            click("sheets.format.close")
+            click("office.panel.close")
         } finally {
             scenario.close()
         }
@@ -478,7 +478,7 @@ class SheetsFlowTest {
             click("sheets.format.tab.number")
             waitFor { node("sheets.format.number.currency.example") } ?: throw AssertionError("no examples")
             click("sheets.format.number.currency")
-            click("sheets.format.close")
+            click("office.panel.close")
             val money = SheetNumberFormats.money(java.util.Locale.getDefault())
             val expected = runBlocking {
                 SheetsEngine.format(SheetNumberFormats.formatRequest(2.0, SheetNumberFormats.currencyCode(money), "{}")).json().getString("text")
@@ -608,7 +608,7 @@ class SheetsFlowTest {
             waitFor(15_000) { node("sheets.formula") } ?: throw AssertionError("the Sheets screen never showed")
             idle(500)
             assertEquals(null, node("sheets.readonly"))
-            assertNotNull(node("sheets.undo"))
+            assertNotNull(node("office.undo"))
             // Final review M3: the note iOS shows, that the macros were kept but won't run.
             assertNotNull("the macros note", node("sheets.notice"))
             assertEquals("no Save a Copy to Edit on an editable file", null, node("sheets.notice.copy"))

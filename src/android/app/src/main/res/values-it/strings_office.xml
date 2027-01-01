@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">Paragrafi</string>
     <string name="office_info_size">Dimensione</string>
     <string name="office_info_modified">Modificato</string>
+    <string name="office_saved_copy">Copia salvata: %1$s</string>
     <string name="office_banner_preserved">Alcuni contenuti non si possono modificare qui, ma verranno conservati.</string>
     <string name="office_dismiss">Ignora</string>
     <string name="office_format_home">Home</string>

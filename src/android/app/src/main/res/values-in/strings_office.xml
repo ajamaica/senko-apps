@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">Paragraf</string>
     <string name="office_info_size">Ukuran</string>
     <string name="office_info_modified">Diubah</string>
+    <string name="office_saved_copy">Salinan disimpan: %1$s</string>
     <string name="office_banner_preserved">Sebagian konten tidak dapat diedit di sini, tetapi akan tetap disimpan.</string>
     <string name="office_dismiss">Tutup</string>
     <string name="office_format_home">Beranda</string>

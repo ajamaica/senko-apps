@@ -351,7 +351,7 @@ class SheetsScreenshotTour {
             idle(200)
             shoot("$prefix-13-csv-toast")
             // Undo the formula, so the roster stays as it was.
-            click("sheets.undo")
+            click("office.undo")
         }
     }
 
@@ -450,7 +450,7 @@ class SheetsScreenshotTour {
             click("sheets.format.number.custom")
             waitFor { node("sheets.format.custom.field") }
             shoot("$prefix-05-format-custom")
-            click("sheets.format.close")
+            click("office.panel.close")
             idle(400)
             // Row height: the value opens a field in points.
             click("sheets.format")
@@ -461,7 +461,7 @@ class SheetsScreenshotTour {
             back()
             idle(300)
             if (node("sheets.size.field") != null) back()
-            if (node("sheets.format.sheet") != null) click("sheets.format.close")
+            if (node("sheets.format.sheet") != null) click("office.panel.close")
         }
         open(budget) {
             // Merging over values asks first.
@@ -478,7 +478,7 @@ class SheetsScreenshotTour {
             waitFor { node("sheets.merge") } ?: throw AssertionError("no merge question")
             shoot("$prefix-09-merge-warning")
             click("sheets.merge.cancel")
-            click("sheets.format.close")
+            click("office.panel.close")
             idle(400)
         }
         open(budget) {
@@ -490,7 +490,7 @@ class SheetsScreenshotTour {
             click("sheets.menu.format")
             waitFor { node("sheets.format.sheet") }
             shoot("$prefix-08-format-from-menu")
-            click("sheets.format.close")
+            click("office.panel.close")
         }
     }
 

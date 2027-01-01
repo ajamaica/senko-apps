@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">Mga talata</string>
     <string name="office_info_size">Laki</string>
     <string name="office_info_modified">Binago</string>
+    <string name="office_saved_copy">Nag-save ng kopya: %1$s</string>
     <string name="office_banner_preserved">May nilalamang hindi ma-edit dito pero pananatilihin.</string>
     <string name="office_dismiss">I-dismiss</string>
     <string name="office_format_home">Home</string>

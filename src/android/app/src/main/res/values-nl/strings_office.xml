@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">Alinea’s</string>
     <string name="office_info_size">Grootte</string>
     <string name="office_info_modified">Gewijzigd</string>
+    <string name="office_saved_copy">Kopie bewaard: %1$s</string>
     <string name="office_banner_preserved">Sommige inhoud kan hier niet worden gewijzigd, maar blijft behouden.</string>
     <string name="office_dismiss">Sluit</string>
     <string name="office_format_home">Home</string>

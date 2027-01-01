@@ -1,17 +1,17 @@
 package com.usesenko.app.office.sheets
 
-import androidx.compose.material.icons.outlined.MoreHoriz
-import com.usesenko.app.ui.components.SenkoEditorApp
-import com.usesenko.app.ui.components.SenkoDocumentHeading
-import com.usesenko.app.office.editor.OfficeToolBar
-import com.usesenko.app.office.editor.OfficeToolBarItem
-import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.runtime.key
+import androidx.compose.ui.focus.onFocusChanged
+import com.usesenko.app.office.shell.OfficeShell
+import com.usesenko.app.office.shell.OfficeShellRules
+import com.usesenko.app.office.shell.OfficeTools
+import com.usesenko.app.ui.shell.ShellAction
+import com.usesenko.app.ui.shell.ShellCommands
+import com.usesenko.app.ui.shell.ShellTopForm
+import com.usesenko.app.ui.shell.rememberShellMenuState
 import androidx.compose.material.icons.outlined.Functions
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.ui.semantics.heading
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
-import com.usesenko.app.ui.components.SenkoAskButton
 import com.usesenko.app.ui.components.SenkoBadge
 import com.usesenko.app.ui.components.SenkoBanner
 import com.usesenko.app.ui.components.SenkoBannerAction
@@ -68,7 +68,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -83,17 +82,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
 import com.usesenko.app.office.sheets.ask.SheetsAskPanel
 import com.usesenko.app.office.sheets.ask.SheetsEditorHost
-import com.usesenko.app.ui.components.SenkoCircleButton
-import com.usesenko.app.ui.components.SenkoCircleTone
 import com.usesenko.app.ui.direction.startsOnRight
 import com.usesenko.app.ui.editor.panel.EditorChatPanel
 import com.usesenko.app.ui.editor.panel.askSenkoWorking
-import com.usesenko.app.ui.editor.panel.askSenkoWorkingState
 import com.usesenko.app.ui.editor.panel.EditorChatPanelPlacement
 import com.usesenko.app.ui.editor.panel.rememberVerticalHinge
 import androidx.compose.foundation.layout.absolutePadding
@@ -103,28 +98,19 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
 import com.usesenko.app.office.editor.OfficeExport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -180,10 +166,9 @@ import com.usesenko.app.ui.components.SenkoMenuItem
 private val Ember: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() = MaterialTheme.colorScheme.primary
 
 /**
- * The Sheets screen (mockups, Android phone and Fold): top app bar (back, title, Undo, Redo, Share,
- * More; Find on wide windows), the notice for files that open read-only, the formula bar (name box,
- * `fx`, content, Read only pill; zoom on wide windows), the grid and the sheet tabs.
- * iOS mirror: SheetsView.swift.
+ * The Sheets screen, in the Office app shell ([OfficeShell]): its top strip holds Find, the notices and the formula bar
+ * (name box, `fx`, content, Read only), its canvas the grid, its bottom strip the PivotTable pill, the fill and move hints
+ * and the sheet tabs. What it puts in the bar, the menu and the dock is in SheetsShell.kt. iOS mirror: SheetsView.swift.
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -203,21 +188,36 @@ fun SheetsScreen(
     val scope = rememberCoroutineScope()
     val scroll = remember { SheetScroll() }
     val gridFocus = remember { FocusRequester() }
-    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE_DP.dp
-    var menu by remember { mutableStateOf(false) }
+    val form = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.let { OfficeShellRules.form(it.width.toDp().value.toDouble(), it.height.toDp().value.toDouble()) }
+    }
+    val wide = form == ShellTopForm.Wide
+    val menuState = rememberShellMenuState()
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     var finding by rememberSaveable { mutableStateOf(false) }
     // The ribbon's tab, kept at screen level as Docs keeps its own: folding, unfolding or a narrow window keeps it.
     var ribbonTab by rememberSaveable { mutableStateOf(SheetRibbon.Tab.HOME) }
+
+    // The find field has the keys: the dock gives way, as for the formula bar.
+    var findFocused by remember { mutableStateOf(false) }
+    // The Format panel's tab, kept while another group is open.
+    var formatTab by rememberSaveable { mutableIntStateOf(0) }
+    fun closeFind() {
+        finding = false
+        findFocused = false
+        runCatching { gridFocus.requestFocus() }
+    }
 
     LaunchedEffect(model) { model.load() }
     // Back with Ask Senko's host in hand (and no panel or draft to close first) is Done: the message stops and lets go of
     // the sheet before the screen goes. Composed first, so every handler below comes before it.
     BackHandler(enabled = askPanel.host != null) { onClose() }
+    BackHandler(enabled = finding) { closeFind() }
     BackHandler(enabled = model.editing) { model.cancelEdit(); runCatching { gridFocus.requestFocus() } }
     // Phones: Format… in the context menu and the Format button; wide windows: the ribbon (R3 Part 2).
     SideEffect { model.formatInMenu = !wide }
     LaunchedEffect(wide) {
-        if (wide) model.formatOpen = false
+        if (wide) model.toolGroup = null
         // The ribbon (and its Custom… dialog) goes with a narrow window: nothing it awaited may close a later dialog.
         else model.resetCustom()
     }
@@ -225,18 +225,14 @@ fun SheetsScreen(
     val focused = LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(focused, model.phase) { if (focused) model.refreshClipboard() }
     // No sheet over the grid: nothing to keep the selection above.
-    LaunchedEffect(model.formatOpen, model.menuOpen, model.pivotPanelOpen) {
-        if (!model.formatOpen && !model.menuOpen && !model.pivotPanelOpen) scroll.sheetTop = 0f
+    LaunchedEffect(model.toolGroup, model.menuOpen, model.pivotPanelOpen) {
+        if (model.toolGroup == null && !model.menuOpen && !model.pivotPanelOpen) scroll.sheetTop = 0f
     }
+    // Phones: the context menu and the PivotTable fields are sheets over the grid too; the tool panel gives way to them.
+    LaunchedEffect(model.menuOpen, model.pivotPanelOpen) { if (!wide && (model.menuOpen || model.pivotPanelOpen)) model.toolGroup = null }
     // R5 wave 2: on wide windows, a cell of a PivotTable's report opens its field panel beside the grid.
     val pivotName = model.activePivot?.name
     LaunchedEffect(pivotName, wide) { if (wide && pivotName != null) model.openPivotPanel() }
-
-    fun saveCopyAndOpen() {
-        scope.launch { model.saveCopy()?.let(onOpen) }
-    }
-
-    var shareMenu by remember { mutableStateOf(false) }
 
     /** R5 wave 2: the PDF options before Export as PDF (false) or Print (true); null: closed. */
     var pdfDialog by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -271,7 +267,7 @@ fun SheetsScreen(
     val askWorking = askSenkoWorking(askPanel)
     fun openAsk(withSelection: Boolean) {
         if (!model.canAsk) return
-        model.formatOpen = false
+        model.toolGroup = null
         model.menuOpen = false
         val messages = SheetsEditorHost.Messages.from(context)
         askPanel.open(model, withSelection) { m, id -> SheetsEditorHost(m, askPanel.scope, messages, documentId = id) }
@@ -308,237 +304,144 @@ fun SheetsScreen(
         if (model.senkoEdit?.id == noteId) model.senkoEdit = null
     }
     val density = LocalDensity.current
-    // Phones (the editors' shared shell): the name moves to the title row under the bar, so Redo always has its room.
-    val redoInBar = model.readOnly == null
-    // The bottom tool bar's open tools sheet (Cells, Data, Insert).
-    var toolsSheet by rememberSaveable { mutableStateOf<SheetsToolsKind?>(null) }
-
-    Scaffold(
-        modifier = Modifier.fillMaxSize().testTag("sheets.screen"),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { if (wide) SenkoDocumentHeading(model.file.nameWithoutExtension, SenkoEditorApp.Sheets) },
-                navigationIcon = {
-                    // It stays usable while Senko holds the sheet: the close stops Ask first. Phones: ✕, as Docs and Slides
-                    // (the editors' shared shell); wide windows keep the checkmark labelled "Done".
-                    if (wide) SenkoCircleButton(Icons.Outlined.Check, stringResource(R.string.office_done), onClose,
-                        Modifier.padding(start = 4.dp).testTag("sheets.back"), tone = SenkoCircleTone.Ember)
-                    else com.usesenko.app.ui.components.SenkoCloseButton(onClose, Modifier.padding(start = 4.dp).testTag("sheets.back"),
-                        description = stringResource(R.string.office_done))
-                },
-                actions = {
-                    if (wide) {
-                        SenkoIconButton(Icons.Outlined.Search, stringResource(R.string.sheets_find), { finding = !finding }, selected = null,
-                            modifier = Modifier.testTag("sheets.find"))
-                    }
-                    if (model.readOnly == null) {
-                        SenkoIconButton(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.sheets_undo), model::undo, selected = null,
-                            enabled = model.undoEnabled, modifier = Modifier.testTag("sheets.undo"))
-                        if (redoInBar) {
-                            SenkoIconButton(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.sheets_redo), model::redo, selected = null,
-                                enabled = model.redoEnabled, modifier = Modifier.testTag("sheets.redo"))
-                        }
-                        // Phones: Ask Senko in the bar, before Share (wide: on the ribbon's tab row).
-                        if (!wide) SenkoAskButton(stringResource(R.string.sheets_ask), { openAsk(false) }, enabled = model.canAsk,
-                            working = askWorking, modifier = Modifier.askSenkoWorkingState(askWorking).testTag("sheets.ask"))
-                    }
-                    // Share ▾ (R5): the file itself, the workbook as a PDF, or Print.
-                    Box {
-                        SenkoCircleButton(Icons.Outlined.Share, stringResource(R.string.sheets_share), { shareMenu = true },
-                            enabled = !model.exporting, modifier = Modifier.testTag("sheets.share"))
-                        SenkoMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }, modifier = Modifier.semantics { testTagsAsResourceId = true },
-                            minWidth = MENU_MIN_WIDTH, alignEnd = true) {
-                            SenkoMenuItem(
-                                stringResource(R.string.sheets_share_file),
-                                onClick = {
-                                    shareMenu = false
-                                    scope.launch {
-                                        // Never a stale file: the share waits for the save, and a failed save shares nothing.
-                                        if (model.flush()) share(context, model.file)
-                                        else model.alert = SheetsModel.Alert(R.string.sheets_share_unsaved, null)
-                                    }
-                                },
-                                modifier = Modifier.testTag("sheets.share.file"),
-                                icon = Icons.Outlined.Share,
-                            )
-                            SenkoMenuItem(
-                                stringResource(R.string.sheets_export_pdf),
-                                onClick = { shareMenu = false; pdfDialog = false },
-                                modifier = Modifier.testTag("sheets.share.pdf"),
-                                icon = Icons.Outlined.PictureAsPdf,
-                                enabled = model.phase == SheetsModel.Phase.Ready,
-                            )
-                            SenkoMenuItem(
-                                stringResource(R.string.sheets_print),
-                                onClick = { shareMenu = false; pdfDialog = true },
-                                modifier = Modifier.testTag("sheets.share.print"),
-                                icon = Icons.Outlined.Print,
-                                enabled = model.phase == SheetsModel.Phase.Ready,
-                            )
-                        }
-                    }
-                    Box {
-                        SenkoCircleButton(Icons.Outlined.MoreHoriz, stringResource(R.string.sheets_more), { menu = true },
-                            modifier = Modifier.testTag("sheets.more"))
-                        SenkoMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.semantics { testTagsAsResourceId = true },
-                            minWidth = MENU_MIN_WIDTH, alignEnd = true) {
-                            if (!redoInBar && model.readOnly == null) {
-                                SenkoMenuItem(
-                                    stringResource(R.string.sheets_redo),
-                                    onClick = { menu = false; model.redo() },
-                                    modifier = Modifier.testTag("sheets.redo"),
-                                    icon = Icons.AutoMirrored.Outlined.Redo,
-                                    enabled = model.redoEnabled,
-                                )
-                            }
-                            if (model.phase == SheetsModel.Phase.Ready) {
-                                SenkoMenuItem(
-                                    stringResource(R.string.sheets_make_copy),
-                                    onClick = { menu = false; saveCopyAndOpen() },
-                                )
-                            }
-                            SenkoMenuItem(
-                                stringResource(R.string.sheets_zoom_reset),
-                                onClick = { menu = false; scroll.zoom = 1f },
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-            )
+    // Where Ask Senko's panel sits: the phone's sheet over the editor below the bar; a side column on the trailing edge
+    // of a tablet-sized window, with the editor narrowed beside it; beyond a vertical hinge, the pane after it in
+    // reading order (EditorChatPanel's BeyondHinge), with the editor in the reading-start pane. The editor only gets
+    // narrower on the panel's side, so the grid keeps its place and its scroll; the bar stays reachable throughout.
+    val configuration = LocalConfiguration.current
+    val hinge = rememberVerticalHinge()
+    val rtl = LocalLayoutDirection.current.startsOnRight
+    val windowWidthPx = LocalView.current.rootView.width
+    val placement = EditorChatPanelPlacement.resolve(
+        configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(), hinge, windowWidthPx, rtl,
+    )
+    val beside = when {
+        !askShown -> Modifier
+        placement is EditorChatPanelPlacement.Side -> Modifier.padding(end = placement.widthDp.dp)
+        placement is EditorChatPanelPlacement.BeyondHinge && hinge != null -> {
+            // The hinge band too: on an occluding hinge the grid's edge must not sit under it.
+            val pane = with(density) { SheetsHingePadding.px(hinge, windowWidthPx, rtl).toDp() }
+            if (rtl) Modifier.absolutePadding(left = pane) else Modifier.absolutePadding(right = pane)
+        }
+        else -> Modifier
+    }
+    val ready = model.phase == SheetsModel.Phase.Ready
+    OfficeShell(
+        form = form,
+        document = sheetsDocument(model),
+        commands = ShellCommands(
+            close = onClose, undo = model::undo, redo = model::redo, canUndo = model.undoEnabled, canRedo = model.redoEnabled,
+            ask = { openAsk(withSelection = false) }, canAsk = model.canAsk, askWorking = askWorking, askOpen = askShown,
+            editable = model.readOnly == null,
+        ),
+        menu = model.shellMenu(
+            context, scroll,
+            onShare = { scope.launch { if (model.settleFile()) share(context, model.file) } },
+            onPdf = { print -> pdfDialog = print },
+            onCopy = { scope.launch { model.duplicate() } },
+            onFind = { finding = true },
+            onDelete = { confirmingDelete = true },
+        ),
+        menuState = menuState,
+        modifier = Modifier.testTag("sheets.screen"),
+        tools = if (!ready || model.readOnly != null) null else OfficeTools(
+            sheetsToolGroups(model), model.toolGroup, { model.menuOpen = false; model.toolGroup = it }, { scroll.sheetTop = it },
+        ) { group ->
+            val kind = SheetsToolsKind.entries.firstOrNull { it.tag == group }
+            if (kind == null) SheetFormatPanel(model, formatTab) { formatTab = it }
+            else key(kind) { SheetsToolsPanel(model, kind) { model.toolGroup = null } }
         },
-    ) { padding ->
-        // Where Ask Senko's panel sits: the phone's sheet over the editor below the bar; a side column on the trailing edge
-        // of a tablet-sized window, with the editor narrowed beside it; beyond a vertical hinge, the pane after it in
-        // reading order (EditorChatPanel's BeyondHinge), with the editor in the reading-start pane. The editor only gets
-        // narrower on the panel's side, so the grid keeps its place and its scroll; the bar stays reachable throughout.
-        val configuration = LocalConfiguration.current
-        val hinge = rememberVerticalHinge()
-        val rtl = LocalLayoutDirection.current.startsOnRight
-        val windowWidthPx = LocalView.current.rootView.width
-        val placement = EditorChatPanelPlacement.resolve(
-            configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat(), hinge, windowWidthPx, rtl,
-        )
-        val beside = when {
-            !askShown -> Modifier
-            placement is EditorChatPanelPlacement.Side -> Modifier.padding(end = placement.widthDp.dp)
-            placement is EditorChatPanelPlacement.BeyondHinge && hinge != null -> {
-                // The hinge band too: on an occluding hinge the grid's edge must not sit under it.
-                val pane = with(density) { SheetsHingePadding.px(hinge, windowWidthPx, rtl).toDp() }
-                if (rtl) Modifier.absolutePadding(left = pane) else Modifier.absolutePadding(right = pane)
+        // Phones only: on wide the formula bar is a click away.
+        action = if (wide) null else ShellAction(stringResource(R.string.sheets_tool_function), Icons.Outlined.Functions, model.editable) { model.beginEdit("=") },
+        isEditingText = model.editing || findFocused,
+        beside = beside,
+        ribbon = if (!ready || model.readOnly != null) null else {
+            { SheetsRibbon(model, ribbonTab, { ribbonTab = it }, askWorking = askWorking) }
+        },
+        topStrip = if (!ready) null else {
+            {
+                if (finding) FindBar(model, { findFocused = it }, ::closeFind)
+                Notice(model)
+                FormulaBar(model, gridFocus)
             }
-            else -> Modifier
-        }
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            // While the panel is open only the panel avoids the keyboard (iOS twin: the editor ignores the keyboard
-            // while the panel is open): the panel's field raising it would shrink the grid, and its size-keyed reveal
-            // would scroll the selection to the top and leave it there (the title rows gone after every Ask).
-            Box(Modifier.fillMaxSize().then(beside).then(if (askShown) Modifier else Modifier.imePadding())) {
-                Column(Modifier.fillMaxSize()) {
-                    when (val phase = model.phase) {
-                        SheetsModel.Phase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { SenkoSpinner() }
-                        is SheetsModel.Phase.Failed -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(stringResource(phase.message), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("sheets.failed"))
-                                // A refused .xls: the engine's reason (R5 wave 2).
-                                phase.detail?.let {
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.testTag("sheets.failed.detail"))
-                                }
-                            }
-                        }
-                        SheetsModel.Phase.Ready -> {
-                            if (!wide) {
-                                // Phones: the title row under the bar (the editors' shared shell).
-                                SenkoDocumentHeading(model.file.nameWithoutExtension, SenkoEditorApp.Sheets,
-                                    Modifier.fillMaxWidth().padding(horizontal = SenkoSpace.s20, vertical = SenkoSpace.s8)
-                                        .semantics { heading() }.testTag("sheets.title"))
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            }
-                            if (wide && model.readOnly == null) SheetsRibbon(model, ribbonTab, { ribbonTab = it }, askWorking = askWorking)
-                            if (finding && wide) FindBar(model) { finding = false }
-                            Notice(model)
-                            // Ask Senko is in the top bar (phones) or on the ribbon (wide), not the formula bar.
-                            FormulaBar(model, scroll, wide, gridFocus)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                            // R5 wave 2: on wide windows the PivotTable field panel sits beside the grid.
-                            Box(Modifier.weight(1f).fillMaxWidth()) {
-                                Row(Modifier.fillMaxSize()) {
-                                    SheetsGrid(model, scroll, gridFocus, Modifier.weight(1f).fillMaxSize()) { if (wide) SheetContextMenu(model) }
-                                    if (wide && model.pivotPanelOpen) {
-                                        Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
-                                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(PIVOT_PANEL_DP.dp).fillMaxHeight()) {
-                                            PivotPanelContent(model, onClose = { model.pivotPanelOpen = false })
-                                        }
-                                    }
-                                }
-                                // With Ask Senko's panel open the note (another chat's edit; the panel's own carry its
-                                // Undo) sits at the grid's top, under the formula bar or ribbon, clear of the panel's
-                                // composer (iOS twin: SheetsScreen's agentNote).
-                                if (askShown) SenkoEditNote(model, Modifier.align(Alignment.TopCenter), top = true)
-                            }
-                            if (!wide) SheetContextSheet(model) { scroll.sheetTop = it }
-                            if (!wide && model.pivotPanelOpen) PivotPanelSheet(model) { scroll.sheetTop = it }
-                            if (!wide && !model.pivotPanelOpen && model.activePivot != null) PivotFieldsPill(model)
-                            if (!wide && model.formatOpen) SheetFormatSheet(model) { scroll.sheetTop = it }
-                            if (model.filling) FillHint(model)
-                            if (model.moving) MoveHint(model)
-                            SheetTabs(model)
-                            // Phones (the editors' shared shell): the ribbon's tabs at the bottom, hidden under Ask Senko.
-                            if (!wide && model.readOnly == null && !askShown) {
-                                OfficeToolBar(listOf(
-                                    OfficeToolBarItem(Icons.Outlined.TextFields, stringResource(R.string.office_format), "sheets.format",
-                                        selected = model.formatOpen, enabled = model.editable) { model.menuOpen = false; model.formatOpen = true },
-                                    OfficeToolBarItem(Icons.Outlined.GridOn, stringResource(R.string.sheets_tab_cells), "sheets.tool.cells",
-                                        selected = toolsSheet == SheetsToolsKind.CELLS, enabled = model.editable) { toolsSheet = SheetsToolsKind.CELLS },
-                                    OfficeToolBarItem(Icons.Outlined.Functions, stringResource(R.string.sheets_tool_function), "sheets.tool.function",
-                                        enabled = model.editable) { model.beginEdit("=") },
-                                    OfficeToolBarItem(Icons.Outlined.SwapVert, stringResource(R.string.sheets_tab_data), "sheets.tool.data",
-                                        selected = toolsSheet == SheetsToolsKind.DATA, enabled = model.editable) { toolsSheet = SheetsToolsKind.DATA },
-                                    OfficeToolBarItem(Icons.Outlined.Add, stringResource(R.string.sheets_short_insert), "sheets.tool.insert",
-                                        selected = toolsSheet == SheetsToolsKind.INSERT, enabled = model.editable) { toolsSheet = SheetsToolsKind.INSERT },
-                                ))
-                            }
-                            toolsSheet?.let { kind -> SheetsToolsSheet(model, kind, { scroll.sheetTop = it }) { toolsSheet = null; scroll.sheetTop = 0f } }
+        },
+        bottomStrip = if (!ready) null else {
+            {
+                if (!wide && !model.pivotPanelOpen && model.activePivot != null) PivotFieldsPill(model)
+                if (model.filling) FillHint(model)
+                if (model.moving) MoveHint(model)
+                SheetTabs(model)
+            }
+        },
+        // "Open AI Settings": the editor closes first (every change is saved), then Settings › Providers opens.
+        over = { if (askShown) SheetsAskPanelView(askPanel, hinge, onOpenSettings) },
+    ) {
+        when (val phase = model.phase) {
+            SheetsModel.Phase.Loading -> SenkoSpinner(modifier = Modifier.align(Alignment.Center))
+            is SheetsModel.Phase.Failed -> Column(Modifier.align(Alignment.Center).padding(SenkoSpace.s32), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(phase.message), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("sheets.failed"))
+                // A refused .xls: the engine's reason (R5 wave 2).
+                phase.detail?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("sheets.failed.detail"))
+                }
+            }
+            SheetsModel.Phase.Ready -> {
+                // R5 wave 2: on wide windows the PivotTable field panel sits beside the grid.
+                Row(Modifier.fillMaxSize()) {
+                    SheetsGrid(model, scroll, gridFocus, Modifier.weight(1f).fillMaxSize()) { if (wide) SheetContextMenu(model) }
+                    if (wide && model.pivotPanelOpen) {
+                        Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
+                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.width(PIVOT_PANEL_DP.dp).fillMaxHeight()) {
+                            PivotPanelContent(model, onClose = { model.pivotPanelOpen = false })
                         }
                     }
                 }
-                // The toast belongs to the editor: Ask Senko's panel draws over it, so it never covers the composer.
-                // The screen's passing notes (Sheets' toasts), above the tabs.
-                val notes = rememberSenkoPassingNoteState()
-                // The model's note (a string resource) passes for 4 seconds (`motion.toastLong`), then clears.
-                model.toast?.let { note ->
-                    val text = stringResource(note)
-                    LaunchedEffect(note) {
-                        notes.show(text, Icons.Outlined.Info, SenkoMotion.TOAST_LONG.toLong())
-                        delay(TOAST_MS)
-                        model.toast = null
-                    }
-                }
-                // An Analyze tool's note ("Cells changed to numbers: 3") passes the same way.
-                model.toolNote?.let { note ->
-                    val text = if (note.arg != null) stringResource(note.text, note.arg) else stringResource(note.text)
-                    LaunchedEffect(note) {
-                        notes.show(text, Icons.Outlined.Info, SenkoMotion.TOAST_LONG.toLong())
-                        delay(TOAST_MS)
-                        model.toolNote = null
-                    }
-                }
-                SenkoPassingNoteHost(notes, Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 64.dp).testTag("sheets.toast"))
-                if (model.exporting) ExportingNote(Modifier.align(Alignment.Center))
-                // The note is for other chats' edits (the panel's own carry its Undo); with the panel open it sits at the
-                // grid's top instead (above), so it never covers the panel's composer.
-                if (!askShown) SenkoEditNote(model, Modifier.align(Alignment.BottomCenter))
-            }
-            if (askShown) {
-                // "Open AI Settings": the editor closes first (every change is saved), then Settings › Providers opens.
-                SheetsAskPanelView(askPanel, hinge, onOpenSettings)
+                if (!wide) SheetContextSheet(model) { scroll.sheetTop = it }
+                if (!wide && model.pivotPanelOpen) PivotPanelSheet(model) { scroll.sheetTop = it }
             }
         }
+        // The notes pass at the grid's foot, or at its top while a panel (the tools', Ask Senko's) covers the foot.
+        val atTop = askShown || model.toolGroup != null
+        val edge = if (atTop) Alignment.TopCenter else Alignment.BottomCenter
+        val notes = rememberSenkoPassingNoteState()
+        // The model's note (a string resource) passes for 4 seconds (`motion.toastLong`), then clears.
+        model.toast?.let { note ->
+            val text = stringResource(note)
+            LaunchedEffect(note) {
+                notes.show(text, Icons.Outlined.Info, SenkoMotion.TOAST_LONG.toLong())
+                delay(TOAST_MS)
+                model.toast = null
+            }
+        }
+        // A tool's note ("Cells changed to numbers: 3", "Saved a copy: Budget copy") passes the same way.
+        model.toolNote?.let { note ->
+            val text = if (note.arg != null) stringResource(note.text, note.arg) else stringResource(note.text)
+            LaunchedEffect(note) {
+                notes.show(text, Icons.Outlined.Info, SenkoMotion.TOAST_LONG.toLong())
+                delay(TOAST_MS)
+                model.toolNote = null
+            }
+        }
+        SenkoPassingNoteHost(notes, Modifier.align(edge).padding(SenkoSpace.s16).testTag("sheets.toast"))
+        if (model.exporting) ExportingNote(Modifier.align(Alignment.Center))
+        // Another chat's edit (the panel's own carry their Undo).
+        SenkoEditNote(model, Modifier.align(edge))
     }
 
+    if (confirmingDelete) SenkoDialog(
+        stringResource(R.string.office_delete_title), stringResource(R.string.office_delete_message, model.file.nameWithoutExtension),
+        listOf(
+            SenkoDialogAction(stringResource(R.string.sheets_cancel), Icons.Outlined.Close) { confirmingDelete = false },
+            SenkoDialogAction(stringResource(R.string.office_delete), Icons.Outlined.Delete, SenkoActionKind.Destructive, tag = "office.delete.confirm") {
+                confirmingDelete = false
+                scope.launch { if (model.delete()) onClose() }
+            },
+        ),
+        onDismiss = { confirmingDelete = false },
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+    )
     model.alert?.let { alert ->
         val lines = listOfNotNull(alert.detailRes?.let { stringResource(it) }, alert.detail) + alert.warnings?.let { warningLines(it) }.orEmpty()
         SenkoDialog(
@@ -614,12 +517,12 @@ private fun EditPrompt(model: SheetsModel, onEditCopy: () -> Unit) {
  * Senko; it goes after [NOTE_MS], on ✕, or with Undo.
  */
 @Composable
-private fun SenkoEditNote(model: SheetsModel, modifier: Modifier, top: Boolean = false) {
+private fun SenkoEditNote(model: SheetsModel, modifier: Modifier) {
     model.senkoEdit ?: return
     // A Style banner on a card, floating over the grid's edge.
     Box(
         modifier
-            .padding(start = 16.dp, end = 16.dp, top = if (top) 8.dp else 0.dp, bottom = if (top) 0.dp else 64.dp)
+            .padding(SenkoSpace.s16)
             .widthIn(max = 480.dp).senkoCard()
             .semantics { liveRegion = LiveRegionMode.Polite }
             .testTag("sheets.senko.note"),
@@ -814,9 +717,9 @@ private fun Notice(model: SheetsModel) {
     }
 }
 
-/** Name box, `fx`, the content (a text field while editing), the Read only pill; zoom on wide windows. */
+/** Name box, `fx`, the content (a text field while editing), the Read only pill. */
 @Composable
-private fun FormulaBar(model: SheetsModel, scroll: SheetScroll, wide: Boolean, gridFocus: FocusRequester) {
+private fun FormulaBar(model: SheetsModel, gridFocus: FocusRequester) {
     val colors = MaterialTheme.colorScheme
     val field = remember { FocusRequester() }
     val name = model.nameBox
@@ -902,18 +805,6 @@ private fun FormulaBar(model: SheetsModel, scroll: SheetScroll, wide: Boolean, g
                 Box(Modifier.padding(start = 8.dp).testTag("sheets.readonly")) {
                     SenkoBadge(stringResource(R.string.sheets_read_only), SenkoTone.Neutral)
                 }
-            }
-            if (wide) {
-                Spacer(Modifier.width(8.dp))
-                SenkoIconButton(Icons.Outlined.Remove, stringResource(R.string.sheets_zoom_out),
-                    { scroll.zoom = SheetScroll.STEPS.lastOrNull { it < scroll.zoom - 0.001f } ?: SheetScroll.MIN_ZOOM }, selected = null)
-                Text(
-                    stringResource(R.string.sheets_zoom_percent, (scroll.zoom * 100).toInt()),
-                    style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant,
-                    modifier = Modifier.widthIn(min = 44.dp).testTag("sheets.zoom"),
-                )
-                SenkoIconButton(Icons.Outlined.Add, stringResource(R.string.sheets_zoom_in),
-                    { scroll.zoom = SheetScroll.STEPS.firstOrNull { it > scroll.zoom + 0.001f } ?: SheetScroll.MAX_ZOOM }, selected = null)
             }
         }
     }
@@ -1158,9 +1049,9 @@ private fun SheetTab(info: SheetInfo, selected: Boolean, onClick: () -> Unit, on
     }
 }
 
-/** Find (wide windows): every match in the workbook, stepped through with next and previous. */
+/** Find: every match in the workbook, stepped through with next and previous. */
 @Composable
-private fun FindBar(model: SheetsModel, onClose: () -> Unit) {
+private fun FindBar(model: SheetsModel, onFocus: (Boolean) -> Unit, onClose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
@@ -1191,7 +1082,7 @@ private fun FindBar(model: SheetsModel, onClose: () -> Unit) {
             canStep = query.isNotBlank(),
             previousLabel = stringResource(R.string.sheets_find_previous), nextLabel = stringResource(R.string.sheets_find_next),
             onPrevious = { step(-1) }, onNext = { step(1) },
-            fieldModifier = Modifier.focusRequester(focus).onPreviewKeyEvent { event ->
+            fieldModifier = Modifier.focusRequester(focus).onFocusChanged { onFocus(it.isFocused) }.onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.NumPadEnter)) {
                     if (searched) show(if (event.isShiftPressed) at - 1 else at + 1) else search()
                     true
@@ -1217,9 +1108,6 @@ private fun share(context: Context, file: File, mime: String = SheetFiles.mime(f
     } catch (_: ActivityNotFoundException) {
     }
 }
-
-/** Window width (dp) from which the formula bar shows zoom and the top bar Find (the unfolded Fold is 841). */
-const val WIDE_DP = 600
 
 /**
  * A bottom sheet's drag handle (Material's own), which also says where the sheet starts on screen: the handle is the

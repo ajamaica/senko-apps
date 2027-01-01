@@ -18,6 +18,8 @@ import kotlinx.coroutines.withContext
 class SheetSaver(
     private val scope: CoroutineScope,
     private val delayMs: Long = DEFAULT_DELAY_MS,
+    /** Told after each step here whether an edit waits for its save. */
+    private val onDirty: (Boolean) -> Unit = {},
     private val save: suspend (revision: Long) -> Boolean,
 ) {
     private val lane = Mutex()
@@ -37,11 +39,13 @@ class SheetSaver(
     fun opened(revision: Long) {
         latest = revision
         saved = revision
+        onDirty(false)
     }
 
     /** A committed edit (or undo, redo) reached [revision]: save it after [delayMs] without another edit. */
     fun changed(revision: Long) {
         if (revision > latest) latest = revision
+        onDirty(dirty)
         pending?.cancel()
         pending = scope.launch {
             delay(delayMs)
@@ -62,6 +66,7 @@ class SheetSaver(
             val target = latest
             if (target <= saved) return
             if (save(target)) saved = maxOf(saved, target)
+            onDirty(dirty)
         }
     }
 

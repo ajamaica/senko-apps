@@ -303,8 +303,8 @@ class SheetsWave2FlowTest {
         val file = seed("Report", sales)
         val old = OfficeExport.root(context).walkTopDown().filter { it.isFile }.toSet()
         open(file) {
-            click("sheets.share")
-            click("sheets.share.pdf")
+            click("office.title")
+            click("office.menu.export")
             waitFor { node("sheets.pdf") } ?: throw AssertionError("no options")
             click("sheets.pdf.scope.sheet")
             click("sheets.pdf.orientation.landscape")
@@ -367,9 +367,9 @@ class SheetsWave2FlowTest {
                     }
                     open(xls) { shoot("r5e-xls-note-$mode") }
                     open(pivot) {
-                        click("sheets.share")
-                        click("sheets.share.pdf")
-                        waitFor { node("sheets.pdf") }
+                        click("office.title")
+                        click("office.menu.export")
+                                    waitFor { node("sheets.pdf") }
                         shoot("r5e-pdf-options-$mode")
                         instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                         idle(600)

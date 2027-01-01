@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">ย่อหน้า</string>
     <string name="office_info_size">ขนาด</string>
     <string name="office_info_modified">แก้ไขเมื่อ</string>
+    <string name="office_saved_copy">บันทึกสำเนาแล้ว: %1$s</string>
     <string name="office_banner_preserved">เนื้อหาบางส่วนแก้ไขที่นี่ไม่ได้ แต่จะถูกเก็บไว้</string>
     <string name="office_dismiss">ปิด</string>
     <string name="office_format_home">หน้าแรก</string>

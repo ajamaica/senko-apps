@@ -64,6 +64,7 @@
     <string name="office_info_paragraphs">段落数</string>
     <string name="office_info_size">サイズ</string>
     <string name="office_info_modified">変更日</string>
+    <string name="office_saved_copy">コピーを保存しました: %1$s</string>
     <string name="office_banner_preserved">一部のコンテンツはここでは編集できませんが、保持されます。</string>
     <string name="office_dismiss">閉じる</string>
     <string name="office_format_home">ホーム</string>

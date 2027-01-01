@@ -2540,16 +2540,16 @@ def sec_sheets(w):
         SIZE = BUD + B2 + ("?r=sheets.ribbon.tab.cells", "wait:1", "r=sheets.ribbon.columnwidth", "wait:1.5")
         MERGE = BUD + select_range("A1:B1") + RIB + ("?r=sheets.ribbon.more", "wait:1", "r=sheets.ribbon.merge", "wait:1.5")
     else:
-        FMT = B2 + ("d=Format", "wait:1.5", "is:r=sheets.format.sheet|Format opened no format sheet")
+        FMT = B2 + ("r=sheets.format", "wait:1.5", "is:r=sheets.format.sheet|Format opened no tool panel")
         S("sheets-format-menus", "populated", *BUD, *FMT, "r=sheets.format.tab.text", "wait:1", "r=sheets.format.font",
           "wait:1.5")
         # on a number cell (C2): Custom applies to the cell's value and shows its code field under the list
-        CUSTOM = BUD + ("r=sheets.cell.C2", "wait:1", "d=Format", "wait:1.5", "is:r=sheets.format.sheet") + ("r=sheets.format.tab.number", "wait:1", "Custom", "wait:1.5",
+        CUSTOM = BUD + ("r=sheets.cell.C2", "wait:1", "r=sheets.format", "wait:1.5", "is:r=sheets.format.sheet") + ("r=sheets.format.tab.number", "wait:1", "Custom", "wait:1.5",
                               "see:r=sheets.format.custom.field", "wait:1")  # Custom's code field sits under the list
         S("sheets-custom-format", "populated", *CUSTOM, "esc")
         S("sheets-custom-format", "keyboard", *CUSTOM, "r=sheets.format.custom.field", "wait:1")
         SIZE = BUD + FMT + ("r=sheets.format.tab.cell", "wait:1", "r=sheets.format.columnwidth.value", "wait:1.5")
-        MERGE = BUD + select_range("A1:B1") + ("d=Format", "wait:1.5", "r=sheets.format.tab.cell", "wait:1",
+        MERGE = BUD + select_range("A1:B1") + ("r=sheets.format", "wait:1.5", "r=sheets.format.tab.cell", "wait:1",
                                                "r=sheets.format.merge", "wait:1.5")
     S("sheets-size-sheet", "populated", *SIZE, "is:r=sheets.size", "esc")
     S("sheets-size-sheet", "keyboard", *SIZE, "is:r=sheets.size", "r=sheets.size.field", "wait:1")
@@ -2577,7 +2577,7 @@ def sec_sheets(w):
       "r=sheets.formula", "wait:1", "type:Kept", "enter", "wait:1", "esc", "r=sheets.pivot.open", "wait:1.5",
       "r=sheets.pivot.field.Plan.menu", "wait:1", "r=sheets.pivot.field.Plan.to.rows", "wait:2",
       "is:r=sheets.pivot.replace|adding Plan to Rows did not reach the typed cell, so nothing asked to replace it")
-    S("sheets-pdf-options", "populated", *BUD, "d=Share", "wait:1", "Export as PDF", "wait:1.5")
+    S("sheets-pdf-options", "populated", *BUD, "r=office.title", "wait:1", "r=office.menu.export", "wait:1.5")
     S("sheets-delete-tab", "populated", *BUD, "d=Add a sheet", "wait:1.5", "lp:~Sheet", "wait:1", "t=Delete",
       "wait:1")
     # Open in Senko from another app: a CSV viewed through the system's ACTION_VIEW, as a file manager would send it
@@ -2587,8 +2587,9 @@ def sec_sheets(w):
     S("sheets-open-with", "loading", "view:trip-budget.csv|nowait", "wait:0.6", quick=True, renav=True)
     BLANK = NEW + ("New Spreadsheet", "wait:3", "is:r=sheets.grid")
     S("sheets-editor", "empty", *BLANK)
-    S("sheets-share-menu", "populated", *BLANK, "d=Share")
-    S("sheets-more-menu", "populated", *BLANK, "r=sheets.more", "wait:1")
+    S("sheets-more-menu", "populated", *BLANK, "r=office.title", "wait:1")
+    S("sheets-rename-delete", "populated", *BLANK, "r=office.title", "wait:1", "r=office.menu.delete", "wait:1")
+    S("sheets-rename-delete", "keyboard", *BLANK, "r=office.title", "wait:1", "r=office.menu.name", "wait:1")
     S("sheets-tab-menus", "populated", *BLANK, "lp:Sheet1")
     S("sheets-rename-tab", "populated", *BLANK, "lp:Sheet1", "~Rename", "is:r=sheets.rename.field", "esc")
     S("sheets-rename-tab", "keyboard", *BLANK, "lp:Sheet1", "~Rename", "r=sheets.rename.field", "wait:1")

@@ -1,5 +1,9 @@
 package com.usesenko.app.office.sheets
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.key
+import com.usesenko.app.ui.components.SenkoPanelTabs
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoActionSize
@@ -8,12 +12,9 @@ import com.usesenko.app.ui.components.SenkoDialog
 import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoDialogMetrics
 import com.usesenko.app.ui.components.SenkoField
-import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoMenu
 import com.usesenko.app.ui.components.SenkoMenuToolButton
-import com.usesenko.app.ui.components.SenkoPanelHeader
 import com.usesenko.app.ui.components.SenkoToolRow
-import com.usesenko.app.ui.theme.LocalSenkoPalette
 import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoOpacity
 import com.usesenko.app.ui.theme.SenkoRadius
@@ -43,8 +44,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,8 +59,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.outlined.FormatAlignLeft
 import androidx.compose.material.icons.outlined.FormatAlignRight
-import androidx.compose.material.icons.automirrored.outlined.Redo
-import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.automirrored.outlined.WrapText
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
@@ -89,7 +86,6 @@ import androidx.compose.material.icons.outlined.BorderRight
 import androidx.compose.material.icons.outlined.BorderTop
 import androidx.compose.material.icons.outlined.CallMerge
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.ContentPaste
@@ -110,21 +106,17 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.VerticalAlignBottom
 import androidx.compose.material.icons.outlined.VerticalAlignCenter
 import androidx.compose.material.icons.outlined.VerticalAlignTop
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -137,7 +129,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -245,60 +236,39 @@ private val FORMAT_TABS = listOf(
 )
 
 /**
- * Phones (R3 Part 2): the format sheet, after Docs' OfficeFormatSheet: a modal bottom sheet with a light scrim, the
- * tabs (Text, Cell, Number) beside Undo, Redo and Close, over the open tab. Each control runs one command on the
- * selection through the model (the U-3 check, the lane, one undo step). [onTop] gets where the sheet starts on screen,
- * so the grid keeps the selection above it.
+ * The Format group of the Office shell's tool panel: the tabs (Text, Cell, Number) over the open tab. Each control runs
+ * one command on the selection through the model (the U-3 check, the lane, one undo step).
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-internal fun SheetFormatSheet(model: SheetsModel, onTop: (Float) -> Unit) {
-    val palette = sheetsFormatPalette()
-    ModalBottomSheet(
-        onDismissRequest = { model.formatOpen = false },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentColor = palette.ink,
-        scrimColor = LocalSenkoPalette.current.scrim,
-        // The sheet is a window of its own: its tags are exposed there too.
-        modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("sheets.format.sheet"),
-        dragHandle = { SheetHandle(onTop) },
-    ) {
-        CompositionLocalProvider(LocalOfficeFormatPalette provides palette, LocalContentColor provides palette.ink) {
-            var tab by rememberSaveable { mutableIntStateOf(0) }
-            // The tabs scroll within at most about half the window, so the grid and its selection stay in view above.
-            val maxContent = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * FORMAT_CONTENT_SHARE
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).imePadding()) {
-                FormatHeader(model, tab) { tab = it }
-                Spacer(Modifier.size(12.dp))
-                Column(
-                    Modifier.heightIn(max = maxContent).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp),
-                ) {
-                    when (tab) {
-                        0 -> TextTab(model)
-                        1 -> CellTab(model)
-                        else -> NumberTab(model)
-                    }
+internal fun SheetFormatPanel(model: SheetsModel, tab: Int, onTab: (Int) -> Unit) = FormatColors {
+    Column(Modifier.fillMaxSize().testTag("sheets.format.sheet")) {
+        SenkoPanelTabs(tab, onTab, FORMAT_TABS.map { stringResource(it.first) to it.second }, "sheets.format.tab",
+            Modifier.fillMaxWidth().padding(horizontal = SenkoSpace.s16))
+        key(tab) {
+            PanelScroll {
+                when (tab) {
+                    0 -> TextTab(model)
+                    1 -> CellTab(model)
+                    else -> NumberTab(model)
                 }
             }
         }
     }
 }
 
-/** The share of the window's height the format sheet's tab content may take before it scrolls. */
-private const val FORMAT_CONTENT_SHARE = 0.5f
-
+/** The format controls' colours and ink, around a panel's content. */
 @Composable
-private fun FormatHeader(model: SheetsModel, tab: Int, onTab: (Int) -> Unit) {
-    SenkoPanelHeader(tab, onTab, FORMAT_TABS.map { stringResource(it.first) to it.second }, "sheets.format.tab", 360.dp) {
-        SenkoIconButton(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.sheets_undo), model::undo, selected = null,
-            enabled = model.undoEnabled, modifier = Modifier.hand().testTag("sheets.format.undo"))
-        SenkoIconButton(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.sheets_redo), model::redo, selected = null,
-            enabled = model.redoEnabled, modifier = Modifier.hand().testTag("sheets.format.redo"))
-        SenkoIconButton(Icons.Outlined.Close, stringResource(R.string.office_close), { model.formatOpen = false }, selected = null,
-            modifier = Modifier.hand().testTag("sheets.format.close"))
-    }
+private fun FormatColors(content: @Composable () -> Unit) {
+    val palette = sheetsFormatPalette()
+    CompositionLocalProvider(LocalOfficeFormatPalette provides palette, LocalContentColor provides palette.ink, content = content)
 }
+
+/** A panel's controls, scrolling within it. */
+@Composable
+private fun PanelScroll(content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = SenkoSpace.s16, top = SenkoSpace.s12, end = SenkoSpace.s16, bottom = SenkoSpace.s24),
+    verticalArrangement = Arrangement.spacedBy(SenkoSpace.s16), content = content,
+)
 
 /** A small label over a group of controls. */
 @Composable
@@ -687,7 +657,7 @@ internal fun SheetsRibbon(model: SheetsModel, tab: SheetRibbon.Tab, onTab: (Shee
     if (deleting) DeleteSheetDialog(model, model.sheet) { deleting = false }
 }
 
-/** The phone shell's tools sheets (the bottom tool bar's Cells, Data and Insert; iOS twin `SheetsToolsSheet`). */
+/** The Office shell's tool groups of ribbon controls: Cells, Data and Insert ([tag] is the group's id). Format is [SheetFormatPanel]. */
 internal enum class SheetsToolsKind(val tag: String, val title: Int) {
     CELLS("cells", R.string.sheets_tab_cells), DATA("data", R.string.sheets_tab_data), INSERT("insert", R.string.sheets_short_insert);
 
@@ -704,48 +674,32 @@ internal enum class SheetsToolsKind(val tag: String, val title: Int) {
     }
 }
 
-/** One of the phone shell's tools sheets: the ribbon's controls for [kind], group by group, over the grid. */
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** One of the tool panel's groups: the ribbon's controls for [kind], row by row. [onDone] closes the panel. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun SheetsToolsSheet(model: SheetsModel, kind: SheetsToolsKind, onTop: (Float) -> Unit, onDismiss: () -> Unit) {
-    val palette = sheetsFormatPalette()
+internal fun SheetsToolsPanel(model: SheetsModel, kind: SheetsToolsKind, onDone: () -> Unit) = FormatColors {
     var sizing by rememberSaveable { mutableStateOf<SizeKind?>(null) }
     var custom by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val rowHeight = if (LocalDensity.current.fontScale > 1.1f) 64.dp else 56.dp
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.background,
-        contentColor = palette.ink,
-        scrimColor = LocalSenkoPalette.current.scrim,
-        modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("sheets.tools.${kind.tag}"),
-        dragHandle = { SheetHandle(onTop) },
-    ) {
-        CompositionLocalProvider(LocalOfficeFormatPalette provides palette, LocalContentColor provides palette.ink) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(kind.title), style = SenkoType.emphasis(SenkoType.headline), color = palette.ink,
-                    modifier = Modifier.semantics { heading() })
-                @Composable
-                fun groups(list: List<List<SheetRibbon.Tool>>) = list.forEach { tools ->
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        tools.forEach { tool ->
-                            // The ribbon row's height: its tools fill their row's height, which a sheet leaves unbounded.
-                            Box(Modifier.height(rowHeight), contentAlignment = Alignment.Center) {
-                                RibbonTool(model, tool, onSize = { sizing = it }, onCustom = { model.resetCustom(); custom = true },
-                                    onDeleteSheet = { model.ask { deleting = true } }, onDone = onDismiss)
-                            }
-                        }
-                    }
-                }
-                groups(kind.groups)
-                if (kind.more.isNotEmpty()) {
-                    Text(stringResource(R.string.sheets_tab_analyze), style = SenkoType.emphasis(SenkoType.headline), color = palette.ink,
-                        modifier = Modifier.semantics { heading() }.testTag("sheets.tools.analyze"))
-                    groups(kind.more)
+    @Composable
+    fun groups(list: List<List<SheetRibbon.Tool>>) = list.forEach { tools ->
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            tools.forEach { tool ->
+                // The ribbon row's height: its tools fill their row's height, which a panel leaves unbounded.
+                Box(Modifier.height(rowHeight), contentAlignment = Alignment.Center) {
+                    RibbonTool(model, tool, onSize = { sizing = it }, onCustom = { model.resetCustom(); custom = true },
+                        onDeleteSheet = { model.ask { deleting = true } }, onDone = onDone)
                 }
             }
+        }
+    }
+    PanelScroll {
+        groups(kind.groups)
+        if (kind.more.isNotEmpty()) {
+            Text(stringResource(R.string.sheets_tab_analyze), style = SenkoType.emphasis(SenkoType.headline),
+                modifier = Modifier.semantics { heading() }.testTag("sheets.tools.analyze"))
+            groups(kind.more)
         }
     }
     sizing?.let { size -> SizeDialog(model, size) { sizing = null } }
@@ -762,7 +716,7 @@ private fun Labelled(icon: ImageVector, @StringRes label: Int, @StringRes descri
 @Composable
 private fun RibbonTool(
     model: SheetsModel, tool: SheetRibbon.Tool, onSize: (SizeKind) -> Unit, onCustom: () -> Unit, onDeleteSheet: () -> Unit,
-    /** Phones: an Analyze tool that opens a dialog or draws on the grid closes the tools sheet first. */
+    /** Phones: an Analyze tool that opens a dialog or draws on the grid closes the tool panel first. */
     onDone: () -> Unit = {},
 ) {
     val format = model.format
