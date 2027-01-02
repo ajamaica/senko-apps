@@ -11,6 +11,8 @@ struct ShellExecutionResult {
     let output: String
     let errorOutput: String
     let duration: TimeInterval
+    /// Guest paths of the regular files in mounted folders that the command left new or changed, sorted.
+    var changedFiles: [String] = []
 }
 enum ShellExecutor {
     typealias LineCallback = (String, Bool) -> Void
@@ -48,7 +50,8 @@ enum ShellExecutor {
     private static func convert(_ result: RustCommandExecutor.Result) -> ShellExecutionResult {
         ShellExecutionResult(exitCode: Int32(result.exitCode), pid: result.id,
             error: result.exitCode == 130 ? .cancelled : .none,
-            output: result.output, errorOutput: result.errorOutput, duration: result.duration)
+            output: result.output, errorOutput: result.errorOutput, duration: result.duration,
+            changedFiles: result.changedFiles)
     }
 
     /// Worker-only blocking API; completion never depends on the main queue.

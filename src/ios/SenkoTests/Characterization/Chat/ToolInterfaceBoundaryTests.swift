@@ -95,9 +95,13 @@ import XCTest
             let result = try await vm.executeFileWrite(from: json(["path": path, "content": value]))
             XCTAssertTrue(result.success, result.output)
         }
-        let snapshot = await vm.snapshotSenkoFiles()
-        XCTAssertEqual(try XCTUnwrap(snapshot[sessionPath]).timeIntervalSince1970, try XCTUnwrap(sessionURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).timeIntervalSince1970, accuracy: 0.001)
-        XCTAssertEqual(try XCTUnwrap(snapshot[sharedPath]).timeIntervalSince1970, try XCTUnwrap(sharedURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).timeIntervalSince1970, accuracy: 0.001)
+        // The runtime's view of each file carries the date the host keeps for it.
+        let chat = session
+        let dates = try SandboxKernel.shared.withFiles(sessionID: chat) { files in
+            try [sessionPath, sharedPath].map { RuntimeBrowserFiles.date(try files.stat($0).modified) }
+        }
+        XCTAssertEqual(try XCTUnwrap(dates[0]).timeIntervalSince1970, try XCTUnwrap(sessionURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).timeIntervalSince1970, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(dates[1]).timeIntervalSince1970, try XCTUnwrap(sharedURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate).timeIntervalSince1970, accuracy: 0.001)
         for (path, text) in [(sessionPath, "session file"), (sharedPath, "shared file")] {
             let link = try XCTUnwrap(vm.linuxPathToSenkoURL(path))
             let resolved = await vm.resolveSenkoPath(link)

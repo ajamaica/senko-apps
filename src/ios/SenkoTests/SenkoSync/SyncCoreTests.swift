@@ -498,12 +498,12 @@ final class SyncChangeTrackingTests: XCTestCase {
     func testMountRouting() {
         let base = URL(fileURLWithPath: "/private/var/x/SenkoChat/senko")
         let changes = [
-            RuntimeMountObserver.Change(path: base.path + "/sess-1_A/workspace/a.txt", deleted: false),
-            RuntimeMountObserver.Change(path: base.path + "/sess-1_A/attachments/b.png", deleted: true),
-            RuntimeMountObserver.Change(path: base.path + "/skills/k/SKILL.md", deleted: false),
-            RuntimeMountObserver.Change(path: base.path + "/bad id/workspace/c.txt", deleted: false),
-            RuntimeMountObserver.Change(path: base.path + "/s2/memory/d.md", deleted: false),
-            RuntimeMountObserver.Change(path: "/elsewhere/s3/workspace/e.txt", deleted: false),
+            RuntimeMountChange(path: base.path + "/sess-1_A/workspace/a.txt", deleted: false),
+            RuntimeMountChange(path: base.path + "/sess-1_A/attachments/b.png", deleted: true),
+            RuntimeMountChange(path: base.path + "/skills/k/SKILL.md", deleted: false),
+            RuntimeMountChange(path: base.path + "/bad id/workspace/c.txt", deleted: false),
+            RuntimeMountChange(path: base.path + "/s2/memory/d.md", deleted: false),
+            RuntimeMountChange(path: "/elsewhere/s3/workspace/e.txt", deleted: false),
         ]
         let routed = SessionMountChangeRouter.route(changes, resolvedBase: base, observedAtNs: 7)
         XCTAssertTrue(routed.touchesSkills)

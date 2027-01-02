@@ -4,7 +4,7 @@ private let trackerLogger = AppLogger(category: "iCloud")
 
 /// Session-file changes waiting to become ledger marks (icloud-sync spec §7.2).
 ///
-/// The runtime's host-mount observer reports verified writes and deletes;
+/// The runtime reports the writes and deletes it made in mounted folders;
 /// each send drains them into `sync_dirty_records` as `SessionFile` marks.
 actor SessionFileChangeTracker {
     static let shared = SessionFileChangeTracker()
@@ -15,7 +15,7 @@ actor SessionFileChangeTracker {
         var op: Operation
         /// Wall-clock time the change was recorded.
         var lastTouched: Date
-        /// Reported by the mount observer (the file system confirmed it).
+        /// Reported by the runtime, which made the change itself.
         var verified: Bool
         /// Monotonic time of the observation; a newer one wins.
         var observedAtNs: UInt64
@@ -129,11 +129,11 @@ actor SessionFileChangeTracker {
 
 // MARK: - Runtime mount hook
 
-/// Called by the runtime's host-mount observer (on its own queue) with the
-/// changed files under writable mounts. Changes under the Senko session root
+/// Called with what the runtime changed under writable mounts, as host
+/// paths, on the worker that ran the command or file operation. Changes under the Senko session root
 /// are recorded as verified session-file changes; changes under `skills/` owe
 /// the skill store a rescan.
-func recordRuntimeMountChanges(_ changes: [RuntimeMountObserver.Change]) {
+func recordRuntimeMountChanges(_ changes: [RuntimeMountChange]) {
     let base = ChatStore.shared.senkoBaseURL.resolvingSymlinksInPath().standardizedFileURL
     let items = SessionMountChangeRouter.route(changes, resolvedBase: base, observedAtNs: DispatchTime.now().uptimeNanoseconds)
     if !items.sessionChanges.isEmpty {
@@ -160,7 +160,7 @@ enum SessionMountChangeRouter {
         }
     }
 
-    static func route(_ changes: [RuntimeMountObserver.Change], resolvedBase: URL, observedAtNs: UInt64) -> Routed {
+    static func route(_ changes: [RuntimeMountChange], resolvedBase: URL, observedAtNs: UInt64) -> Routed {
         var routed = Routed()
         let root = resolvedBase.path + "/"
         for change in changes where change.path.hasPrefix(root) {

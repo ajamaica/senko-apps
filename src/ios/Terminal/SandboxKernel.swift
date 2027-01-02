@@ -13,7 +13,6 @@ final class SandboxKernel: @unchecked Sendable {
     func beginBackgroundCPUGovernor() { governor.begin() }
     func endBackgroundCPUGovernor() { governor.end() }
     private var executor: RustCommandExecutor?
-    private let mountObserver = RuntimeMountObserver(receive: recordRuntimeMountChanges)
     private var extraMounts: [String: RustRuntimeSession.Mount] = [:]
     private let terminalLock = NSLock()
     private var terminal: RustRuntimeProcess?
@@ -175,7 +174,11 @@ final class SandboxKernel: @unchecked Sendable {
         }
         let configuration = RustRuntimeKernel.Configuration(source: source.appendingPathComponent("data"),
             legacyDatabase: fresh ? nil : database, directory: directory, assets: assets,
-            nativeCommands: RustNativeRegistry.commands, seedMetadata: fresh ? manifest : nil, legacyMounts: legacyMounts, governor: governor, mountObserver: mountObserver)
+            nativeCommands: RustNativeRegistry.commands, seedMetadata: fresh ? manifest : nil, legacyMounts: legacyMounts, governor: governor,
+            mountChanges: { mounts, changes in
+                let changed = RuntimeMountChange.hostChanges(changes, mounts: mounts)
+                if !changed.isEmpty { recordRuntimeMountChanges(changed) }
+            })
         return RustRuntimeKernel(configuration: configuration)
     }
 

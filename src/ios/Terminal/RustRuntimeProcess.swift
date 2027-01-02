@@ -8,8 +8,6 @@ final class RustRuntimeJob: @unchecked Sendable {
     private let runtime: RustRuntimeSession
     private let lock = NSLock()
     private var cancelled = false
-    private var resources: [AnyObject] = []
-    func retainResource(_ resource: AnyObject) { lock.lock(); resources.append(resource); lock.unlock() }
 
     init(runtime: RustRuntimeSession, request: RustRuntimeSession.NativeRequest) {
         self.runtime = runtime
@@ -67,6 +65,10 @@ final class RustRuntimeJob: @unchecked Sendable {
 /// Input is bounded to 64 KiB; callers retry the unaccepted suffix. Output is
 /// delivered synchronously on the guest worker: consume it or forward through a
 /// bounded channel before returning. Native work runs on separate workers.
+/// `input`, when given, is the whole of the process's stdin: it is there before
+/// the first instruction runs, and stdin ends after it. `onMountChanges` gets
+/// what changed in the session's mounted folders, on the guest worker: once
+/// before the session closes, and every two seconds while a long-lived one runs.
 final class RustRuntimeProcess: @unchecked Sendable {
     typealias NativeHandler = (RustRuntimeSession.NativeRequest, RustRuntimeJob) throws -> UInt8
     private let runtime: RustRuntimeSession
@@ -77,7 +79,11 @@ final class RustRuntimeProcess: @unchecked Sendable {
     private let onExit: (Int) -> Void
     private let closeFailure: (RustRuntimeSession, Error) -> Void
     private let onClosed: (RustRuntimeSession) -> Void
+    private let onMountChanges: ([RustRuntimeSession.MountChange]) -> Void
     private let condition = NSCondition()
+    /// Something the host did since the guest last ran that it may be waiting for: input, its end, a native
+    /// command's result, a cancellation.
+    private var woken = false
     private var cancelled = false
     private var input = Data()
     private var inputClosed = false
@@ -92,8 +98,10 @@ final class RustRuntimeProcess: @unchecked Sendable {
 
     init(
         runtime: RustRuntimeSession, renewableBudget: Bool = false, governor: RuntimeCPUGovernor? = nil,
+        input: Data? = nil,
         handler: @escaping NativeHandler,
         output: @escaping (Data, Data) -> Void,
+        onMountChanges: @escaping ([RustRuntimeSession.MountChange]) -> Void = { _ in },
         onExit: @escaping (Int) -> Void = { _ in },
         closeFailure: @escaping (RustRuntimeSession, Error) -> Void,
         onClosed: @escaping (RustRuntimeSession) -> Void = { _ in }
@@ -106,6 +114,8 @@ final class RustRuntimeProcess: @unchecked Sendable {
         self.onExit = onExit
         self.closeFailure = closeFailure
         self.onClosed = onClosed
+        self.onMountChanges = onMountChanges
+        if let input { self.input = input; inputClosed = true }
         DispatchQueue(label: "senko-guest-process", qos: .userInitiated).async { self.run() }
     }
 
@@ -119,14 +129,18 @@ final class RustRuntimeProcess: @unchecked Sendable {
         guard !cancelled, !inputClosed, exitCode == nil else { return 0 }
         let count = min(bytes.count, 65536 - input.count)
         input.append(bytes.prefix(count))
+        if count > 0 { wakeLocked() }
         return count
     }
-    func endInput() { condition.lock(); inputClosed = true; condition.unlock() }
+    func endInput() { condition.lock(); inputClosed = true; wakeLocked(); condition.unlock() }
+    /// The guest worker stops waiting and runs the guest again. Hold `condition`.
+    private func wakeLocked() { woken = true; condition.broadcast() }
     func cancel() {
         condition.lock()
         cancelled = true
         input.removeAll()
         let pending = Array(jobs.values)
+        wakeLocked()
         condition.unlock()
         runtime.cancel()
         for job in pending { job.cancel() }
@@ -154,6 +168,7 @@ final class RustRuntimeProcess: @unchecked Sendable {
         var eof = false
         var lastJobCheck = 0.0
         var lastCheckpoint = ProcessInfo.processInfo.systemUptime
+        var ranNative = false
         do {
             while !isCancelled {
                 condition.lock()
@@ -161,7 +176,7 @@ final class RustRuntimeProcess: @unchecked Sendable {
                 let ended = inputClosed && input.isEmpty
                 condition.unlock()
                 if sent < pending.count {
-                    let remaining = pending.subdata(in: sent..<pending.count)
+                    let remaining = pending.subdata(in: sent..<min(pending.count, sent + 65536))
                     let count = try runtime.write(remaining)
                     guard (0...remaining.count).contains(count) else {
                         throw RustRuntimeSession.Failure(message: "Invalid runtime input count")
@@ -181,7 +196,7 @@ final class RustRuntimeProcess: @unchecked Sendable {
                     break
                 }
                 if renewableBudget { try runtime.renewBudget() }
-                while let request = try runtime.nextNativeRequest() { startNative(request) }
+                while let request = try runtime.nextNativeRequest() { ranNative = true; startNative(request) }
                 let now = ProcessInfo.processInfo.systemUptime
                 if now - lastJobCheck >= 0.01 {
                     condition.lock(); let active = Array(jobs.values); condition.unlock()
@@ -190,15 +205,25 @@ final class RustRuntimeProcess: @unchecked Sendable {
                 }
                 if renewableBudget, now - lastCheckpoint >= 2 {
                     try runtime.checkpoint()
+                    reportMountChanges(afterNative: false)
                     lastCheckpoint = now
                 }
-                if reply.status == SR_WAITING { Thread.sleep(forTimeInterval: 0.002) }
+                if reply.status == SR_WAITING {
+                    // Every guest thread is blocked. What the host gives it (input, its end, a native command's
+                    // result) runs it again at once; a timer or a socket of its own is looked at again in 2 ms.
+                    condition.lock()
+                    if !woken && !cancelled { condition.wait(until: Date(timeIntervalSinceNow: 0.002)) }
+                    woken = false
+                    condition.unlock()
+                }
             }
             if isCancelled { status = 130 }
         } catch {
             status = isCancelled ? 130 : 125
             if !isCancelled { output(Data(), Data(("Runtime error: \(error.localizedDescription)\n").utf8)) }
         }
+        // While the session can still answer: what it changed in its mounted folders.
+        reportMountChanges(afterNative: ranNative)
         runtime.cancel()
         condition.lock(); let active = Array(jobs.values); jobs.removeAll(); condition.unlock()
         for job in active { job.cancel() }
@@ -209,11 +234,19 @@ final class RustRuntimeProcess: @unchecked Sendable {
         onExit(status)
     }
 
+    /// Hands over what the runtime noted as changed in the session's mounted folders. A native command writes host
+    /// files itself, and one that failed or was cut short leaves them unlooked at: the folders are read again first.
+    private func reportMountChanges(afterNative: Bool) {
+        if afterNative { try? runtime.refreshMounts() }
+        guard let changes = try? runtime.mountChanges(), !changes.isEmpty else { return }
+        onMountChanges(changes)
+    }
+
     private func startNative(_ request: RustRuntimeSession.NativeRequest) {
         let job = RustRuntimeJob(runtime: runtime, request: request)
         condition.lock(); jobs[request.id] = job; condition.unlock()
         nativeWorkers.addOperation { [self] in
-            defer { condition.lock(); jobs.removeValue(forKey: request.id); condition.unlock() }
+            defer { condition.lock(); jobs.removeValue(forKey: request.id); wakeLocked(); condition.unlock() }
             do {
                 try job.checkActive()
                 let code = try handler(request, job)
