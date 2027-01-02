@@ -100,6 +100,31 @@ final class SharedFormatsCharacterizationTests: XCTestCase {
 
     // MARK: - Logs
 
+    /// The log capture reads the app's lines from standard error, which it points at a pipe.
+    func testALogLineReachesStandardErrorWhenItIsAPipe() throws {
+        fflush(stderr)
+        var ends: [Int32] = [-1, -1]
+        XCTAssertEqual(pipe(&ends), 0)
+        let saved = dup(STDERR_FILENO)
+        XCTAssertGreaterThanOrEqual(dup2(ends[1], STDERR_FILENO), 0)
+        close(ends[1])
+        Senko.AppLogger(category: "CharTest").info("to the pipe")
+        Senko.AppLogger(category: "CharTest").error("and a second line")
+        dup2(saved, STDERR_FILENO)
+        close(saved)
+        _ = fcntl(ends[0], F_SETFL, O_NONBLOCK)
+        var buffer = [UInt8](repeating: 0, count: 16384)
+        let count = read(ends[0], &buffer, buffer.count)
+        close(ends[0])
+        // Other threads may have written while the pipe was in place: only this test's lines count.
+        let lines = String(decoding: buffer.prefix(max(0, count)), as: UTF8.self)
+            .components(separatedBy: "\n").filter { $0.contains("[CharTest]") }
+        XCTAssertEqual(lines.count, 2, "\(lines)")
+        let stamp = #"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}[+-]\d{4} .+\[\d+:\d+\] \[CharTest\] "#
+        XCTAssertNotNil(lines.first?.range(of: stamp + #"\[INFO\] to the pipe$"#, options: .regularExpression), "\(lines)")
+        XCTAssertNotNil(lines.last?.range(of: stamp + #"\[ERROR\] and a second line$"#, options: .regularExpression), "\(lines)")
+    }
+
     func testLogFileNamingTypesAndRetention() async throws {
         let mgr = LoggingManager.shared
         let wasEnabled = mgr.isEnabled
