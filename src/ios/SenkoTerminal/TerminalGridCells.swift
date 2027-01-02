@@ -1,3 +1,4 @@
+import SenkoTerminal
 import UIKit
 
 /// Where a glyph sits in the atlas texture.
@@ -64,57 +65,68 @@ enum TerminalGridCells {
     /// unless they hold the cursor or a link. `slot` is asked for every glyph.
     static func build(_ snapshot: TerminalGridSnapshot, firstLine: Int, rowCount: Int,
                       showsCursor: Bool, links: [TerminalGridLink],
-                      slot: (Character, _ face: Int, _ width: Int) -> TerminalAtlasSlot,
+                      slot: (Unicode.Scalar, _ face: Int, _ width: Int) -> TerminalAtlasSlot,
                       into cells: inout [TerminalGridCell]) {
         cells.removeAll(keepingCapacity: true)
         let cursorLine = showsCursor && snapshot.cursorVisible ? snapshot.gridStartLine + snapshot.cursorRow : nil
+        let cursorShape = cursorFlag(snapshot.cursorShape)
 
-        for row in 0..<max(rowCount, 0) {
-            let index = firstLine + row
-            guard index >= 0, index < snapshot.lineCount else { continue }
-            let line = snapshot.line(index)
-            let cursorCol = index == cursorLine ? snapshot.cursorCol : nil
-            let lineLinks = links.filter { $0.line == index }
+        snapshot.withLines { lineCells in
+            for row in 0..<max(rowCount, 0) {
+                let index = firstLine + row
+                guard index >= 0, index < snapshot.lineCount else { continue }
+                let line = lineCells(index)
+                let cursorCol = index == cursorLine ? snapshot.cursorCol : nil
+                let lineLinks = links.isEmpty ? [] : links.filter { $0.line == index }
 
-            for (col, lineCell) in line.enumerated() {
-                let isCursor = col == cursorCol
-                if lineCell.isWideTrailer, !isCursor { continue }
-                // On a wide character's right half the cursor is a cell of its
-                // own, drawn over the character with that half of its glyph.
-                let isRightHalf = lineCell.isWideTrailer && col > 0 && line[col - 1].width == 2
-                let cell = isRightHalf ? line[col - 1] : lineCell
-                let isLink = lineLinks.contains { $0.columns.contains(col) }
-                if cell == .blank, !isCursor, !isLink { continue }
+                for col in 0..<line.count {
+                    var cell = line[col]
+                    let isCursor = col == cursorCol
+                    // On a wide character's right half the cursor is a cell of its
+                    // own, drawn over the character with that half of its glyph.
+                    var isRightHalf = false
+                    if cell.ch & ST_TRAILER != 0 {
+                        if !isCursor { continue }
+                        if col > 0, line[col - 1].ch & ST_WIDE != 0 {
+                            isRightHalf = true
+                            cell = line[col - 1]
+                        }
+                    }
+                    let isLink = !lineLinks.isEmpty && lineLinks.contains { $0.columns.contains(col) }
+                    if cell.isBlank, !isCursor, !isLink { continue }
 
-                let attributes = cell.attributes
-                let bold = attributes.contains(.bold)
-                var foreground = resolve(cell.foreground, isForeground: true, bold: bold)
-                var background = resolve(cell.background, isForeground: false)
-                if attributes.contains(.inverse) { swap(&foreground, &background) }
-                if attributes.contains(.hidden) { foreground = background }
-                if attributes.contains(.dim) { foreground = average(foreground, background) }
+                    let attributes = cell.attrs
+                    let bold = attributes & ST_BOLD != 0
+                    var foreground = resolve(cell.fg, isForeground: true, bold: bold)
+                    var background = resolve(cell.bg, isForeground: false)
+                    if attributes & ST_INVERSE != 0 { swap(&foreground, &background) }
+                    if attributes & ST_HIDDEN != 0 { foreground = background }
+                    if attributes & ST_DIM != 0 { foreground = average(foreground, background) }
 
-                var flags = UInt32(isRightHalf ? 1 : max(cell.width, 1)) & TerminalGridFlag.widthMask
-                var glyph = TerminalAtlasSlot.blank
-                if cell.character != " " {
-                    let face = (bold ? 1 : 0) | (attributes.contains(.italic) ? 2 : 0)
-                    glyph = slot(cell.character, face, Int(cell.width))
-                    flags |= TerminalGridFlag.hasGlyph
-                    if glyph.isColour { flags |= TerminalGridFlag.colourGlyph }
-                    if isRightHalf { flags |= TerminalGridFlag.rightHalf }
+                    let width = cell.ch & ST_WIDE != 0 ? 2 : 1
+                    var flags = UInt32(isRightHalf ? 1 : width)
+                    var glyph = TerminalAtlasSlot.blank
+                    // A space is stored as no scalar at all.
+                    if cell.ch & ST_SCALAR != 0, let scalar = Unicode.Scalar(cell.ch & ST_SCALAR) {
+                        let face = (bold ? 1 : 0) | (attributes & ST_ITALIC != 0 ? 2 : 0)
+                        glyph = slot(scalar, face, width)
+                        flags |= TerminalGridFlag.hasGlyph
+                        if glyph.isColour { flags |= TerminalGridFlag.colourGlyph }
+                        if isRightHalf { flags |= TerminalGridFlag.rightHalf }
+                    }
+                    if attributes & ST_UNDERLINE != 0 { flags |= TerminalGridFlag.underline }
+                    if attributes & ST_STRIKETHROUGH != 0 { flags |= TerminalGridFlag.strikethrough }
+                    if isLink {
+                        flags |= TerminalGridFlag.link
+                        foreground = linkForeground
+                    }
+                    if isCursor { flags |= cursorShape }
+
+                    cells.append(TerminalGridCell(col: UInt16(truncatingIfNeeded: col),
+                                                  row: UInt16(truncatingIfNeeded: row),
+                                                  atlasX: glyph.x, atlasY: glyph.y,
+                                                  foreground: foreground, background: background, flags: flags))
                 }
-                if attributes.contains(.underline) { flags |= TerminalGridFlag.underline }
-                if attributes.contains(.strikethrough) { flags |= TerminalGridFlag.strikethrough }
-                if isLink {
-                    flags |= TerminalGridFlag.link
-                    foreground = linkForeground
-                }
-                if isCursor { flags |= cursorFlag(snapshot.cursorShape) }
-
-                cells.append(TerminalGridCell(col: UInt16(truncatingIfNeeded: col),
-                                              row: UInt16(truncatingIfNeeded: row),
-                                              atlasX: glyph.x, atlasY: glyph.y,
-                                              foreground: foreground, background: background, flags: flags))
             }
         }
     }
@@ -127,15 +139,16 @@ enum TerminalGridCells {
         }
     }
 
-    /// `TerminalPalette.resolve`, on packed colours.
-    private static func resolve(_ colour: TerminalColor, isForeground: Bool, bold: Bool = false) -> UInt32 {
-        switch colour {
-        case .default:
-            isForeground ? defaultForeground : defaultBackground
-        case .indexed(let index):
-            palette[isForeground && bold && index < 8 ? Int(index) + 8 : Int(index)]
-        case .rgb(let red, let green, let blue):
-            UInt32(red) | UInt32(green) << 8 | UInt32(blue) << 16 | 255 << 24
+    /// `TerminalPalette.resolve`, from a colour as the core packs it to one as the shader reads it.
+    private static func resolve(_ colour: UInt32, isForeground: Bool, bold: Bool = false) -> UInt32 {
+        switch colour >> 24 {
+        case 1:
+            let index = Int(colour & 0xFF)
+            return palette[isForeground && bold && index < 8 ? index + 8 : index]
+        case 2:
+            return (colour >> 16 & 0xFF) | (colour & 0xFF00) | (colour & 0xFF) << 16 | 255 << 24
+        default:
+            return isForeground ? defaultForeground : defaultBackground
         }
     }
 

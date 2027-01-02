@@ -1,13 +1,9 @@
 package com.usesenko.app.ui.terminal.emulator
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 
-sealed class TerminalColor {
-    object Default : TerminalColor()
-    data class Indexed(val index: Int) : TerminalColor()
-    data class Rgb(val r: Int, val g: Int, val b: Int) : TerminalColor()
-}
-
+/** The terminal's colours, from the colours of a cell as the core packs them. */
 object TerminalPalette {
     private val base = intArrayOf(
         0x000000, 0xcd0000, 0x00cd00, 0xcdcd00,
@@ -16,64 +12,48 @@ object TerminalPalette {
         0x5c5cff, 0xff00ff, 0x00ffff, 0xffffff,
     )
     private val cube = intArrayOf(0, 95, 135, 175, 215, 255)
-    private fun indexed(index: Int): Color {
-        val slot = index.coerceIn(0, 255)
-        return when {
-            slot < 16 -> Color(0xff000000.toInt() or base[slot])
-            slot < 232 -> {
-                val offset = slot - 16
-                Color(cube[offset / 36], cube[(offset / 6) % 6], cube[offset % 6])
-            }
-            else -> (8 + (slot - 232) * 10).let { Color(it, it, it) }
+    private const val OPAQUE = 0xff000000.toInt()
+    /** The 256 palette entries as ARGB: 16 named colours, a 6×6×6 cube and 24 greys. */
+    private val indexed = IntArray(256) { slot ->
+        when {
+            slot < 16 -> OPAQUE or base[slot]
+            slot < 232 -> (slot - 16).let { OPAQUE or (cube[it / 36] shl 16) or (cube[(it / 6) % 6] shl 8) or cube[it % 6] }
+            else -> (8 + (slot - 232) * 10).let { OPAQUE or (it shl 16) or (it shl 8) or it }
         }
     }
     val defaultForeground: Color = Color(242, 234, 223)
     val defaultBackground: Color = Color(32, 30, 26)
+    val defaultForegroundArgb: Int = defaultForeground.toArgb()
+    val defaultBackgroundArgb: Int = defaultBackground.toArgb()
 
-    fun resolve(color: TerminalColor, isForeground: Boolean, bold: Boolean = false): Color = when (color) {
-        TerminalColor.Default -> if (isForeground) defaultForeground else defaultBackground
-        is TerminalColor.Rgb -> Color(color.r, color.g, color.b)
-        is TerminalColor.Indexed -> indexed(
-            if (isForeground && bold && color.index < 8) color.index + 8 else color.index
-        )
+    /**
+     * ARGB of a cell colour (`StCell.fg`, `StCell.bg`): 0 the default, `1 shl 24 or n` a palette entry, `2 shl 24 or rgb`.
+     * Bold text in one of the first eight colours takes its bright twin.
+     */
+    fun argb(packed: Int, isForeground: Boolean, bold: Boolean = false): Int = when (packed ushr 24) {
+        1 -> (packed and 255).let { indexed[if (isForeground && bold && it < 8) it + 8 else it] }
+        2 -> OPAQUE or (packed and 0xffffff)
+        else -> if (isForeground) defaultForegroundArgb else defaultBackgroundArgb
     }
 }
 
-@JvmInline
-value class TextAttributes(val bits: Int = 0) {
-    fun has(flag: Int): Boolean = bits and flag != 0
-    fun with(flag: Int): TextAttributes = TextAttributes(bits or flag)
-    fun without(flag: Int): TextAttributes = TextAttributes(bits and flag.inv())
+/** `StCell.attrs`. */
+object TextAttributes {
+    const val BOLD = 1
+    const val DIM = 2
+    const val ITALIC = 4
+    const val UNDERLINE = 8
+    const val BLINK = 16
+    const val INVERSE = 32
+    const val HIDDEN = 64
+    const val STRIKETHROUGH = 128
+}
+
+enum class CursorShape {
+    BLOCK, UNDERLINE, BAR;
+
     companion object {
-        const val BOLD = 1
-        const val DIM = 2
-        const val ITALIC = 4
-        const val UNDERLINE = 8
-        const val BLINK = 16
-        const val INVERSE = 32
-        const val HIDDEN = 64
-        const val STRIKETHROUGH = 128
+        /** `StState.cursor_shape`. */
+        fun of(value: Int): CursorShape = when (value) { 1 -> UNDERLINE; 2 -> BAR; else -> BLOCK }
     }
 }
-
-data class TerminalCell(
-    val char: Int = ' '.code,
-    val foreground: TerminalColor = TerminalColor.Default,
-    val background: TerminalColor = TerminalColor.Default,
-    val attributes: TextAttributes = TextAttributes(),
-    val width: Int = 1,
-    val isWideTrailer: Boolean = false,
-) {
-    companion object { val BLANK = TerminalCell() }
-}
-
-data class CursorStyle(
-    var foreground: TerminalColor = TerminalColor.Default,
-    var background: TerminalColor = TerminalColor.Default,
-    var attributes: TextAttributes = TextAttributes(),
-) {
-    fun makeCell(char: Int, width: Int = 1): TerminalCell =
-        TerminalCell(char, foreground, background, attributes, width, isWideTrailer = false)
-}
-
-enum class CursorShape { BLOCK, UNDERLINE, BAR }

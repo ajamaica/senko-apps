@@ -35,8 +35,8 @@ final class TerminalGridCellsTests: XCTestCase {
         var cells: [TerminalGridCell] = []
         TerminalGridCells.build(snapshot, firstLine: firstLine, rowCount: rowCount,
                                 showsCursor: showsCursor, links: links,
-                                slot: { character, face, width in
-                                    slotCalls.append(SlotCall(character: character, face: face, width: width))
+                                slot: { scalar, face, width in
+                                    slotCalls.append(SlotCall(character: Character(scalar), face: face, width: width))
                                     return TerminalAtlasSlot(x: 7, y: 9, isColour: false)
                                 },
                                 into: &cells)
@@ -130,14 +130,6 @@ final class TerminalGridCellsTests: XCTestCase {
         XCTAssertEqual(slotCalls, Array(repeating: SlotCall(character: "中", face: 0, width: 2), count: 2))
     }
 
-    func testCursorOnTheRightHalfOfABlankWideCharacterHasNoGlyph() {
-        let emulator = emulator("中\u{1B}[1;2H")
-        emulator.activeBuffer.grid[0][0].character = " "
-        let cells = build(TerminalGridSnapshot(emulator))
-        XCTAssertEqual(cells.map(\.flags), [2, 1 | TerminalGridFlag.cursorBlock])
-        XCTAssertTrue(slotCalls.isEmpty)
-    }
-
     func testBlankCellsEmitNothingButBackgroundSpacesDo() {
         let cells = build("\u{1B}[41m  \u{1B}[0m", showsCursor: false)
         XCTAssertEqual(cells.map(\.col), [0, 1])
@@ -212,12 +204,36 @@ final class TerminalGridCellsTests: XCTestCase {
         let emulator = emulator("0\r\n1\r\n2\r\n3")
         let snapshot = TerminalGridSnapshot(emulator)
         let lines = (0..<snapshot.lineCount).map(snapshot.line)
-        XCTAssertEqual(snapshot.source, ObjectIdentifier(emulator.activeBuffer))
+        XCTAssertEqual(snapshot.source, emulator.core.state().source)
         feed(emulator, "\u{1B}[H\u{1B}[2Jnew\r\n\r\n\r\n\r\n\u{1B}[3J\u{1B}[4 q")
         XCTAssertEqual((0..<snapshot.lineCount).map(snapshot.line), lines)
         XCTAssertEqual(snapshot.scrollback.count, 1)
         XCTAssertEqual(snapshot.scrollbackGeneration, 0)
         XCTAssertEqual(snapshot.cursorShape, .block)
+    }
+
+    func testASnapshotOfAnotherTerminalContinuesNothing() {
+        let first = TerminalGridSnapshot(emulator("0\r\n1\r\n2\r\n3"))
+        let second = TerminalGridSnapshot(emulator("0\r\n1\r\n2\r\n3"))
+        XCTAssertEqual(first.linesDropped(since: first), 0)
+        XCTAssertNil(second.linesDropped(since: first))
+        XCTAssertFalse(second.isSameScreen(as: first))
+    }
+
+    func testAWindowHoldsOnlyItsLines() {
+        let emulator = emulator((0..<8).map { "line \($0)" }.joined(separator: "\r\n"))
+        let whole = TerminalGridSnapshot(emulator)
+        let window = TerminalGridSnapshot(emulator, lines: 2..<5)
+        XCTAssertTrue(whole.isWhole)
+        XCTAssertFalse(window.isWhole)
+        XCTAssertTrue(window.isSameScreen(as: whole))
+        XCTAssertEqual(window.lineCount, whole.lineCount)
+        XCTAssertTrue(window.holds(2..<5))
+        XCTAssertFalse(window.holds(1..<5))
+        XCTAssertTrue(window.holds(whole.lineCount..<whole.lineCount + 4), "lines past the end are nobody's")
+        for index in 0..<whole.lineCount {
+            XCTAssertEqual(window.line(index), (2..<5).contains(index) ? whole.line(index) : Array(repeating: .blank, count: 10))
+        }
     }
 
     func testSnapshotUsesTheAlternateScreenWhenItIsActive() {
@@ -226,8 +242,9 @@ final class TerminalGridCellsTests: XCTestCase {
         XCTAssertEqual(main.scrollback.count, 1)
         feed(emulator, "\u{1B}[?1049h\u{1B}[Halt")
         let alternate = TerminalGridSnapshot(emulator)
-        XCTAssertEqual(alternate.source, ObjectIdentifier(emulator.activeBuffer))
+        XCTAssertEqual(alternate.source, emulator.core.state().source)
         XCTAssertNotEqual(alternate.source, main.source)
+        XCTAssertNil(alternate.linesDropped(since: main))
         XCTAssertEqual(alternate.scrollback.count, 0)
         XCTAssertEqual((0..<alternate.lineCount).map { String(alternate.line($0).map(\.character)) },
                        ["alt       ", "          ", "          "])

@@ -1,4 +1,5 @@
 import Foundation
+import SenkoTerminal
 
 /// A cell color: the terminal default, one of the 256 palette entries, or 24-bit RGB.
 enum TerminalColor: Equatable, Hashable {
@@ -52,6 +53,36 @@ struct TerminalCell: Equatable {
     /// A space with default colors and no attributes. Erase, insert and
     /// scroll always fill with this, never with the current background.
     static let blank = TerminalCell()
+}
+
+extension TerminalColor {
+    /// A colour as the shared core packs it (`StCell.fg`, `StCell.bg`).
+    init(packed: UInt32) {
+        switch packed >> 24 {
+        case 1: self = .indexed(UInt8(truncatingIfNeeded: packed))
+        case 2: self = .rgb(UInt8(truncatingIfNeeded: packed >> 16), UInt8(truncatingIfNeeded: packed >> 8),
+                            UInt8(truncatingIfNeeded: packed))
+        default: self = .default
+        }
+    }
+}
+
+extension TerminalCell {
+    /// A cell as the shared core packs it.
+    init(_ cell: StCell) {
+        let scalar = cell.ch & ST_SCALAR
+        character = scalar == 0 ? " " : Character(Unicode.Scalar(scalar) ?? " ")
+        foreground = TerminalColor(packed: cell.fg)
+        background = TerminalColor(packed: cell.bg)
+        attributes = TerminalAttributes(rawValue: UInt8(truncatingIfNeeded: cell.attrs))
+        width = cell.ch & ST_WIDE != 0 ? 2 : 1
+        isWideTrailer = cell.ch & ST_TRAILER != 0
+    }
+}
+
+extension StCell {
+    /// A space in the default colours.
+    var isBlank: Bool { ch | fg | bg | attrs == 0 }
 }
 
 /// Cursor shapes selectable with DECSCUSR (`CSI Ps SP q`).

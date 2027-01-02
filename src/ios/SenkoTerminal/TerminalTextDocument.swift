@@ -28,7 +28,7 @@ final class TerminalTextDocument {
 
     let styler: TerminalTextStyler
 
-    /// What it was last updated from.
+    /// What it was last updated from. It holds every line: the window can move to any of them.
     private(set) var snapshot: TerminalGridSnapshot?
 
     /// Document lines held in the storage.
@@ -46,7 +46,7 @@ final class TerminalTextDocument {
     }
 
     var lineCount: Int { snapshot?.lineCount ?? 0 }
-    private var gridRows: Int { snapshot?.grid.count ?? 0 }
+    private var gridRows: Int { snapshot?.rowCount ?? 0 }
     /// Past this size the window is cut back as soon as nothing depends on it
     /// (it grows for a selection).
     var isOversized: Bool { window.count > gridRows + 2 * Self.margin + Self.growth }

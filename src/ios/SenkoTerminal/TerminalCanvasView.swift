@@ -79,6 +79,10 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
 
     /// The lines the grid last drew. The ghost is only ever filled from here,
     /// so a selection is always made on what is on screen.
+    ///
+    /// A frame of flowing output reads only the lines it draws, however long the
+    /// scrollback is. Whatever can reach any line (the ghost, a touch, a
+    /// selection) first makes it hold them all (`holdWhole`).
     private(set) var shown: TerminalGridSnapshot
     /// The emulator's version when `shown` was taken from it. Nil when the
     /// next unfrozen frame has to take a new one whatever the version.
@@ -350,7 +354,12 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         if !isFrozen {
             // A scroll or a layout alone keeps the lines, and with them what was found on them,
             // and leaves the scroll position to whoever moved it.
-            if emulator.version != shownVersion { showLatest() } else { syncContentSize() }
+            if emulator.version != shownVersion {
+                showLatest()
+            } else {
+                syncContentSize()
+                readDrawnLines()
+            }
         }
         // Only now: following the output scrolls, which asks for a frame.
         needsFrame = false
@@ -417,11 +426,74 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         lastLinkScan.map { linkClock() - $0.time >= Self.linkScanInterval } ?? true
     }
 
-    private func showLatest() {
+    /// Text that follows the output is filled from every snapshot, so each holds all its lines.
+    private var ghostFollowsOutput: Bool { usesTextFallback || isAssistiveTechnologyRunning() }
+
+    private func showLatest(whole: Bool = false) {
         shownVersion = emulator.version
         shownCount += 1
-        show(TerminalGridSnapshot(emulator))
         isGhostBehind = true
+        if whole || ghostFollowsOutput {
+            show(TerminalGridSnapshot(emulator))
+        } else {
+            // Where the frame is scrolled to depends on how many lines there are now, so that
+            // is shown first, and the lines are read for where it leaves the viewport.
+            show(TerminalGridSnapshot(emulator, lines: 0..<0))
+            readDrawnLines()
+        }
+    }
+
+    /// The lines a frame at the scroll position reads: the ones it draws, and the ones on
+    /// either side that a link on them is searched over.
+    private var drawnLines: Range<Int> {
+        let offset = scrollView.contentOffset.y
+        let rows = TerminalGridRenderer.visibleRows(top: offset.isFinite ? offset : 0, padding: Self.padding,
+                                                    viewHeight: bounds.height, cellHeight: metrics.cellHeight)
+        let lookback = TerminalTextDocument.linkLookback
+        let first = max(0, rows.firstLine - lookback)
+        return first..<max(first, rows.firstLine + rows.rowCount + lookback)
+    }
+
+    /// Reads the lines the next frame draws when `shown` does not hold them: it was scrolled
+    /// or laid out to other lines of the same screen.
+    private func readDrawnLines() {
+        let lines = drawnLines
+        guard !shown.holds(lines) else { return }
+        let snapshot = TerminalGridSnapshot(emulator, lines: lines)
+        if snapshot.isSameScreen(as: shown) {
+            shown = snapshot
+        } else {
+            // The screen changed without a new emulator version (its scrollback was cleared).
+            shownCount += 1
+            isGhostBehind = true
+            show(snapshot)
+        }
+    }
+
+    /// Makes `shown` hold every line of its screen. The picture is about to hold still while
+    /// it can be scrolled anywhere, or the ghost is about to be filled from it.
+    private func holdWhole() {
+        guard !shown.isWhole else { return }
+        // Showing other lines can scroll; that must not start a ghost update.
+        let wasRendering = isRendering
+        isRendering = true
+        defer { isRendering = wasRendering }
+        if !isGhostBehind, let snapshot = document.snapshot {
+            // The ghost was filled from this screen, and kept all of it.
+            shown = snapshot
+            return
+        }
+        let snapshot = TerminalGridSnapshot(emulator)
+        if shownVersion == emulator.version, snapshot.isSameScreen(as: shown) {
+            shown = snapshot
+        } else {
+            // Output came since the last frame: the screen with it is the one to hold.
+            shownVersion = emulator.version
+            shownCount += 1
+            isGhostBehind = true
+            show(snapshot)
+            markDirty()
+        }
     }
 
     /// Replaces `shown`, with a later snapshot or an earlier one, and moves
@@ -512,6 +584,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         // These edits change the text view's selection; that must not start another one.
         isRendering = true
         defer { isRendering = false }
+        holdWhole()
         let follow = followsOutput
         editStorage { updateDocument($0, follow: follow) }
         syncDocumentGeometry()
@@ -566,7 +639,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         if textView.frame != frame { textView.frame = frame }
         // After the frame, as a new one gives the text the view's own width.
         // One spare cell so rounding never wraps a full row.
-        let width = CGFloat((shown.grid.first?.count ?? emulator.cols) + 1) * metrics.cellWidth
+        let width = CGFloat(shown.cols + 1) * metrics.cellWidth
         if textView.textContainer.size.width != width {
             textView.textContainer.size = CGSize(width: width, height: .greatestFiniteMagnitude)
         }
@@ -594,6 +667,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
             guard document.needsMove(for: visible) else { return }
             extendWindow(covering: visible)
         } else if document.needsMove(for: visible) || document.isOversized {
+            holdWhole()
             editStorage {
                 // The ghost may be behind the lines on screen.
                 updateDocument($0, follow: false)
@@ -681,6 +755,8 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         hadSelection = hasSelection
         if hasSelection {
             if !isRendering { showGhostLines() }
+            // The selection keeps the picture, wherever it is scrolled to.
+            holdWhole()
         } else {
             syncGhost()
             markDirty()
@@ -751,6 +827,8 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     func touchDown() {
         guard !isInBackground else { return }
         isHeldByTouch = true
+        // The picture holds still from here, wherever the finger scrolls it to.
+        holdWhole()
         syncGhost()
     }
 

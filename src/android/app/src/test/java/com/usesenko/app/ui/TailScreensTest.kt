@@ -1,9 +1,9 @@
 package com.usesenko.app.ui
 
-import com.usesenko.app.ui.terminal.emulator.CursorStyle
-import com.usesenko.app.ui.terminal.emulator.TerminalBuffer
-import com.usesenko.app.ui.terminal.emulator.TerminalCell
-import com.usesenko.app.ui.terminal.emulator.TerminalColor
+import com.usesenko.app.ui.terminal.emulator.TerminalEmulator
+import com.usesenko.app.ui.terminal.emulator.TerminalFrame
+import com.usesenko.app.ui.terminal.emulator.TerminalNative
+import com.usesenko.app.ui.terminal.emulator.TerminalPalette
 import com.usesenko.app.ui.terminal.emulator.TextAttributes
 import android.content.ContextWrapper
 import android.content.SharedPreferences
@@ -23,7 +23,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,83 +33,116 @@ import org.junit.Test
  */
 class TailScreensTest {
 
-    private fun TerminalBuffer.write(row: Int, char: Char) {
-        grid[row][0] = TerminalCell(char.code)
-    }
-
-    private fun TerminalBuffer.firstChars(): String = (0 until rows).joinToString("") { r ->
-        grid[r][0].char.toChar().toString()
-    }
+    /** The lines on show, each without the blanks it ends with. */
+    private fun TerminalEmulator.lines(): List<String> = (0 until rows).map { row -> getSelectedText(0, row, cols - 1, row) }
+    private fun TerminalEmulator.type(text: String) { feed(text.toByteArray()) }
 
     // --- Hole 80: what scrolling up keeps ---------------------------------------------------------
 
     @Test fun scrollingUpKeepsTheTopLineInTheHistory() {
-        val page = TerminalBuffer(cols = 3, rows = 3)
-        page.write(0, 'a'); page.write(1, 'b'); page.write(2, 'c')
-        val top = page.grid[0]
-        page.scrollUp(1)
-        assertEquals(1, page.scrollback.size)
-        assertSame(top, page.scrollback.last())
-        assertEquals("bc ", page.firstChars())
-        page.scrollUp(2)
-        assertEquals(listOf('a', 'b', 'c'), page.scrollback.map { it[0].char.toChar() })
-        assertEquals("   ", page.firstChars())
+        val terminal = TerminalEmulator(cols = 3, rows = 3)
+        terminal.type("a\r\nb\r\nc")
+        terminal.scrollOffset = 1
+        assertEquals("nothing has scrolled off yet", 0, terminal.scrollOffset)
+        terminal.type("\r\nd")
+        assertEquals(listOf("b", "c", "d"), terminal.lines())
+        terminal.scrollOffset = 5
+        assertEquals(1, terminal.scrollOffset)
+        assertEquals(listOf("a", "b", "c"), terminal.lines())
+        terminal.scrollOffset = -2
+        assertEquals(listOf("b", "c", "d"), terminal.lines())
     }
 
     @Test fun theHistoryKeepsOnlyTheNewestLinesUpToItsLimit() {
-        val page = TerminalBuffer(cols = 1, rows = 1, maxScrollback = 2)
-        for (char in "wxyz") { page.write(0, char); page.scrollUp(1) }
-        assertEquals(listOf('y', 'z'), page.scrollback.map { it[0].char.toChar() })
-        val none = TerminalBuffer(cols = 1, rows = 1, maxScrollback = 0)
-        none.write(0, 'q'); none.scrollUp(1)
-        assertTrue(none.scrollback.isEmpty())
+        val terminal = TerminalEmulator(cols = 4, rows = 1)
+        terminal.type((0..2100).joinToString("\r\n"))
+        assertEquals(listOf("2100"), terminal.lines())
+        terminal.scrollOffset = Int.MAX_VALUE
+        assertEquals(2000, terminal.scrollOffset)
+        assertEquals(listOf("100"), terminal.lines())
     }
 
-    @Test fun aRegionOrAPageWithoutHistoryKeepsNothing() {
-        val alternate = TerminalBuffer(cols = 1, rows = 2).apply { scrollbackEnabled = false }
-        alternate.write(0, 'a'); alternate.write(1, 'b')
-        alternate.scrollUp(1)
-        assertTrue(alternate.scrollback.isEmpty())
-        assertEquals("b ", alternate.firstChars())
-        // Inside a scroll region the region's top line is what goes to the history.
-        val region = TerminalBuffer(cols = 1, rows = 3)
-        region.write(0, 'a'); region.write(1, 'b'); region.write(2, 'c')
-        region.scrollTop = 1
-        region.scrollUp(1)
-        assertEquals(listOf('b'), region.scrollback.map { it[0].char.toChar() })
-        assertEquals("ac ", region.firstChars())
-        region.scrollUp(0); region.scrollUp(-3)
-        assertEquals(1, region.scrollback.size)
+    @Test fun theAlternateScreenKeepsNothingAndShowsItsOwnLines() {
+        val terminal = TerminalEmulator(cols = 3, rows = 2)
+        terminal.type("a\r\nb\r\nc")
+        terminal.scrollOffset = 1
+        assertEquals(listOf("a", "b"), terminal.lines())
+        terminal.type("\u001b[?1049hx\r\ny\r\nz")
+        assertTrue(terminal.isAlternateActive)
+        assertEquals("a program's own screen is shown from its last line", listOf("y", "z"), terminal.lines())
+        terminal.scrollOffset = 3
+        assertEquals(0, terminal.scrollOffset)
+        terminal.type("\u001b[?1049l")
+        assertEquals(listOf("b", "c"), terminal.lines())
+        terminal.scrollOffset = 3
+        assertEquals(listOf("a", "b"), terminal.lines())
+        // A reset empties the history with the screen.
+        terminal.type("\u001bc")
+        assertEquals(listOf("", ""), terminal.lines())
+        assertEquals(0, terminal.scrollOffset)
     }
 
     // --- Hole 81: a cell in the current pen -------------------------------------------------------
 
     @Test fun aCellTakesThePensColoursAndAttributes() {
-        val pen = CursorStyle(TerminalColor.Indexed(3), TerminalColor.Rgb(1, 2, 3), TextAttributes(TextAttributes.BOLD))
-        assertEquals(
-            TerminalCell(char = 'x'.code, foreground = TerminalColor.Indexed(3), background = TerminalColor.Rgb(1, 2, 3),
-                attributes = TextAttributes(TextAttributes.BOLD), width = 1, isWideTrailer = false),
-            pen.makeCell('x'.code),
-        )
-        assertEquals(2, pen.makeCell(0x4E2D, 2).width)
-        assertEquals(false, pen.makeCell(0x4E2D, 2).isWideTrailer)
-        assertEquals(TerminalCell.BLANK, CursorStyle().makeCell(32))
-        pen.foreground = TerminalColor.Default
-        assertEquals(TerminalColor.Default, pen.makeCell('y'.code).foreground)
+        val terminal = TerminalEmulator(cols = 6, rows = 1)
+        terminal.type("\u001b[1;33;48;2;1;2;3mx\u001b[0m中y")
+        val frame = TerminalFrame().also(terminal::read)
+        assertEquals(listOf('x'.code, (1 shl 24) or 3, (2 shl 24) or 0x010203, TextAttributes.BOLD), frame.cells.slice(0 until 4))
+        assertEquals("a wide character says so on its left half", 0x4E2D or TerminalNative.WIDE, frame.cells[frame.index(0, 1)])
+        assertEquals("and its right half holds no character", TerminalNative.TRAILER, frame.cells[frame.index(0, 2)])
+        assertEquals(listOf('y'.code, 0, 0, 0), frame.cells.slice(frame.index(0, 3) until frame.index(0, 4)))
+        assertEquals("x中y", terminal.getSelectedText(0, 0, 5, 0))
+        assertEquals(0 to 4, frame.cursorRow to frame.cursorCol)
+    }
+
+    @Test fun aCellsColoursAreThePalettes() {
+        assertEquals(TerminalPalette.defaultForegroundArgb, TerminalPalette.argb(0, isForeground = true))
+        assertEquals(TerminalPalette.defaultBackgroundArgb, TerminalPalette.argb(0, isForeground = false))
+        assertEquals(0xffcd0000.toInt(), TerminalPalette.argb((1 shl 24) or 1, isForeground = true))
+        assertEquals("bold text in a named colour takes its bright twin", 0xffff0000.toInt(), TerminalPalette.argb((1 shl 24) or 1, isForeground = true, bold = true))
+        assertEquals("a background does not", 0xffcd0000.toInt(), TerminalPalette.argb((1 shl 24) or 1, isForeground = false, bold = true))
+        assertEquals(0xffff0000.toInt(), TerminalPalette.argb((1 shl 24) or 196, isForeground = true))
+        assertEquals(0xff5f87af.toInt(), TerminalPalette.argb((1 shl 24) or 67, isForeground = true))
+        assertEquals(0xff080808.toInt(), TerminalPalette.argb((1 shl 24) or 232, isForeground = true))
+        assertEquals(0xffeeeeee.toInt(), TerminalPalette.argb((1 shl 24) or 255, isForeground = true))
+        assertEquals(0xff010203.toInt(), TerminalPalette.argb((2 shl 24) or 0x010203, isForeground = false))
     }
 
     // --- Hole 107: the blank cell ------------------------------------------------------------------
 
-    @Test fun theBlankCellIsASpaceInTheDefaultColours() {
-        val blank = TerminalCell.BLANK
-        assertEquals(32, blank.char)
-        assertEquals(TerminalColor.Default, blank.foreground)
-        assertEquals(TerminalColor.Default, blank.background)
-        assertEquals(0, blank.attributes.bits)
-        assertEquals(1, blank.width)
-        assertEquals(false, blank.isWideTrailer)
-        assertEquals(blank.copy(char = 'a'.code), TerminalCell(char = 'a'.code))
-        assertEquals(blank, TerminalCell())
+    @Test fun theBlankCellIsEmptyAndReadsAsASpace() {
+        val terminal = TerminalEmulator(cols = 4, rows = 2)
+        terminal.type("a  b")
+        val frame = TerminalFrame().also(terminal::read)
+        assertEquals("a space and a cell never written are the same cell", List(8) { 0 }, frame.cells.slice(frame.index(0, 1) until frame.index(0, 3)))
+        assertEquals(List(16) { 0 }, frame.cells.slice(frame.index(1, 0) until frame.index(1, 0) + 16))
+        assertEquals("a  b", terminal.getSelectedText(0, 0, 3, 0))
+        assertEquals("a  b\n", terminal.getSelectedText(0, 0, 3, 1))
+    }
+
+    // --- What the terminal tells its host ---------------------------------------------------------
+
+    @Test fun repliesModesAndChangesReachTheHost() {
+        val terminal = TerminalEmulator(cols = 10, rows = 4)
+        val replies = mutableListOf<String>()
+        var changes = 0
+        terminal.onResponse = { replies += String(it) }
+        terminal.onChange = { changes++ }
+        terminal.type("ab\u001b[6n\u001b[5n")
+        assertEquals(listOf("\u001b[1;3R", "\u001b[0n"), replies)
+        assertEquals(1, changes)
+        assertEquals(listOf(false, false, true, true), listOf(terminal.applicationCursorKeys, terminal.bracketedPaste, terminal.autoWrap, terminal.cursorVisible))
+        terminal.type("\u001b[?1h\u001b[?2004h\u001b[?25l\u001b=")
+        assertEquals(listOf(true, true, false, true), listOf(terminal.applicationCursorKeys, terminal.bracketedPaste, terminal.cursorVisible, terminal.applicationKeypad))
+        terminal.resize(10, 4)
+        assertEquals("the size it already has changes nothing", 2, changes)
+        terminal.resize(0, 9000)
+        assertEquals("a size is at least one cell and no more than a screen", 1 to 512, terminal.cols to terminal.rows)
+        assertEquals(3, changes)
+        val frame = TerminalFrame().also(terminal::read)
+        assertEquals(1 to 512, frame.cols to frame.rows)
+        assertEquals(false, frame.cursorVisible)
     }
 
     // --- Hole 79: applying a group choice ---------------------------------------------------------

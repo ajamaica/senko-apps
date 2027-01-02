@@ -18,7 +18,7 @@ final class SenkoOpenRecordTests: XCTestCase {
     private func offeredByTerminal(_ payload: String) async -> URL? {
         SenkoOpenURLBroker.shared.consume()
         let emulator = TerminalEmulator()
-        emulator.operatingSystemCommand(1337, payload: "SenkoOpenURL=" + payload)
+        emulator.hostMarker("SenkoOpenURL=" + payload)
         for _ in 0..<5 { await Task.yield() }
         try? await Task.sleep(nanoseconds: 50_000_000)
         return SenkoOpenURLBroker.shared.pendingURL
