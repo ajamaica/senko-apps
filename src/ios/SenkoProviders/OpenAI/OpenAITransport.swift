@@ -254,6 +254,9 @@ final class OpenAIStreamSessions: @unchecked Sendable {
         if let current { return current }
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 600
+        // A reply is read once, as it streams. Without this the system also wrote each one to its
+        // cache on disk, where nothing ever reads it back.
+        configuration.urlCache = nil
         let session = URLSession(configuration: configuration, delegate: ProviderRedirectPolicy.shared, delegateQueue: nil)
         LLMSessionRegistry.shared.register(session)
         current = session
