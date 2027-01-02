@@ -19,7 +19,7 @@ import UIKit
         UserDefaults.standard.register(defaults: ["autoGroupingEnabled": true])
         _ = Self.processLaunchedAt
         #if DEBUG
-        try? debugServer.start(port: 8321)
+        try? debugServer.start(port: DebugServer.port)
         #endif
         NSTextContainerSetSizeGuard.install()
         SenkoType.appSizeCategory = { FontSettings.shared.appCategory }
@@ -66,7 +66,7 @@ import UIKit
                         PushRegistration.shared.refresh()
                     }
                     #if DEBUG
-                    SceneLifecycle.shared.handle(value, share: share) { debugServer.restartIfDead(port: 8321) }
+                    SceneLifecycle.shared.handle(value, share: share) { debugServer.restartIfDead(port: DebugServer.port) }
                     #else
                     SceneLifecycle.shared.handle(value, share: share)
                     #endif

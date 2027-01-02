@@ -345,6 +345,50 @@ enum ContextTokenEstimate {
                       perMessage: perMessage, biggest: large.prefix(5).map { "[\($0.message)\($0.kind)=\($0.chars)c]" })
     }
 
+    /// One message's share of the estimate: `of` adds these up over a history.
+    struct Size: Equatable {
+        var characters = 0
+        var imageTokens = 0
+        var reasoningTokens = 0
+    }
+
+    /// The share of `message`, with the app's own image count. It is worked out once for a message and kept with
+    /// it (`AgentMessage.measure`): the estimate runs several times for every request, and counting a long
+    /// history's characters, serialising its tool calls and opening its images each time grew with the chat.
+    static func size(of message: AgentMessage) -> Size {
+        message.measure.size { size(of: message) { BPETokenizer.shared.countImageTokens($0) } }
+    }
+
+    static func size(of message: AgentMessage, imageTokens: (Data) -> Int) -> Size {
+        var size = Size(reasoningTokens: reasoningTokens(message))
+        for part in message.parts {
+            switch part {
+            case .text(let text):
+                size.characters += text.count
+            case .toolUse(_, _, let input):
+                size.characters += (try? JSONSerialization.data(withJSONObject: input))?.count ?? 0
+            case .toolResult(_, _, let content, _, let data, _, _, _):
+                size.characters += content.count
+                size.imageTokens += data.map(imageTokens) ?? 0
+            case .imageData(let data, _, _):
+                size.imageTokens += imageTokens(data)
+            }
+        }
+        return size
+    }
+
+    /// `of(history).tokens` with the app's own image count, from each message's kept share.
+    static func tokens(of history: [AgentMessage]) -> Int {
+        var total = Size()
+        for message in history {
+            let share = size(of: message)
+            total.characters += share.characters
+            total.imageTokens += share.imageTokens
+            total.reasoningTokens += share.reasoningTokens
+        }
+        return Int(Double(total.characters) / 3.5) + total.imageTokens + total.reasoningTokens
+    }
+
     /// The prefix of reasoning kept for display only, which a request sends
     /// back as an empty field.
     static let unsentReasoningMarker = OpenAIAgentProvider.encryptedReasoningMarker

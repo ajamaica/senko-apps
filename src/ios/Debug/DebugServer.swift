@@ -13,6 +13,12 @@ final class DebugServer: @unchecked Sendable {
     /// with `-debug.server.allowLAN YES`, then restart the listener after changes.
     static var allowsLAN: Bool { UserDefaults.standard.bool(forKey: "debug.server.allowLAN") }
 
+    /// 8321, or the port given at launch with `-debug.server.port N`: simulators share
+    /// the Mac's loopback, so two of them running at once need different ports.
+    static var port: UInt16 {
+        UInt16(exactly: UserDefaults.standard.integer(forKey: "debug.server.port")).flatMap { $0 == 0 ? nil : $0 } ?? 8321
+    }
+
     func start(port: UInt16 = 8321) throws {
         lifecycle.lock()
         defer { lifecycle.unlock() }

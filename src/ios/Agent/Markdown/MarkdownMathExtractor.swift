@@ -9,8 +9,21 @@ enum MarkdownMathExtractor {
     }
 
     static func extract(from markdown: String) -> (String, [MathSpan]) {
+        guard mayHoldMath(markdown) else { return (markdown, []) }
         var scanner = Scanner(markdown)
         return scanner.read()
+    }
+
+    /// A formula opens with `$`, `\(` or `\[`. Text with none of them comes out of the scanner as it went in,
+    /// one character at a time, and a reply is scanned whole each time more of it is drawn.
+    private static func mayHoldMath(_ markdown: String) -> Bool {
+        var escaped = false
+        for byte in markdown.utf8 {
+            if byte == UInt8(ascii: "$") { return true }
+            if escaped, byte == UInt8(ascii: "(") || byte == UInt8(ascii: "[") { return true }
+            escaped = byte == UInt8(ascii: "\\")
+        }
+        return false
     }
 
     private struct Scanner {

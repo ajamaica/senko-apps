@@ -339,7 +339,6 @@ extension AIChatViewModel {
         } else {
             scope = .chat
         }
-        let before = await snapshotSenkoFiles()
         var pending = [String]()
         var lastFlush = Date.distantPast
         // A Code conversation's output is plain text: no marker in it is acted on (no link opens, nothing is offered),
@@ -372,6 +371,7 @@ extension AIChatViewModel {
         #endif
         var result = InvocationResult()
         var exitCode: Int?
+        var changedFiles = [String]()
         // One connected-service command of this chat at a time (`ConnectedServiceCommands`).
         let serialKey = ConnectedServiceCommands.key(command: input.command, sessionId: sessionId)
         if let serialKey {
@@ -388,6 +388,7 @@ extension AIChatViewModel {
             result.text = response.output
             result.success = response.exitCode == 0
             exitCode = response.exitCode
+            changedFiles = response.changedFiles
         } catch { result.text = "Error: " + error.localizedDescription }
         flush()
         #if DEBUG
@@ -401,8 +402,8 @@ extension AIChatViewModel {
             result.cancelled = true
             result.text = Self.invocationCancelled + "\n" + result.text
         }
-        let after = await snapshotSenkoFiles()
-        let changed = after.keys.sorted().filter { before[$0] == nil || after[$0]! > before[$0]! }.compactMap(linuxPathToSenkoURL)
+        // The runtime names the files the command left new or changed in Senko's folders.
+        let changed = changedFiles.compactMap(linuxPathToSenkoURL)
         if !changed.isEmpty { result.text += "\n\n[senko] New/modified files:\n" + changed.map { "  " + $0 }.joined(separator: "\n") }
         result.text = EnvVarRedactor.redactIfEnabled(result.text).0
         if let policy {

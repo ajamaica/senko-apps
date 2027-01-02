@@ -22,13 +22,13 @@ extension AIChatViewModel {
 
     func estimateContextTokens(_ caller: String = #function) -> Int {
         let history = effectiveAgentHistory()
-        let estimate = ContextTokenEstimate.of(history) { BPETokenizer.shared.countImageTokens($0) }
+        let estimate = ContextTokenEstimate.tokens(of: history)
         // An on-device model is not sent the cards in its tool results. Counting
         // them (5,000 characters for one weather card) put a chat that fits an
         // 8K window over its compact line, and each compaction dropped the
         // result the model then asked for again.
         let unread = AppleAI.runsOnDevice(resolveCurrentEntry()?.model.id ?? selectedModel.id) ? LocalModelRuntime.cardTokens(in: history) : 0
-        return max(0, estimate.tokens - unread) + requestOverheadTokens
+        return max(0, estimate - unread) + requestOverheadTokens
     }
 
     func measuredContextTokens(_ caller: String = #function) -> Int {
@@ -38,7 +38,7 @@ extension AIChatViewModel {
     var compactionLeadBudget: AgentHistorySanitizer.LeadBudget {
         let window = effectiveContextWindow(for: resolveCurrentEntry()?.model ?? selectedModel)
         return AgentHistorySanitizer.LeadBudget(tokens: Self.leadTokenBudget(window)) { message in
-            ContextTokenEstimate.of([message]) { BPETokenizer.shared.countImageTokens($0) }.tokens
+            ContextTokenEstimate.tokens(of: [message])
         }
     }
 

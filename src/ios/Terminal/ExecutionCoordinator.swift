@@ -119,6 +119,8 @@ enum NativeToolGate {
 struct SandboxCommandResult {
     let output: String
     let exitCode: Int
+    /// Guest paths of the regular files in mounted folders that the command left new or changed, sorted.
+    var changedFiles: [String] = []
 }
 enum SandboxCoordinatorError: Error, LocalizedError {
     case kernelNotBooted
@@ -198,7 +200,8 @@ actor ExecutionCoordinator {
                             if !result.errorOutput.isEmpty { output += (output.isEmpty ? "" : "\n") + result.errorOutput }
                             if result.exitCode != 0 { output += "\n(exit code: \(result.exitCode))" }
                             if output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { output = "(command completed with no output)" }
-                            run.finish(SandboxCommandResult(output: output, exitCode: Int(result.exitCode)))
+                            run.finish(SandboxCommandResult(output: output, exitCode: Int(result.exitCode),
+                                                            changedFiles: result.changedFiles))
                         })
                 } catch {
                     let detail = error.localizedDescription
@@ -259,6 +262,8 @@ actor ExecutionCoordinator {
         private let lock = NSLock()
         private let callbacks = DispatchQueue(label: "senko.command.identity")
         private var pid: Int32 = 0
+        /// Set once the process was told to stop: how its end is reported.
+        private var stopped: (code: Int, message: String)?
         private var result: SandboxCommandResult?
         private var continuation: CheckedContinuation<SandboxCommandResult, Never>?
         private let pidChanged: (Int32) -> Void
@@ -276,12 +281,21 @@ actor ExecutionCoordinator {
             lock.unlock()
             if ended { ShellExecutor.killProcessGroup(id) }
         }
+        /// A running process is told to stop, and its own end finishes the run: only then is it known what it
+        /// changed. A run with no process yet ends here.
         func cancel(code: Int = 130, message: String = "(command cancelled)") {
-            finish(SandboxCommandResult(output: message, exitCode: code), cancelProcess: true)
+            lock.lock()
+            let process = pid
+            let running = process > 0 && result == nil
+            if running, stopped == nil { stopped = (code, message) }
+            lock.unlock()
+            if running { ShellExecutor.killProcessGroup(process) }
+            else { finish(SandboxCommandResult(output: message, exitCode: code), cancelProcess: true) }
         }
         func finish(_ value: SandboxCommandResult, cancelProcess: Bool = false) {
             lock.lock()
             guard result == nil else { lock.unlock(); return }
+            let value = stopped.map { SandboxCommandResult(output: $0.message, exitCode: $0.code, changedFiles: value.changedFiles) } ?? value
             result = value
             let waiter = continuation; continuation = nil
             let process = pid

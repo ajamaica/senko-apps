@@ -9,7 +9,10 @@ final class SessionActivityTracker: ObservableObject {
     static let shared = SessionActivityTracker()
     @Published var activeSessions: Set<String> = []
     @Published var draftAliases: [String: String] = [:]
-    @Published var currentToolStatus = ""
+    /// What the running tools are doing. Read when the Live Activity is brought up to date
+    /// (`deliverActivity`), never shown by a view: a change here must not redraw the views
+    /// that watch which sessions are active, which is the whole window.
+    var currentToolStatus = ""
     struct SessionToolInfo {
         var title = ""
         var toolName = ""
@@ -17,7 +20,7 @@ final class SessionActivityTracker: ObservableObject {
         var loopIteration = 0
         var lastToolChange = Date.distantPast
     }
-    @Published var sessionToolInfo: [String: SessionToolInfo] = [:]
+    var sessionToolInfo: [String: SessionToolInfo] = [:]
 
     private final class ActivitySnapshot: @unchecked Sendable {
         let lock = NSLock()

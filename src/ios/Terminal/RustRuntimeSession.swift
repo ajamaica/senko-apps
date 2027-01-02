@@ -17,6 +17,13 @@ final class RustRuntimeSession {
         let path: String
         let handler: String
     }
+    /// A path in a mounted folder that changed, as the guest names it: `deleted` when it lost its entry, otherwise
+    /// its entry is new or changed; `file` when that entry is a regular file.
+    struct MountChange: Decodable, Equatable {
+        let path: String
+        let deleted: Bool
+        let file: Bool
+    }
     struct NativeRequest: Decodable {
         let id: UInt64
         let pid: UInt64
@@ -95,6 +102,17 @@ final class RustRuntimeSession {
         sr_cancel(id)
     }
     func refreshMounts() throws { try maintain(UInt32(SR_REFRESH_MOUNTS)) }
+    /// What changed in this session's mounted folders since the last call, or since it began: everything done
+    /// through the runtime by any session or file view, and the host's own changes as of the last refresh. The
+    /// runtime keeps the list as it works, so asking costs what the changes do, not what the folders hold. It
+    /// answers however the process ended, until the session is closed.
+    func mountChanges() throws -> [MountChange] {
+        lock.lock(); defer { lock.unlock() }
+        guard handle != 0 else { return [] }
+        let reply = Self.consume(sr_call(UInt32(SR_MOUNT_CHANGES), handle, nil, 0))
+        try check(reply)
+        return try JSONDecoder().decode([MountChange].self, from: reply.stdout)
+    }
     func renewBudget() throws { try check(call(UInt32(SR_RENEW_BUDGET))) }
     func checkpoint() throws { try maintain(UInt32(SR_CHECKPOINT)) }
     func nextNativeRequest() throws -> NativeRequest? {

@@ -156,28 +156,4 @@ extension AIChatViewModel {
               let encoded = String(parts[1]).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
         return "senko://\(parts[0])/\(encoded)"
     }
-
-    func snapshotSenkoFiles() async -> [String: Date] {
-        let session = sessionId
-        return await Task.detached(priority: .utility) {
-            (try? SandboxKernel.shared.withFiles(sessionID: session) { files in
-                var dates: [String: Date] = [:]
-                var directories = ["/var/senko"]
-                // Guest enumeration sees mounted buckets that are absent from the
-                // host checkout of their parent directory. Do not follow symlinks.
-                while let directory = directories.popLast() {
-                    for info in (try? files.list(directory)) ?? [] {
-                        let name = (info.path as NSString).lastPathComponent
-                        guard !name.isEmpty, name != ".", name != ".." else { continue }
-                        let path = directory + "/" + name
-                        if info.isDirectory { directories.append(path) }
-                        else if info.mode & 0o170000 == 0o100000, let date = RuntimeBrowserFiles.date(info.modified) {
-                            dates[path] = date
-                        }
-                    }
-                }
-                return dates
-            }) ?? [:]
-        }.value
-    }
 }

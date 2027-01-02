@@ -4,6 +4,8 @@ extension AIChatViewModel {
     struct CommandResult: Sendable {
         let output: String
         let exitCode: Int
+        /// Guest paths of the regular files in mounted folders that the command left new or changed, sorted.
+        var changedFiles: [String] = []
     }
 
     func executeCommand(_ command: String, timeout: TimeInterval? = nil, scope: ShellScope = .chat,
@@ -54,7 +56,8 @@ extension AIChatViewModel {
             let result = try await execute(command)
             if (result.exitCode != 0 || detection.hasSilent),
                let reminder = BashismReminder.build(hits: detection.hits, installFailure: reason) {
-                return CommandResult(output: result.output + "\n\n" + reminder, exitCode: result.exitCode)
+                return CommandResult(output: result.output + "\n\n" + reminder, exitCode: result.exitCode,
+                                     changedFiles: result.changedFiles)
             }
             return result
         case .available:
@@ -87,7 +90,7 @@ extension AIChatViewModel {
             // Command output can't carry the app's own <system-reminder> tag.
             let cleaned = PromptTags.neutralizeReminders(Self.sanitizeTerminalOutput(response.output))
             return CommandResult(output: completeOutput ? cleaned : TerminalOutput.clipped(cleaned, limit: toolResultCharacterLimit),
-                                 exitCode: response.exitCode)
+                                 exitCode: response.exitCode, changedFiles: response.changedFiles)
         } catch {
             await ShellCommandRingBuffer.shared.didAbort(index: index)
             throw error

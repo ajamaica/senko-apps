@@ -9,12 +9,24 @@ final class RustCommandExecutor: @unchecked Sendable {
         let output: String
         let errorOutput: String
         let duration: TimeInterval
+        /// The paths in mounted folders that changed while the command ran, by guest path
+        /// (`RustRuntimeSession.mountChanges`).
+        var changes: [RustRuntimeSession.MountChange] = []
+        /// The regular files among them that are there at the end, new or changed, sorted. A long command reports
+        /// in several batches: the last word on a path counts.
+        var changedFiles: [String] {
+            var last: [String: RustRuntimeSession.MountChange] = [:]
+            for change in changes { last[change.path] = change }
+            return last.values.filter { $0.file && !$0.deleted }.map(\.path).sorted()
+        }
     }
     private final class Entry {
         let started = ProcessInfo.processInfo.systemUptime
         let capture = Capture()
         var process: RustRuntimeProcess?
         var cancelled = false
+        /// Written and read on the guest process queue only.
+        var changes: [RustRuntimeSession.MountChange] = []
     }
     private let kernel: RustRuntimeKernel
     private let lock = NSLock()
@@ -40,16 +52,18 @@ final class RustCommandExecutor: @unchecked Sendable {
         entries[id] = entry
         lock.unlock()
         do {
+            // The whole of stdin goes with the process: its first instruction finds the script there.
             let process = try kernel.startProcess(arguments: arguments, environment: environment,
-                mounts: scope.mounts, confinement: scope.confinement, handler: RustNativeRegistry.handler(scope: { scope }),
+                mounts: scope.mounts, confinement: scope.confinement, input: input ?? Data(),
+                handler: RustNativeRegistry.handler(scope: { scope }),
                 output: { stdout, stderr in
                     entry.capture.append(stdout, error: false, line: line)
                     entry.capture.append(stderr, error: true, line: line)
-                }, onExit: { [self] status in
+                }, onMountChanges: { entry.changes += $0 }, onExit: { [self] status in
                     entry.capture.finish(line: line)
                     let result = Result(id: id, exitCode: status,
                         output: entry.capture.text(error: false), errorOutput: entry.capture.text(error: true),
-                        duration: ProcessInfo.processInfo.systemUptime - entry.started)
+                        duration: ProcessInfo.processInfo.systemUptime - entry.started, changes: entry.changes)
                     lock.lock(); entries.removeValue(forKey: id); entry.process = nil; lock.unlock()
                     completion(result)
                 })
@@ -58,18 +72,6 @@ final class RustCommandExecutor: @unchecked Sendable {
             let cancelled = entry.cancelled
             lock.unlock()
             if cancelled { process.cancel() }
-            if let input, !input.isEmpty {
-                DispatchQueue.global(qos: .userInitiated).async {
-                    var offset = 0
-                    while offset < input.count && process.isAlive {
-                        let chunk = input.subdata(in: offset..<min(input.count, offset + 65536))
-                        let accepted = process.write(chunk)
-                        offset += accepted
-                        if accepted == 0 { Thread.sleep(forTimeInterval: 0.002) }
-                    }
-                    process.endInput()
-                }
-            } else { process.endInput() }
             return id
         } catch {
             lock.lock(); entries.removeValue(forKey: id); lock.unlock()

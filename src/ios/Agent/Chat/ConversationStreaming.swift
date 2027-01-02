@@ -15,11 +15,16 @@ extension AIChatViewModel {
                                         diagnostics: diagnostics).consume(stream)
     }
 
-    nonisolated static func diagTimestamp(_ date: Date) -> String {
+    /// Built once: every stream's diagnostic lines stamp several times.
+    private nonisolated static let diagClock: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "HH:mm:ss.SSS"
-        return formatter.string(from: date)
+        return formatter
+    }()
+
+    nonisolated static func diagTimestamp(_ date: Date) -> String {
+        diagClock.string(from: date)
     }
 
     static func diagAppStateName() -> String {

@@ -22,10 +22,8 @@ enum SenkoPaths {
     }
 
     /// Library/SenkoChat/senko — one folder per chat.
-    static var sessionsRoot: URL {
-        FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("SenkoChat/senko", isDirectory: true)
-    }
+    static let sessionsRoot: URL = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
+        .appendingPathComponent("SenkoChat/senko", isDirectory: true)
 
     /// A chat's host folder for one of the guest folders ("offloads", "workspace"…).
     static func session(_ sid: String, _ folder: String) -> URL {
@@ -37,11 +35,11 @@ enum SenkoPaths {
     static var filesRoot: URL { appGroup("SenkoFileProvider") }
 
     /// The App Group's private metadata folder (never shown in Files); created on first use.
-    static var configRoot: URL {
+    static let configRoot: URL = {
         let url = appGroup("SenkoConfig")
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
-    }
+    }()
 
     static var memory: URL { filesRoot.appendingPathComponent("memory", isDirectory: true) }
     static var skills: URL { filesRoot.appendingPathComponent("skills", isDirectory: true) }
@@ -52,14 +50,17 @@ enum SenkoPaths {
     /// Writable container root shared with extensions on iOS, or an app-sandboxed
     /// folder on Mac Catalyst (where macOS returns an unwritable Group Containers
     /// path unless a team-prefixed provisioning profile is present).
-    static var containerRoot: URL {
+    ///
+    /// Asked of the system once: the answer cannot change while the app runs, and asking is a round trip to
+    /// another process that every shell command paid four times for its mounted folders.
+    static let containerRoot: URL = {
         #if targetEnvironment(macCatalyst)
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
             .appendingPathComponent("SenkoAppGroup", isDirectory: true)
         #else
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedContainerStore.appGroupID)!
         #endif
-    }
+    }()
 
     private static func appGroup(_ name: String) -> URL {
         containerRoot.appendingPathComponent(name, isDirectory: true)

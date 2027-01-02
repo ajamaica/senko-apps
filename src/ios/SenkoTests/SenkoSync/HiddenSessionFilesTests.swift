@@ -11,12 +11,12 @@ final class HiddenSessionFilesTests: XCTestCase {
 
     func testTheRouterSkipsHiddenPaths() {
         let changes = [
-            RuntimeMountObserver.Change(path: base.path + "/sess-1/offloads/.senko-mcp/daemon-a.json", deleted: false),
-            RuntimeMountObserver.Change(path: base.path + "/sess-1/offloads/.senko-mcp/daemon-a.json", deleted: true),
-            RuntimeMountObserver.Change(path: base.path + "/sess-1/workspace/.git/config", deleted: false),
-            RuntimeMountObserver.Change(path: base.path + "/sess-1/workspace/.env", deleted: false),
-            RuntimeMountObserver.Change(path: base.path + "/sess-1/workspace/site/index.html", deleted: false),
-            RuntimeMountObserver.Change(path: base.path + "/sess-1/offloads/report.csv", deleted: true),
+            RuntimeMountChange(path: base.path + "/sess-1/offloads/.senko-mcp/daemon-a.json", deleted: false),
+            RuntimeMountChange(path: base.path + "/sess-1/offloads/.senko-mcp/daemon-a.json", deleted: true),
+            RuntimeMountChange(path: base.path + "/sess-1/workspace/.git/config", deleted: false),
+            RuntimeMountChange(path: base.path + "/sess-1/workspace/.env", deleted: false),
+            RuntimeMountChange(path: base.path + "/sess-1/workspace/site/index.html", deleted: false),
+            RuntimeMountChange(path: base.path + "/sess-1/offloads/report.csv", deleted: true),
         ]
         let routed = SessionMountChangeRouter.route(changes, resolvedBase: base, observedAtNs: 3)
         XCTAssertEqual(routed.sessionChanges.map(\.rawPath), [base.path + "/sess-1/workspace/site/index.html",

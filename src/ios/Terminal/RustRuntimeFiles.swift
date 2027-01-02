@@ -64,6 +64,11 @@ final class RustRuntimeFiles {
         }
     }
     func commit() throws { _ = try operation(["op": "commit"]) }
+    /// What changed in this view's mounted folders since the last call, or since it opened
+    /// (`RustRuntimeSession.mountChanges`). A view that handed out host paths looks at its folders again first.
+    func changes() throws -> [RustRuntimeSession.MountChange] {
+        try JSONDecoder().decode([RustRuntimeSession.MountChange].self, from: operation(["op": "changes"]))
+    }
     func close() throws {
         lock.lock(); defer { lock.unlock() }
         guard handle != 0 else { return }

@@ -15,7 +15,9 @@ final class RustRuntimeKernel: @unchecked Sendable {
         var seedMetadata: URL? = nil
         var legacyMounts: [String] = []
         var governor: RuntimeCPUGovernor? = nil
-        var mountObserver: RuntimeMountObserver? = nil
+        /// Told what changed in a session's or file view's mounted folders, with its mounts, on the worker that
+        /// ran it (`RustRuntimeSession.mountChanges`).
+        var mountChanges: (([RustRuntimeSession.Mount], [RustRuntimeSession.MountChange]) -> Void)? = nil
     }
     private final class Owner {
         let session: RustRuntimeSession
@@ -85,8 +87,11 @@ final class RustRuntimeKernel: @unchecked Sendable {
         arguments: [String], environment: [String: String] = [:], mounts: [RustRuntimeSession.Mount] = [],
         confinement: RustRuntimeSession.Confinement? = nil,
         terminal: (columns: UInt16, rows: UInt16)? = nil, renewableBudget: Bool = true,
+        input: Data? = nil,
         handler: @escaping RustRuntimeProcess.NativeHandler,
-        output: @escaping (Data, Data) -> Void, onExit: @escaping (Int) -> Void = { _ in }
+        output: @escaping (Data, Data) -> Void,
+        onMountChanges: @escaping ([RustRuntimeSession.MountChange]) -> Void = { _ in },
+        onExit: @escaping (Int) -> Void = { _ in }
     ) throws -> RustRuntimeProcess {
         lifecycle.lock(); defer { lifecycle.unlock() }
         guard accepting else { throw RustRuntimeSession.Failure(message: "Runtime maintenance is in progress") }
@@ -95,7 +100,7 @@ final class RustRuntimeKernel: @unchecked Sendable {
         return try createProcess(
             arguments: arguments, environment: Self.defaultEnvironment.merging(environment) { _, new in new },
             mounts: mounts, confinement: confinement, terminal: terminal, renewableBudget: renewableBudget,
-            handler: handler, output: output, onExit: onExit
+            input: input, handler: handler, output: output, onMountChanges: onMountChanges, onExit: onExit
         )
     }
 
@@ -150,8 +155,6 @@ final class RustRuntimeKernel: @unchecked Sendable {
         guard accepting else { throw RustRuntimeSession.Failure(message: "Runtime maintenance is in progress") }
         guard isBooted else { throw RustRuntimeSession.Failure(message: "Rust runtime is not booted") }
         try retryFailedCloses()
-        let observation = try configuration.mountObserver?.begin(mounts)
-        defer { observation?.close() }
         let files = try RustRuntimeFiles(rootfs: configuration.source, storage: storage,
             nativeDirectory: nativeDirectory, legacyMetadata: metadata, mounts: mounts)
         func close() throws {
@@ -166,6 +169,10 @@ final class RustRuntimeKernel: @unchecked Sendable {
             if writing { try files.commit() }
             return result
         }
+        // A view changes folders too (a write through a host path, a rename, a removal), whether its body threw or not.
+        if let report = configuration.mountChanges, !mounts.isEmpty, let changes = try? files.changes(), !changes.isEmpty {
+            report(mounts, changes)
+        }
         try close()
         return try result.get()
     }
@@ -174,12 +181,12 @@ final class RustRuntimeKernel: @unchecked Sendable {
         arguments: [String], environment: [String: String], mounts: [RustRuntimeSession.Mount],
         confinement: RustRuntimeSession.Confinement? = nil,
         terminal: (columns: UInt16, rows: UInt16)? = nil, renewableBudget: Bool,
+        input: Data? = nil,
         handler: @escaping RustRuntimeProcess.NativeHandler,
-        output: @escaping (Data, Data) -> Void, onExit: @escaping (Int) -> Void = { _ in }
+        output: @escaping (Data, Data) -> Void,
+        onMountChanges: @escaping ([RustRuntimeSession.MountChange]) -> Void = { _ in },
+        onExit: @escaping (Int) -> Void = { _ in }
     ) throws -> RustRuntimeProcess {
-        let observation = try configuration.mountObserver?.begin(mounts)
-        var transferred = false
-        defer { if !transferred { observation?.close() } }
         // A Code project's shell gets only the allowlisted variables, whatever was merged before (defaults, the person's,
         // Senko's managed ones): no credential of any kind (`CodeShellEnvironment.allowed`).
         let environment = confinement == nil ? environment : CodeShellEnvironment.allowed(environment)
@@ -199,31 +206,29 @@ final class RustRuntimeKernel: @unchecked Sendable {
         lock.lock(); owners[key] = owner; lock.unlock()
         let process = RustRuntimeProcess(
             runtime: session, renewableBudget: renewableBudget, governor: configuration.governor,
-            handler: { [configuration] request, job in
+            input: input,
+            handler: { request, job in
                 // Never reached with no native commands; a confined session refuses here too.
                 if confined {
                     try job.writeOutput(Data("unavailable: host tools are off in a Code project's shell.\n".utf8), descriptor: 2)
                     return UInt8(NativeTool.Exit.notAvailable)
                 }
-                // A cancelled native worker may still be finishing host I/O
-                // after the guest owner closes. Keep observing until it exits.
-                if let nativeObservation = try configuration.mountObserver?.begin(mounts) {
-                    job.retainResource(nativeObservation)
-                }
                 return try handler(request, job)
             },
-            output: output, onExit: onExit,
+            output: output,
+            onMountChanges: { [configuration] changes in
+                configuration.mountChanges?(mounts, changes)
+                onMountChanges(changes)
+            },
+            onExit: onExit,
             closeFailure: { [self] _, error in
-                observation?.close()
                 lock.lock(); owner.closeFailed = true; lock.unlock()
                 NSLog("Rust runtime save failed; session retained for retry: %@", error.localizedDescription)
             },
             onClosed: { [self] _ in
-                observation?.close()
                 lock.lock(); owner.process = nil; owners.removeValue(forKey: key); lock.unlock()
             }
         )
-        transferred = true
         lock.lock(); if owners[key] != nil { owner.process = process }; lock.unlock()
         return process
     }
