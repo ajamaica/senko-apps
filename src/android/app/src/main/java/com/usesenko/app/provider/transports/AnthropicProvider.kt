@@ -120,7 +120,7 @@ class AnthropicProvider(
         val base = basePath.trimEnd('/').removeSuffix("/v1")
         val builder = Request.Builder().url("$base/v1/messages")
             .header("anthropic-version", "2023-06-01").header("content-type", "application/json")
-            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .post(com.usesenko.app.provider.JsonBytes.of(payload).toRequestBody("application/json; charset=utf-8".toMediaType()))
         if (isOAuth) {
             builder.header("anthropic-beta", "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,prompt-caching-scope-2026-01-05,effort-2025-11-24,context-management-2025-06-27,extended-cache-ttl-2025-04-11")
                 .header("User-Agent", "claude-cli/2.1.195 (external, cli)")

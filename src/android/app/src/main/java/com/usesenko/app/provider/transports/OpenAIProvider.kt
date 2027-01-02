@@ -125,11 +125,12 @@ class OpenAIProvider private constructor(
         stream: Boolean, imageParts: List<LLMMessage.ImagePart> = emptyList(), tools: List<AgentToolDefinition> = emptyList(),
         thinkingLevel: ThinkingLevel = ThinkingLevel.OFF): JSONObject =
         encoder().responses(OpenAIRequestInput(messages, systemPrompt, maxTokens, stream, imageParts, tools, thinkingLevel))
-    internal suspend fun buildRequest(bodyStr: String): Request {
+    internal suspend fun buildRequest(bodyStr: String): Request = buildRequest(OpenAIHttpRequests.jsonBody(bodyStr))
+    private suspend fun buildRequest(body: okhttp3.RequestBody): Request {
         val credential = token()
-        return if (codex) http.codex(bodyStr, credential, "0.144.1", codexAccountId)
+        return if (codex) http.codex(body, credential, "0.144.1", codexAccountId)
         else http.post(routes.modeled(if (responses) "/responses" else "/chat/completions", model.id, absoluteEndpointOverride),
-            OpenAIHttpRequests.jsonBody(bodyStr), credential, chatExtraHeaders, true)
+            body, credential, chatExtraHeaders, true)
     }
 
     private suspend fun handleCodexImageStream(reader: java.io.BufferedReader, emit: (LLMStreamChunk) -> Unit) {
@@ -185,11 +186,11 @@ class OpenAIProvider private constructor(
         val body = if (codexImage) buildCodexImageBody(messages)
             else if (responses) buildResponsesAPIBody(messages, systemPrompt, maxTokens, true, imageParts, tools, thinkingLevel)
             else buildRequestBody(messages, systemPrompt, maxTokens, true, temperature, imageParts, tools, thinkingLevel)
-        val serialized = body.toString()
+        val serialized = OpenAIHttpRequests.jsonBody(body)
         if (managedAccount && com.usesenko.app.BuildConfig.DEBUG) AppLogger.info("SenkoManaged",
-            "request bytes=${serialized.toByteArray(Charsets.UTF_8).size} fields=${body.keys().asSequence().toList()} max_completion_tokens=${body.optInt("max_completion_tokens")} max_tokens=${body.optInt("max_tokens")}")
+            "request bytes=${serialized.contentLength()} fields=${body.keys().asSequence().toList()} max_completion_tokens=${body.optInt("max_completion_tokens")} max_tokens=${body.optInt("max_tokens")}")
         val request = buildRequest(serialized)
-        info("[T321] → REQ url=${com.usesenko.app.util.SecretRedaction.address(request.url.toString())} model=${model.id} stream=true headerKeys=${request.headers.names()} authPresent=${request.header("Authorization") != null || request.header("api-key") != null} messages=${(body.optJSONArray("messages") ?: body.optJSONArray("input"))?.length() ?: 0} tools=${body.optJSONArray("tools")?.length() ?: 0} temp=${body.opt("temperature")} maxTokens=${body.optInt("max_completion_tokens", body.optInt("max_tokens", -1))} hasSystem=${systemPrompt != null} useResponsesAPI=$responses bodyLen=${serialized.length}")
+        info("[T321] → REQ url=${com.usesenko.app.util.SecretRedaction.address(request.url.toString())} model=${model.id} stream=true headerKeys=${request.headers.names()} authPresent=${request.header("Authorization") != null || request.header("api-key") != null} messages=${(body.optJSONArray("messages") ?: body.optJSONArray("input"))?.length() ?: 0} tools=${body.optJSONArray("tools")?.length() ?: 0} temp=${body.opt("temperature")} maxTokens=${body.optInt("max_completion_tokens", body.optInt("max_tokens", -1))} hasSystem=${systemPrompt != null} useResponsesAPI=$responses bodyLen=${serialized.contentLength()}")
         val response = com.usesenko.app.network.CredentialRedirects.mapped { session.execute(client, request) }
         info("[T321] ← RSP status=${response.code} content-type=${response.header("content-type").orEmpty()} x-request-id=${response.header("x-request-id").orEmpty()} headerKeys=${response.headers.names()} openAiHeaders=${response.headers.names().filter { it.startsWith("openai", true) }}")
         if (!response.isSuccessful) {
