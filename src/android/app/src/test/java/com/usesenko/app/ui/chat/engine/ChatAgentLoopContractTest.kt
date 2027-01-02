@@ -609,10 +609,11 @@ class ChatAgentLoopContractTest {
 
     // ── A: run setup and wrap-up ────────────────────────────────────────
 
-    private fun journalRecords(): List<JSONObject> =
-        journalDir().listFiles().orEmpty().filter { it.name.startsWith("run-") }.map { JSONObject(it.readText()) }
-
-    private fun sessionRecord(): JSONObject = JSONObject(File(journalDir(), "session-${sha256(SID)}.json").readText())
+    /** The chat's run record as it stands: its first line and the steps a run in progress has added since. */
+    private fun sessionRecord(): JSONObject {
+        val record = com.usesenko.app.agent.AgentRunJournal.read(File(journalDir(), "session-${sha256(SID)}.json"))!!
+        return JSONObject(kotlinx.serialization.json.Json.encodeToString(com.usesenko.app.agent.AgentRunJournal.Record.serializer(), record))
+    }
 
     private fun receiptCount(): Int = sessionRecord().optJSONObject("receipts")?.length() ?: 0
 
@@ -623,14 +624,15 @@ class ChatAgentLoopContractTest {
         return now
     }
 
-    @Test fun `A1 each run writes its own record and finishes it completed with the reply text`() {
+    @Test fun `A1 each run writes the chat's record and finishes it completed with the reply text`() {
         val vm = vm()
         assertNull(run(vm, vm.currentProvider as FakeProvider))
         val record = sessionRecord()
         assertEquals("completed", record.getString("state"))
         assertEquals("Done.", record.getString("partialResponse"))
         assertEquals(SID, record.getString("sessionId"))
-        assertEquals(listOf(record.getString("id")), journalRecords().map { it.getString("id") })
+        // The chat's one record is all the run leaves in the folder.
+        assertEquals(listOf("session-${sha256(SID)}.json"), journalDir().list().orEmpty().toList())
         assertNull(vm.activeRunJournal)
     }
 

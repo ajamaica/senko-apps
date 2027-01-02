@@ -114,7 +114,7 @@ private suspend fun ChatViewModel.executeRecorded(run: AgentRunState, call: Comp
     }
     currentCoroutineContext().ensureActive()
     if (receipt == null) journal.completeTool(call.id, result.output, result.success)
-    SessionActivityTracker.updateRunProgress(activeSessionId, journal.record.id, journal.completedSteps)
+    SessionActivityTracker.updateRunProgress(activeSessionId, journal.id, journal.completedSteps)
     return result
 }
 
