@@ -97,6 +97,29 @@ final class ContextBudgetTypesTests: XCTestCase {
         XCTAssertEqual(ContextTokenEstimate.measured(estimate: 500, reading: Reading(reported: 900, estimated: 0)), 500)
     }
 
+    /// The estimate a request is checked against adds up what each message keeps for itself, and has to say what
+    /// the full walk says, also after a message changes.
+    func testTheKeptShareOfEachMessageAddsUpToTheFullEstimate() {
+        let count: (Data) -> Int = { BPETokenizer.shared.countImageTokens($0) }
+        var history = [
+            AgentMessage(role: .user, parts: [.text("日本語のテキスト and some English 👩‍👩‍👧"), .imageData(data: Data([1, 2, 3]), mimeType: "image/png")]),
+            AgentMessage(role: .assistant, parts: [.text("ok"), .toolUse(id: "c1", name: "shell_execute", input: ["command": "ls -la", "n": 3])],
+                         reasoningContent: String(repeating: "think it over ", count: 40)),
+            AgentMessage(role: .user, parts: [.toolResult(id: "c1", name: "shell_execute", content: String(repeating: "line\n", count: 500),
+                                                          isError: false, imageData: Data([9]))]),
+        ]
+        XCTAssertEqual(ContextTokenEstimate.tokens(of: history), ContextTokenEstimate.of(history, imageTokens: count).tokens)
+        // A copy shares what was worked out; a change to either is counted again, for that one alone.
+        var copy = history
+        copy[2].parts[0] = .toolResult(id: "c1", name: "shell_execute", content: "moved to a file", isError: false)
+        copy[1].reasoningContent = nil
+        XCTAssertEqual(ContextTokenEstimate.tokens(of: copy), ContextTokenEstimate.of(copy, imageTokens: count).tokens)
+        XCTAssertEqual(ContextTokenEstimate.tokens(of: history), ContextTokenEstimate.of(history, imageTokens: count).tokens)
+        history[0].parts.append(.text("more"))
+        XCTAssertEqual(ContextTokenEstimate.tokens(of: history), ContextTokenEstimate.of(history, imageTokens: count).tokens)
+        XCTAssertLessThan(ContextTokenEstimate.tokens(of: copy), ContextTokenEstimate.tokens(of: history))
+    }
+
     /// Reasoning a provider wants back rides in every later request. The
     /// Senko model's is an opaque blob far larger than the visible turn, and
     /// leaving it out of the count let a chat reach the gateway's limit with

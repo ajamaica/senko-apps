@@ -24,11 +24,28 @@ struct AgentMessage: Sendable {
         case assistant
     }
     let role: Role
-    var parts: [AgentContentPart]
+    var parts: [AgentContentPart] { didSet { measure = Measure() } }
     var isInterrupted: Bool
-    var reasoningContent: String?
+    var reasoningContent: String? { didSet { measure = Measure() } }
     var reasoningEcho: ReasoningEcho?
     var dbMessageId: String?
+    /// What the message adds to a context estimate (`ContextTokenEstimate.size`), worked out the first time it is
+    /// asked for. A copy of the message shares it; a change to the parts or the reasoning starts a new one.
+    private(set) var measure = Measure()
+
+    /// One value, set once, that copies of a message share.
+    final class Measure: @unchecked Sendable {
+        private let lock = NSLock()
+        private var size: ContextTokenEstimate.Size?
+
+        func size(_ work: () -> ContextTokenEstimate.Size) -> ContextTokenEstimate.Size {
+            lock.lock(); defer { lock.unlock() }
+            if let size { return size }
+            let worked = work()
+            size = worked
+            return worked
+        }
+    }
 
     init(role: Role, parts: [AgentContentPart], isInterrupted: Bool = false,
          reasoningContent: String? = nil, reasoningEcho: ReasoningEcho? = nil, dbMessageId: String? = nil) {
