@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usesenko.app.R
+import com.usesenko.app.sandbox.TerminalOutput
 import com.usesenko.app.sandbox.TerminalSession
 import com.usesenko.app.terminal.RecordWebOpen
 import com.usesenko.app.terminal.SenkoOpenUrlBroker
@@ -101,9 +102,7 @@ fun TerminalScreen(
     directory: String? = null,
 ) {
     val terminal = remember(session) { TerminalEmulator() }
-    val applicationKeys by remember(terminal) {
-        derivedStateOf { terminal.version.value; terminal.applicationCursorKeys }
-    }
+    val applicationKeys by remember(terminal) { derivedStateOf { terminal.applicationCursorKeys } }
     TerminalSystemBarAppearance()
     val input = rememberTerminalInputController()
     val configuration = LocalConfiguration.current
@@ -133,10 +132,13 @@ fun TerminalScreen(
     DisposableEffect(session) {
         SenkoOpenUrlBroker.setTerminalVisible(true)
         terminal.onResponse = session::sendRawBytes
+        // The shell's output is parsed on the thread that reads it; this thread only draws the result.
+        session.output = TerminalOutput(terminal::feed)
         if (!session.isRunning) session.start(sessionId, directory = directory)
         onDispose {
             input.clearFocus()
             session.stop()
+            session.output = null
             SenkoOpenUrlBroker.setTerminalVisible(false)
         }
     }
@@ -150,7 +152,6 @@ fun TerminalScreen(
             SenkoOpenUrlBroker.consume()
         }
     }
-    LaunchedEffect(session) { session.outputBytes.collect { terminal.feed(it) } }
     LaunchedEffect(terminal, cleared) { if (cleared > 0) terminal.feed("\u001bc".toByteArray()) }
     LaunchedEffect(session, state, initCommand) {
         if (state == TerminalSession.State.RUNNING && initCommand != null && !commandSent) {

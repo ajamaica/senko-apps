@@ -1,285 +1,132 @@
 package com.usesenko.app.ui.terminal.emulator
 
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import com.usesenko.app.terminal.SenkoOpenUrlBroker
 
-/** Public terminal session state, with byte decoding separated from cell storage. */
+/**
+ * One terminal: a program's output goes in, and the screen it makes is read back a frame at a time. The state machine is
+ * the shared core's ([TerminalNative]); this is its owner in the app.
+ *
+ * [feed] may run on the thread that reads the program while the screen is read and resized on the main thread: the core
+ * takes its own lock for each call. Replies to device queries go to [onResponse] and a change is told to [onChange], both
+ * on the thread that fed.
+ */
 class TerminalEmulator(cols: Int = 80, rows: Int = 24) {
-    private val parser = AnsiParser()
-    private val revision = mutableStateOf(0L)
-    val version: State<Long> = revision
-    val primaryBuffer = TerminalBuffer(cols, rows)
-    val alternateBuffer = TerminalBuffer(cols, rows, 0).apply { scrollbackEnabled = false }
-    var isAlternateActive = false
+    private val core = TerminalCore(cols.coerceIn(1, MAX_COLUMNS), rows.coerceIn(1, MAX_ROWS), SCROLLBACK)
+    @Volatile var cols = cols.coerceIn(1, MAX_COLUMNS)
         private set
-    val activeBuffer: TerminalBuffer get() = if (isAlternateActive) alternateBuffer else primaryBuffer
-    var applicationCursorKeys = false
+    @Volatile var rows = rows.coerceIn(1, MAX_ROWS)
         private set
-    var autoWrap = true
-        private set
-    var cursorVisible = true
-        private set
-    var bracketedPaste = false
-        private set
-    var applicationKeypad = false
-        private set
-    var originMode = false
-        private set
-    var cursorShape = CursorShape.BLOCK
-        private set
-    var title = ""
-        private set
-    var onResponse: ((ByteArray) -> Unit)? = null
+    /** `StState.flags` after the last feed. */
+    @Volatile private var flags = TerminalNative.AUTO_WRAP or TerminalNative.CURSOR_VISIBLE
+    /** The modes a screen is composed from, as state: a composable that reads one is told when it changes. */
+    private val modes = mutableIntStateOf(0)
+    val isAlternateActive: Boolean get() = flags and TerminalNative.ALTERNATE_ACTIVE != 0
+    val applicationCursorKeys: Boolean get() = modes.intValue and TerminalNative.APPLICATION_CURSOR_KEYS != 0
+    val bracketedPaste: Boolean get() = modes.intValue and TerminalNative.BRACKETED_PASTE != 0
+    val autoWrap: Boolean get() = flags and TerminalNative.AUTO_WRAP != 0
+    val cursorVisible: Boolean get() = flags and TerminalNative.CURSOR_VISIBLE != 0
+    val applicationKeypad: Boolean get() = flags and TerminalNative.APPLICATION_KEYPAD != 0
+    val originMode: Boolean get() = flags and TerminalNative.ORIGIN_MODE != 0
+    @Volatile var onResponse: ((ByteArray) -> Unit)? = null
+    /** Called after every change to what a frame would hold: output, a resize, a scroll. */
+    @Volatile var onChange: (() -> Unit)? = null
     /**
      * True: the output's host markers (`OSC 1337 ; SenkoOpenURL=…`) are drawn as nothing and offered to no one. A Code
      * project's run sets it (its output is untrusted bytes: no marker acts). False by default: every other terminal as before.
      */
-    var ignoresHostMarkers = false
+    @Volatile var ignoresHostMarkers = false
+    private val state = LongArray(TerminalNative.STATE_FIELDS)
     private var lookback = 0
+    /** The core's `view_epoch` at the last frame: it moves when the terminal is reset or the alternate screen is entered. */
+    private var viewEpoch = 0L
+    /** How many lines above the newest one the frame ends, at most the lines that have scrolled off. Main thread. */
     var scrollOffset: Int
         get() = lookback
         set(value) {
-            val bounded = value.coerceIn(0, activeBuffer.scrollback.size)
-            if (bounded != lookback) { lookback = bounded; changed() }
+            core.state(state)
+            val bounded = value.coerceIn(0, state[TerminalNative.SCROLLBACK].toInt())
+            if (bounded != lookback) { lookback = bounded; onChange?.invoke() }
         }
-    val cols: Int get() = activeBuffer.cols
-    val rows: Int get() = activeBuffer.rows
-    private var pen = CursorStyle()
-    private val selection = mutableStateOf<IntArray?>(null)
-    val selectionRect: State<IntArray?> = selection
 
-    private fun changed() { revision.value = revision.value + 1 }
     fun feed(bytes: ByteArray, len: Int = bytes.size) {
-        parser.feed(bytes, len, ::dispatch)
-        changed()
-    }
-    fun visibleLines(): List<Array<TerminalCell>> {
-        val page = activeBuffer
-        if (isAlternateActive || lookback == 0) return page.grid.toList()
-        val historySize = page.scrollback.size
-        val end = (historySize + page.grid.size - lookback).coerceAtLeast(0)
-        val first = (end - rows).coerceAtLeast(0)
-        return List(end - first) { offset ->
-            val index = first + offset
-            val line = if (index < historySize) page.scrollback[index] else page.grid[index - historySize]
-            if (line.size == cols) line else Array(cols) { col -> line.getOrNull(col) ?: TerminalCell.BLANK }
+        val now = core.feed(bytes, len)
+        flags = now
+        if (now and TerminalNative.HAS_RESPONSES != 0) {
+            while (true) { val reply = core.takeResponse() ?: break; onResponse?.invoke(reply) }
         }
+        if (now and TerminalNative.HAS_NOTES != 0) {
+            while (true) { val note = core.takeNote() ?: break; hostMarker(note) }
+        }
+        val composed = now and (TerminalNative.APPLICATION_CURSOR_KEYS or TerminalNative.BRACKETED_PASTE)
+        if (composed != modes.intValue) modes.intValue = composed
+        onChange?.invoke()
     }
+
+    /** The payload of an `OSC 1337` the program printed: `SenkoOpenURL=<address>` is offered to the app. */
+    private fun hostMarker(payload: String) {
+        if (ignoresHostMarkers || !payload.startsWith(OPEN_URL)) return
+        val offered = payload.substring(OPEN_URL.length)
+        if (offered.isNotEmpty()) SenkoOpenUrlBroker.offer(offered)
+    }
+
     fun resize(newCols: Int, newRows: Int) {
-        if (newCols == cols && newRows == rows) return
-        primaryBuffer.resize(newCols, newRows)
-        alternateBuffer.resize(newCols, newRows)
-        changed()
+        val columns = newCols.coerceIn(1, MAX_COLUMNS)
+        val lines = newRows.coerceIn(1, MAX_ROWS)
+        if (columns == cols && lines == rows) return
+        core.resize(columns, lines)
+        cols = columns
+        rows = lines
+        onChange?.invoke()
     }
-    fun cursorPos(): Pair<Int, Int> = activeBuffer.cursorCol to activeBuffer.cursorRow
-    fun setSelectionRect(col1: Int, row1: Int, col2: Int, row2: Int) {
-        selection.value = intArrayOf(col1, row1, col2, row2)
-        changed()
+
+    /** Fills [frame] with the lines on show now ([scrollOffset] lines back) and the cursor among them. Main thread. */
+    fun read(frame: TerminalFrame) {
+        while (true) {
+            frame.reserve(cols, rows)
+            core.readTail(lookback, frame.rows, frame.cols, frame.cells, frame.state)
+            val epoch = frame.state[TerminalNative.VIEW_EPOCH]
+            if (epoch != viewEpoch) {
+                viewEpoch = epoch
+                if (lookback != 0) { lookback = 0; continue }
+            }
+            // A resize on another thread between the two lines above: the frame is read again at the new size.
+            if (frame.state[TerminalNative.COLS].toInt() == frame.cols && frame.state[TerminalNative.ROWS].toInt() == frame.rows) break
+            cols = frame.state[TerminalNative.COLS].toInt()
+            rows = frame.state[TerminalNative.ROWS].toInt()
+        }
+        // The program can clear what has scrolled off: the frame is then no further back than what is left.
+        lookback = lookback.coerceAtMost(frame.state[TerminalNative.SCROLLBACK].toInt())
+        frame.cursorRow = frame.state[TerminalNative.CURSOR_ROW].toInt() + lookback
     }
-    fun clearSelectionRect() {
-        if (selection.value != null) { selection.value = null; changed() }
-    }
+
+    /** The text between two cells of the lines on show, in reading order, lines joined by a line feed. */
     fun getSelectedText(col1: Int, row1: Int, col2: Int, row2: Int): String {
-        val lines = visibleLines()
-        if (lines.isEmpty()) return ""
-        val startRow = minOf(row1, row2).coerceIn(0, lines.lastIndex)
-        val endRow = maxOf(row1, row2).coerceIn(0, lines.lastIndex)
+        val frame = TerminalFrame().also(::read)
+        if (frame.rows == 0 || frame.cols == 0) return ""
+        val startRow = minOf(row1, row2).coerceIn(0, frame.rows - 1)
+        val endRow = maxOf(row1, row2).coerceIn(0, frame.rows - 1)
         val forward = row1 < row2 || (row1 == row2 && col1 <= col2)
         val firstCol = if (forward) col1 else col2
         val lastCol = if (forward) col2 else col1
         return (startRow..endRow).joinToString("\n") { row ->
-            val line = lines[row]
             val start = (if (row == startRow) firstCol else 0).coerceAtLeast(0)
-            val end = (if (row == endRow) lastCol else line.lastIndex).coerceAtMost(line.lastIndex)
+            val end = (if (row == endRow) lastCol else frame.cols - 1).coerceAtMost(frame.cols - 1)
             buildString {
-                for (col in start..end) if (line[col].char != 0) appendCodePoint(line[col].char)
+                for (col in start..end) {
+                    val cell = frame.cells[frame.index(row, col)]
+                    if (cell and TerminalNative.TRAILER == 0) appendCodePoint((cell and TerminalNative.SCALAR).takeIf { it != 0 } ?: ' '.code)
+                }
             }.trimEnd(' ')
         }
     }
 
-    private fun dispatch(action: ParsedAction) {
-        val page = activeBuffer
-        when (action) {
-            is ParsedAction.Printable -> page.writeChar(action.codePoint, pen, autoWrap)
-            is ParsedAction.ControlChar -> when (action.byte) {
-                8 -> page.moveCursorBackward(1)
-                9 -> page.tabForward()
-                10, 11, 12 -> page.lineFeed()
-                13 -> page.carriageReturn()
-            }
-            is ParsedAction.EscDispatch -> when (action.char) {
-                '7' -> page.saveCursor(pen)
-                '8' -> pen = page.restoreCursor()
-                'D' -> page.lineFeed()
-                'E' -> { page.carriageReturn(); page.lineFeed() }
-                'M' -> page.reverseIndex()
-                '=' -> applicationKeypad = true
-                '>' -> applicationKeypad = false
-                'c' -> resetTerminal()
-            }
-            is ParsedAction.CsiDispatch -> command(action)
-            is ParsedAction.OscDispatch -> when (action.command) {
-                0, 2 -> title = action.payload
-                1337 -> if (!ignoresHostMarkers) {
-                    val prefix = "SenkoOpenURL="
-                    if (action.payload.startsWith(prefix)) {
-                        val offered = action.payload.removePrefix(prefix)
-                        if (offered.isNotEmpty()) com.usesenko.app.terminal.SenkoOpenUrlBroker.offer(offered)
-                    }
-                }
-            }
-        }
-    }
-
-    private fun respond(text: String) { onResponse?.invoke(text.toByteArray()) }
-    private fun command(action: ParsedAction.CsiDispatch) {
-        val params = action.params
-        val page = activeBuffer
-        val final = action.finalByte
-        if (action.intermediate == '?') {
-            params.forEach { mode(it, final == 'h') }
-            return
-        }
-        if (action.intermediate == '>') {
-            if (final == 'c') respond("\u001b[>0;0;0c")
-            return
-        }
-        if (action.intermediate == ' ') {
-            if (final == 'q') cursorShape = when (params.firstOrNull() ?: 0) {
-                0, 1, 2 -> CursorShape.BLOCK
-                3, 4 -> CursorShape.UNDERLINE
-                5, 6 -> CursorShape.BAR
-                else -> cursorShape
-            }
-            return
-        }
-        fun value(index: Int = 0): Int = (params.getOrNull(index) ?: 1).coerceAtLeast(1)
-        val count = value()
-        when (final) {
-            'A' -> page.moveCursorUp(count)
-            'B' -> page.moveCursorDown(count)
-            'C' -> page.moveCursorForward(count)
-            'D' -> page.moveCursorBackward(count)
-            'E' -> { page.moveCursorDown(count); page.carriageReturn() }
-            'F' -> { page.moveCursorUp(count); page.carriageReturn() }
-            'G' -> page.moveCursorToColumn(count - 1)
-            'd' -> page.moveCursorTo(page.cursorCol, count - 1)
-            'H', 'f' -> page.moveCursorTo(value(1) - 1, value() - 1 + if (originMode) page.scrollTop else 0)
-            'I' -> repeat(count.coerceAtLeast(0)) { page.tabForward() }
-            'J' -> page.eraseInDisplay(params.firstOrNull() ?: 0)
-            'K' -> page.eraseInLine(params.firstOrNull() ?: 0)
-            'X' -> page.eraseCharacters(count)
-            '@' -> page.insertCharacters(count)
-            'P' -> page.deleteCharacters(count)
-            'L' -> page.insertLines(count)
-            'M' -> page.deleteLines(count)
-            'S' -> page.scrollUp(count)
-            'T' -> page.scrollDown(count)
-            's' -> page.saveCursor(pen)
-            'u' -> pen = page.restoreCursor()
-            'r' -> {
-                page.setScrollRegion(params.getOrNull(0) ?: 1, params.getOrNull(1) ?: rows)
-                page.moveCursorTo(0, if (originMode) page.scrollTop else 0)
-            }
-            'm' -> rendition(params)
-            'n' -> when (params.firstOrNull()) {
-                5 -> respond("\u001b[0n")
-                6 -> respond("\u001b[${page.cursorRow + 1};${page.cursorCol + 1}R")
-            }
-            'c' -> if ((params.firstOrNull() ?: 0) == 0) respond("\u001b[?62;22c")
-        }
-    }
-
-    private fun mode(number: Int, enabled: Boolean) {
-        when (number) {
-            1 -> applicationCursorKeys = enabled
-            6 -> { originMode = enabled; activeBuffer.moveCursorTo(0, if (enabled) activeBuffer.scrollTop else 0) }
-            7 -> autoWrap = enabled
-            25 -> cursorVisible = enabled
-            2004 -> bracketedPaste = enabled
-            47, 1047 -> alternate(enabled)
-            1048 -> if (enabled) activeBuffer.saveCursor(pen) else pen = activeBuffer.restoreCursor()
-            1049 -> if (enabled) {
-                primaryBuffer.saveCursor(pen)
-                alternate(enabled)
-                alternateBuffer.eraseInDisplay(2)
-            } else {
-                alternate(false)
-                pen = primaryBuffer.restoreCursor()
-            }
-        }
-    }
-    private fun alternate(enabled: Boolean) {
-        if (enabled != isAlternateActive) {
-            isAlternateActive = enabled
-            if (enabled) {
-                alternateBuffer.setScrollRegion(1, alternateBuffer.rows)
-                alternateBuffer.moveCursorTo(0, 0)
-            }
-        }
-    }
-    private fun resetTerminal() {
-        isAlternateActive = false
-        for (buffer in listOf(primaryBuffer, alternateBuffer)) {
-            buffer.eraseInDisplay(3)
-            buffer.setScrollRegion(1, buffer.rows)
-            buffer.moveCursorTo(0, 0)
-        }
-        pen = CursorStyle()
-        applicationCursorKeys = false
-        autoWrap = true
-        cursorVisible = true
-        bracketedPaste = false
-        applicationKeypad = false
-        originMode = false
-        cursorShape = CursorShape.BLOCK
-        lookback = 0
-        parser.reset()
-    }
-
-    private fun rendition(values: IntArray) {
-        if (values.isEmpty()) { pen = CursorStyle(); return }
-        var index = 0
-        while (index < values.size) {
-            val code = values[index++]
-            when (code) {
-                0 -> pen = CursorStyle()
-                1 -> pen.attributes = pen.attributes.with(TextAttributes.BOLD)
-                2 -> pen.attributes = pen.attributes.with(TextAttributes.DIM)
-                3 -> pen.attributes = pen.attributes.with(TextAttributes.ITALIC)
-                4, 21 -> pen.attributes = pen.attributes.with(TextAttributes.UNDERLINE)
-                5 -> pen.attributes = pen.attributes.with(TextAttributes.BLINK)
-                7 -> pen.attributes = pen.attributes.with(TextAttributes.INVERSE)
-                8 -> pen.attributes = pen.attributes.with(TextAttributes.HIDDEN)
-                9 -> pen.attributes = pen.attributes.with(TextAttributes.STRIKETHROUGH)
-                22 -> pen.attributes = pen.attributes.without(TextAttributes.BOLD or TextAttributes.DIM)
-                23 -> pen.attributes = pen.attributes.without(TextAttributes.ITALIC)
-                24 -> pen.attributes = pen.attributes.without(TextAttributes.UNDERLINE)
-                25 -> pen.attributes = pen.attributes.without(TextAttributes.BLINK)
-                27 -> pen.attributes = pen.attributes.without(TextAttributes.INVERSE)
-                28 -> pen.attributes = pen.attributes.without(TextAttributes.HIDDEN)
-                29 -> pen.attributes = pen.attributes.without(TextAttributes.STRIKETHROUGH)
-                in 30..37 -> pen.foreground = TerminalColor.Indexed(code - 30)
-                in 40..47 -> pen.background = TerminalColor.Indexed(code - 40)
-                in 90..97 -> pen.foreground = TerminalColor.Indexed(code - 90 + 8)
-                in 100..107 -> pen.background = TerminalColor.Indexed(code - 100 + 8)
-                39 -> pen.foreground = TerminalColor.Default
-                49 -> pen.background = TerminalColor.Default
-                38, 48 -> {
-                    var color: TerminalColor? = null
-                    when (values.getOrNull(index)) {
-                        5 -> { index++; if (index < values.size) color = TerminalColor.Indexed(values[index++].coerceIn(0, 255)) }
-                        2 -> {
-                            index++
-                            if (index + 2 < values.size) {
-                                color = TerminalColor.Rgb(values[index].coerceIn(0, 255), values[index + 1].coerceIn(0, 255), values[index + 2].coerceIn(0, 255))
-                                index += 3
-                            }
-                        }
-                    }
-                    if (color != null) { if (code == 38) pen.foreground = color else pen.background = color }
-                }
-            }
-        }
+    private companion object {
+        /** Lines kept after they scroll off the primary screen. */
+        const val SCROLLBACK = 2000
+        /** A layout value past these is not a screen: the grid is never made wider or taller. */
+        const val MAX_COLUMNS = 1024
+        const val MAX_ROWS = 512
+        const val OPEN_URL = "SenkoOpenURL="
     }
 }

@@ -15,14 +15,22 @@ object TerminalStartFolder {
     fun take(): String? = pending.also { pending = null }
 }
 
+/** Where a terminal's output goes: the first [count] bytes of [bytes], which are the caller's again once this returns. */
+fun interface TerminalOutput {
+    fun write(bytes: ByteArray, count: Int)
+}
+
 /** A restartable terminal. A generation owns all of its asynchronous I/O. */
 class TerminalSession(private val context: Context) {
     enum class State { IDLE, BOOTING, RUNNING, STOPPED }
     private val status = MutableStateFlow(State.IDLE)
-    private val bytes = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64)
     private val clears = MutableStateFlow(0)
     val state: StateFlow<State> = status.asStateFlow()
-    val outputBytes: SharedFlow<ByteArray> = bytes.asSharedFlow()
+    /**
+     * Takes the program's output, on the thread that reads it: the terminal's screen is written there, and the program
+     * waits while it is. Output with no one to take it is dropped.
+     */
+    @Volatile var output: TerminalOutput? = null
     val clearVersion: StateFlow<Int> = clears.asStateFlow()
     val isRunning: Boolean get() = status.value == State.RUNNING
     private val lifecycle = Any()
@@ -98,18 +106,18 @@ class TerminalSession(private val context: Context) {
                         catch (_: java.io.IOException) { /* The reader reports process termination. */ }
                     }
                     process.inputStream.use { input ->
-                        val buffer = ByteArray(4096)
+                        val buffer = ByteArray(OUTPUT_CHUNK)
                         while (true) {
                             val count = input.read(buffer)
                             if (count < 0) break
-                            bytes.emit(buffer.copyOf(count))
+                            output?.write(buffer, count)
                         }
                     }
                     val exit = process.waitFor()
-                    if (synchronized(lifecycle) { owner === fresh }) bytes.emit("\r\n[Process exited: $exit]\r\n".toByteArray())
+                    if (synchronized(lifecycle) { owner === fresh }) say("\r\n[Process exited: $exit]\r\n")
                 } catch (cancelled: CancellationException) { throw cancelled
                 } catch (failure: Exception) {
-                    if (synchronized(lifecycle) { owner === fresh }) bytes.emit("Error: ${failure.message}\r\n".toByteArray())
+                    if (synchronized(lifecycle) { owner === fresh }) say("Error: ${failure.message}\r\n")
                 } finally {
                     synchronized(lifecycle) {
                         if (owner === fresh) {
@@ -123,6 +131,12 @@ class TerminalSession(private val context: Context) {
                 }
             }
         }
+    }
+
+    /** A line of the session's own on the terminal. */
+    private fun say(text: String) {
+        val bytes = text.toByteArray()
+        output?.write(bytes, bytes.size)
     }
 
     fun sendRawBytes(bytes: ByteArray) {
@@ -156,6 +170,8 @@ class TerminalSession(private val context: Context) {
     companion object {
         const val DEFAULT_COLS = 80
         const val DEFAULT_ROWS = 24
+        /** What one read of the program's output holds: it is parsed while it is still in the processor's cache. */
+        private const val OUTPUT_CHUNK = 1 shl 16
         private val terminals = CopyOnWriteArrayList<WeakReference<TerminalSession>>()
         private fun each(body: (TerminalSession) -> Unit) {
             terminals.forEach { reference -> reference.get()?.let(body) ?: terminals.remove(reference) }

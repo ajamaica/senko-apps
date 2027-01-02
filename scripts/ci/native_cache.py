@@ -194,7 +194,7 @@ def core_key(
         facts.append(f"cppflags={DEFAULT_ANDROID_CPPFLAGS if cppflags is None else cppflags}")
         scripts = common_scripts + ["deps/build_senko_core_android.sh"]
     elif platform == "host-skill":
-        facts.append("features=skill-archive,model-options")
+        facts.append("features=skill-archive,model-options,terminal")
         scripts = common_scripts + ["deps/build_skill_archive_host.sh"]
     else:
         raise ValueError(f"Unsupported platform: {platform}")

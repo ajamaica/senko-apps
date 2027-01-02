@@ -184,7 +184,7 @@ fun CodeRunTerminalView(run: CodeRunController, modifier: Modifier = Modifier) {
     val emulator = run.emulator
     val input = rememberTerminalInputController()
     val accepts = run.acceptsInput
-    val applicationKeys by remember(emulator) { derivedStateOf { emulator.version.value; emulator.applicationCursorKeys } }
+    val applicationKeys by remember(emulator) { derivedStateOf { emulator.applicationCursorKeys } }
     LaunchedEffect(accepts) { if (!accepts) input.clearFocus() }
     // A hairline edge: in dark mode the terminal's black would otherwise run into the page.
     Box(modifier.clip(RoundedCornerShape(SenkoRadius.md)).background(TerminalPalette.defaultBackground)
