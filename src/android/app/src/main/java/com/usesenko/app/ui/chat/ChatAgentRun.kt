@@ -71,7 +71,7 @@ private fun ChatViewModel.openRunJournal(resumeRun: Boolean): AgentRunJournal {
     val sid = activeSessionId
     val journal = AgentRunJournal(File(context.filesDir, "senko-sessions/$sid/agent-runs"), sid, resumeRun)
     activeRunJournal = journal
-    SessionActivityTracker.updateRunProgress(sid, journal.record.id, journal.completedSteps)
+    SessionActivityTracker.updateRunProgress(sid, journal.id, journal.completedSteps)
     return journal
 }
 

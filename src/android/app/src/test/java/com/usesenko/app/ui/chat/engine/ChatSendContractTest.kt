@@ -1277,8 +1277,8 @@ class ChatSendContractTest {
             assertEquals(false, SessionActivityTracker.isActive(SID))
             assertEquals(ToolOutcome.Cancelled, SessionActivityTracker.lastToolOutcome.value)
             assertEquals("Partial", SessionActivityTracker.lastReplyExcerpt.value)
-            val runs = File(ctx.filesDir, "senko-sessions/$SID/agent-runs").listFiles { f -> f.name.startsWith("run-") }.orEmpty()
-            val record = JSONObject(runs.single().readText())
+            // The chat's one record, already written as a finished one.
+            val record = JSONObject(File(ctx.filesDir, "senko-sessions/$SID/agent-runs").listFiles().orEmpty().single().readText())
             assertEquals("cancelled" to "Partial", record.getString("state") to record.getString("partialResponse"))
             assertEquals(false, checkNotNull(vm.streamJob).isCompleted)
         } finally {

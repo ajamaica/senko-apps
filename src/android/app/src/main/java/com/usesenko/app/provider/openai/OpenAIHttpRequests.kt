@@ -38,10 +38,12 @@ internal class OpenAIHttpRequests(
         return builder.build()
     }
 
-    fun codex(body: String, token: String, version: String, account: String?): Request =
+    fun codex(body: String, token: String, version: String, account: String?): Request = codex(jsonBody(body), token, version, account)
+
+    fun codex(body: RequestBody, token: String, version: String, account: String?): Request =
         Request.Builder()
             .url("https://chatgpt.com/backend-api/codex/responses")
-            .post(jsonBody(body))
+            .post(body)
             .apply {
                 // Codex uses its client identity and intentionally ignores generic header overrides.
                 mapOf(
@@ -61,5 +63,8 @@ internal class OpenAIHttpRequests(
 
         // The byte-array overload preserves a bare media type and an exact UTF-8 length.
         fun jsonBody(serialized: String): RequestBody = serialized.toByteArray(Charsets.UTF_8).toRequestBody(jsonType)
+
+        /** [body] written straight to the bytes the request sends (JsonBytes). */
+        fun jsonBody(body: org.json.JSONObject): RequestBody = com.usesenko.app.provider.JsonBytes.of(body).toRequestBody(jsonType)
     }
 }

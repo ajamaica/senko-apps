@@ -60,5 +60,46 @@ class AgentRunJournalTest {
         assertEquals(0, run.completedSteps)
         assertThrows(IllegalStateException::class.java) { run.beginTool("next", "shell_execute", "{}") }
     }
-
+    @Test fun aRunInProgressAddsOneLineForEachStepAndEndsAsOneRecord() = fixture { dir ->
+        val run = AgentRunJournal(dir, "chat-a", false)
+        val file = dir.listFiles()!!.single()
+        assertEquals(1, file.readLines().size)
+        run.checkpoint("One")
+        run.beginTool("t", "shell_execute", """{"command":"ls"}""")
+        run.completeTool("t", "a.txt", true)
+        run.checkpoint("One two")
+        run.checkpoint("One two")
+        assertEquals(5, file.readLines().size)
+        val during = AgentRunJournal.read(file)!!
+        assertEquals(run.record, during)
+        assertEquals("One two", during.partialResponse)
+        assertEquals("a.txt", during.receipts.getValue("t").output)
+        run.finish("completed", "One two three")
+        assertEquals(1, file.readLines().size)
+        assertEquals(run.record, AgentRunJournal.read(file))
+        assertEquals("completed", run.record.state)
+    }
+    @Test fun aLineCutShortEndsTheRecordBeforeIt() = fixture { dir ->
+        val run = AgentRunJournal(dir, "chat-a", false)
+        run.beginTool("a", "shell_execute", """{"command":"one"}""")
+        run.completeTool("a", "first", true)
+        run.beginTool("b", "shell_execute", """{"command":"two"}""")
+        val file = dir.listFiles()!!.single()
+        file.appendText("""{"done":{"toolId":"b","name":"shell_exec""")
+        val resumed = AgentRunJournal(dir, "chat-a", true)
+        assertEquals(1, resumed.completedSteps)
+        assertEquals("first", resumed.beginTool("x", "shell_execute", """{"command":"one"}""")?.output)
+        assertThrows(IllegalStateException::class.java) { resumed.beginTool("y", "shell_execute", """{"command":"two"}""") }
+    }
+    @Test fun aRecordFromAnEarlierVersionIsReadAndItsRunFilesAreRemoved() = fixture { dir ->
+        val old = AgentRunJournal(dir, "chat-a", false)
+        old.beginTool("t", "shell_execute", """{"command":"ls"}""")
+        old.completeTool("t", "a.txt", true)
+        old.finish("interrupted", "So far")
+        java.io.File(dir, "run-${old.id}.json").writeText("{}")
+        val resumed = AgentRunJournal(dir, "chat-a", true)
+        assertEquals(old.id, resumed.id)
+        assertEquals("a.txt", resumed.beginTool("n", "shell_execute", """{"command":"ls"}""")?.output)
+        assertEquals(listOf(dir.listFiles()!!.single().name), dir.list()!!.filter { it.startsWith("session-") })
+    }
 }

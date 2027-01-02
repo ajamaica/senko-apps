@@ -118,6 +118,21 @@ internal class OpenAIStreamCall(
         }
     }
 
+    /**
+     * Ends a call whose reply was read to its end: the response is handed back to be closed without cancelling the
+     * call, so its connection goes back to the pool for the next request. A later [close] does nothing.
+     */
+    fun release(): Response? = synchronized(lock) {
+        if (closed) return null
+        closed = true
+        deadline?.finish()
+        response.also {
+            call = null
+            response = null
+            connection = null
+        }
+    }
+
     fun close() {
         val resources = synchronized(lock) {
             if (closed) return
@@ -144,7 +159,11 @@ internal fun <T> openAIStreamFlow(
     val worker = launch(Dispatchers.IO) {
         try {
             produce(session)
+            // The reply is complete: tell the collector first, then let the connection go back to the pool. Closing
+            // the collector's side cancels the call (awaitClose below), which would throw the connection away.
+            val finished = session.release()
             channel.close()
+            runCatching { finished?.close() }
         } catch (error: Throwable) {
             channel.close(error)
         } finally {

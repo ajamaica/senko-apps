@@ -74,7 +74,7 @@ class OpenAIStreamCallTest {
     private fun response(request: Request, body: Body) = Response.Builder().request(request)
         .protocol(Protocol.HTTP_1_1).code(200).message("OK").body(body).build()
 
-    @Test fun `normal completion closes response and call exactly once`() = runBlocking {
+    @Test fun `normal completion closes the response once and never cancels the call`() = runBlocking {
         val body = Body()
         lateinit var call: FakeCall
         val factory = Call.Factory { req -> FakeCall(req) { response(req, body) }.also { call = it } }
@@ -86,8 +86,37 @@ class OpenAIStreamCallTest {
         }.toList()
         assertEquals(listOf(1, 2), values)
         session.close()
-        assertEquals(1, call.cancellations.get())
+        assertEquals(0, call.cancellations.get())
         assertEquals(1, body.closes.get())
+    }
+
+    @Test fun `a reply read to its end leaves its connection for the next request`() = runBlocking {
+        val server = okhttp3.mockwebserver.MockWebServer()
+        repeat(2) {
+            server.enqueue(okhttp3.mockwebserver.MockResponse().setChunkedBody("data: one\n\ndata: [DONE]\n\n", 8))
+        }
+        server.start()
+        try {
+            val client = okhttp3.OkHttpClient()
+            repeat(2) {
+                val lines = openAIStreamFlow<String> { session ->
+                    val reader = session.execute(client, Request.Builder().url(server.url("/stream")).build()).body!!.charStream().buffered()
+                    // As the decoder does: stop at the closing line, with the end of the body still unread.
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (line == "data: [DONE]") break
+                        if (line.isNotEmpty()) send(line)
+                    }
+                }.toList()
+                assertEquals(listOf("data: one"), lines)
+                // The reply's end is told first; its connection is handed back right after.
+                withTimeout(5_000) { while (client.connectionPool.idleConnectionCount() != 1) delay(5) }
+            }
+            assertEquals(0, server.takeRequest(5, TimeUnit.SECONDS)!!.sequenceNumber)
+            assertEquals("the second request should travel on the first one's connection", 1, server.takeRequest(5, TimeUnit.SECONDS)!!.sequenceNumber)
+        } finally {
+            server.shutdown()
+        }
     }
 
     @Test fun `decoder failure propagates and still closes resources`() = runBlocking {

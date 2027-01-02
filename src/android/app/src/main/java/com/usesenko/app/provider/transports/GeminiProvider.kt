@@ -62,7 +62,7 @@ class GeminiProvider(
         val payload = buildRequestBody(messages, systemPrompt, maxTokens, temperature, imageParts, tools, thinkingLevel)
         val operation = if (stream) "streamGenerateContent" else "generateContent"
         return Request.Builder().url(GeminiRequests.url(basePath, "models/${model.id}:$operation", "alt=sse".takeIf { stream }))
-            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .post(com.usesenko.app.provider.JsonBytes.of(payload).toRequestBody("application/json; charset=utf-8".toMediaType()))
             .geminiKey(apiKey).applyUserAgentOverride(null).build()
     }
 
