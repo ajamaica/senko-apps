@@ -17,9 +17,17 @@ struct AppLogger {
     func warning(_ message: String) { emit(message, level: "WARN") }
     func error(_ message: String) { emit(message, level: "ERROR") }
 
+    /// Built once: `DateFormatter.localizedString` makes a formatter for every call, which cost more than the rest
+    /// of a log line put together.
+    private static let clock: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .none
+        formatter.timeStyle = .medium
+        return formatter
+    }()
+
     private func emit(_ message: String, level: String) {
         NSLog("[%@] [%@] %@", category, level, message)
-        let time = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
-        CrashReporter.shared.appendLog("[\(time)] [\(category)] \(message)")
+        CrashReporter.shared.appendLog("[\(Self.clock.string(from: Date()))] [\(category)] \(message)")
     }
 }
