@@ -55,14 +55,14 @@ final class TerminalGlyphAtlas {
     private var layout: TerminalAtlasLayout
     /// By face, then ASCII value.
     private var ascii = emptyASCII
-    /// Every other character, by face.
+    /// Every other character, by face and scalar value.
     private var others = emptyOthers
 
     private static var emptyASCII: [[TerminalAtlasSlot?]] {
         Array(repeating: Array(repeating: nil, count: 128), count: 4)
     }
 
-    private static var emptyOthers: [[Character: TerminalAtlasSlot]] {
+    private static var emptyOthers: [[UInt32: TerminalAtlasSlot]] {
         Array(repeating: [:], count: 4)
     }
 
@@ -80,18 +80,20 @@ final class TerminalGlyphAtlas {
         layout = TerminalAtlasLayout(side: side, cellWidth: cellWidth, cellHeight: cellHeight)
     }
 
-    /// The slot holding `character` in `face` (0 regular, 1 bold, 2 italic,
-    /// 3 bold italic), `width` columns wide; drawn on first use.
-    func slot(for character: Character, face: Int, width: Int) -> TerminalAtlasSlot {
-        if let value = character.asciiValue {
+    /// The slot holding `scalar` in `face` (0 regular, 1 bold, 2 italic,
+    /// 3 bold italic), `width` columns wide; drawn on first use. A cell holds
+    /// one scalar, so that is what a glyph is looked up by.
+    func slot(for scalar: Unicode.Scalar, face: Int, width: Int) -> TerminalAtlasSlot {
+        let value = scalar.value
+        if value < 128 {
             if let cached = ascii[face][Int(value)] { return cached }
-            let made = add(character, face: face, width: width)
+            let made = add(Character(scalar), face: face, width: width)
             ascii[face][Int(value)] = made
             return made
         }
-        if let cached = others[face][character] { return cached }
-        let made = add(character, face: face, width: width)
-        others[face][character] = made
+        if let cached = others[face][value] { return cached }
+        let made = add(Character(scalar), face: face, width: width)
+        others[face][value] = made
         return made
     }
 

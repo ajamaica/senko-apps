@@ -86,7 +86,7 @@ fi
 # A cached archive passed these checks before it was stored.
 [ "$BUILT" = 1 ] && "$BIN/lipo" -verify_arch arm64 "$ARCHIVE"
 # Every engine's C entry point.
-[ "$BUILT" = 1 ] && for entry in mo_resolve mo_release sa_call sa_release sr_call sr_cancel sr_release sd_call wd_call ss_call sv_call si_call se_call se_set_credential_provider sv_transfer_new sv_transfer_cancel sv_transfer_done sv_transfer_total sv_transfer_update sv_transfer_release sv_play_audio sv_play_video sv_play_video_at sv_play_status sv_play_stop sv_play_clear_cache; do
+[ "$BUILT" = 1 ] && for entry in mo_resolve mo_release sa_call sa_release sr_call sr_cancel sr_release sd_call wd_call ss_call sv_call si_call se_call se_set_credential_provider sv_transfer_new sv_transfer_cancel sv_transfer_done sv_transfer_total sv_transfer_update sv_transfer_release sv_play_audio sv_play_video sv_play_video_at sv_play_status sv_play_stop sv_play_clear_cache st_new st_free st_feed st_resize st_clear_scrollback st_state st_read st_read_tail st_take_response st_title st_take_note; do
     "$BIN/nm" -gU "$ARCHIVE" 2>/dev/null | grep -q " T _$entry\$" || { echo "libsenko_core.a does not export $entry" >&2; exit 1; }
 done
 if [ "$BUILT" = 1 ]; then core_prebuilt_store "$KEY" "$ARCHIVE"; fi

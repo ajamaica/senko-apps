@@ -81,6 +81,30 @@ jobs:
           cargo +1.95.0 check --locked --manifest-path src/shared/core/Cargo.toml -p senko-model-options --target aarch64-apple-ios
           cargo +1.95.0 check --locked --manifest-path src/shared/core/Cargo.toml -p senko-model-options --target aarch64-linux-android
 
+  terminal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/fetch-core
+        with:
+          deploy-key: ${{ secrets.SENKO_CORE_DEPLOY_KEY }}
+      - name: Prepare workspace
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy
+          rustup target add --toolchain 1.95.0 aarch64-apple-ios aarch64-linux-android
+          sh deps/prepare_gridcraft_patched.sh
+          sh deps/prepare_wordcraft_patched.sh
+      - name: Screen, parser and C interface tests
+        run: |
+          cargo +1.95.0 fmt --manifest-path src/shared/core/Cargo.toml -p senko-terminal-engine -p senko-terminal-bridge --check
+          cargo +1.95.0 test --locked --manifest-path src/shared/core/Cargo.toml -p senko-terminal-engine -p senko-terminal-bridge
+          cargo +1.95.0 clippy --locked --manifest-path src/shared/core/Cargo.toml -p senko-terminal-engine -p senko-terminal-bridge --all-targets -- -D warnings
+      - name: Both mobile targets
+        run: |
+          cargo +1.95.0 check --locked --manifest-path src/shared/core/Cargo.toml -p senko-terminal-engine -p senko-terminal-bridge --lib --target aarch64-apple-ios
+          cargo +1.95.0 check --locked --manifest-path src/shared/core/Cargo.toml -p senko-terminal-engine -p senko-terminal-bridge --lib --target aarch64-linux-android
+
   runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 20

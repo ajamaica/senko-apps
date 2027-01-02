@@ -1,4 +1,5 @@
 import Foundation
+import SenkoTerminal
 
 /// Finds the web links on a snapshot's lines and says which columns they cover.
 @MainActor
@@ -12,19 +13,23 @@ enum TerminalGridLinks {
     static func mayHoldLinks(in snapshot: TerminalGridSnapshot, lines: Range<Int>) -> Bool {
         let scheme: [UInt8] = Array("http".utf8)
         var matched = 0
-        for index in scanned(snapshot, lines) {
-            for cell in snapshot.line(index) where !cell.isWideTrailer {
-                // Setting this bit lowercases ASCII letters and makes no other byte one of these.
-                let byte = cell.character.asciiValue.map { $0 | 0x20 }
-                if byte == scheme[matched] {
-                    matched += 1
-                    if matched == scheme.count { return true }
-                } else {
-                    matched = byte == scheme[0] ? 1 : 0
+        return snapshot.withLines { lineCells in
+            for index in scanned(snapshot, lines) {
+                for cell in lineCells(index) where cell.ch & ST_TRAILER == 0 {
+                    // A space is stored as no scalar. Setting this bit lowercases ASCII letters
+                    // and makes no other byte one of these.
+                    let scalar = cell.ch & ST_SCALAR
+                    let byte = scalar < 0x80 ? UInt8(scalar) | 0x20 : 0
+                    if byte == scheme[matched] {
+                        matched += 1
+                        if matched == scheme.count { return true }
+                    } else {
+                        matched = byte == scheme[0] ? 1 : 0
+                    }
                 }
             }
+            return false
         }
-        return false
     }
 
     /// `lines` and up to `TerminalTextDocument.linkLookback` lines on either side.
